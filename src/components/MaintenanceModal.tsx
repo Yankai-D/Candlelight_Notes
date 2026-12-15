@@ -6,10 +6,12 @@ import { maintainWorkspace, storageSettings, reloadWorkspace } from '../storage'
 import '../settings.css'
 
 export function MaintenanceModal({ onClose }: { onClose: () => void }) {
-  const [tab, setTab] = useState('backup'), [directory, setDirectory] = useState(''), [backupPath, setBackupPath] = useState('')
+  const [tab, setTab] = useState('backup'), [chosenDirectory, setDirectory] = useState<string>(), [backupPath, setBackupPath] = useState('')
+  const [defaultDirectory, setDefaultDirectory] = useState('')
+  const directory = chosenDirectory ?? defaultDirectory
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [created, setCreated] = useState<any>(null), [preview, setPreview] = useState<any>(null)
   const [retired, setRetired] = useState<any[]>([]), [purge, setPurge] = useState(''), [previous, setPrevious] = useState(false), [confirm, setConfirm] = useState(false)
-  useEffect(() => { void storageSettings().then(s => { setDirectory(s.directory || ''); setPrevious(!!s.previousWorkspaceAvailable) }).catch(e => setError(e.message)); void loadRetired() }, [])
+  useEffect(() => { void storageSettings().then(s => { setDefaultDirectory(s.directory || ''); setPrevious(!!s.previousWorkspaceAvailable) }).catch(e => setError(e.message)); void loadRetired() }, [])
   async function loadRetired() { try { setRetired(await maintainWorkspace({ action: 'retired-list' })) } catch (e) { setError((e as Error).message) } }
   async function run(label: string, operation: () => Promise<void>) { setBusy(label); setError(''); try { await operation() } catch (e) { setError((e as Error).message) } finally { setBusy('') } }
   return <Modal title="资料备份与恢复" subtitle="把学习成果留在自己手中。" onClose={() => { if (!busy) onClose() }}>

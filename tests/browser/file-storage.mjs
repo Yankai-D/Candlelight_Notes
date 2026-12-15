@@ -16,10 +16,15 @@ try {
   const page = await browser.newPage(); await page.setViewport({ width: 1440, height: 960 });
   page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true);
+  let delayDirectory = false;
   page.on('request', request => {
     const url = new URL(request.url());
     if (url.origin !== server.base) return request.abort();
     if (['/api/edit', '/api/test'].includes(url.pathname)) { modelCalls.push(url.pathname); return request.abort(); }
+    if (delayDirectory && url.pathname === '/api/storage' && JSON.parse(request.postData() || '{}').action === 'status') {
+      delayDirectory = false;
+      return;
+    }
     return request.continue();
   });
   await page.goto(server.base + '/api/config');
@@ -78,7 +83,17 @@ try {
   await other.command({ action: 'import', document: shared, source: { name: 'other.txt', data: Buffer.from('other source').toString('base64') } });
   const sharedPath = join(externalDirectory, `资料-${shared.id}`, 'note.candlelight.json'), originalShared = await readFile(sharedPath);
   await writeFile(join(server.directory, 'other-profile', '.env'), 'DEEPSEEK_API_KEY=FAKE_OTHER_PROFILE_KEY');
-  await click('识别已有笔记'); await page.waitForSelector('[aria-label="识别目录"]'); await replace('[aria-label="识别目录"]', externalDirectory); await click('扫描目录');
+  delayDirectory = true;
+  const statusRequest = page.waitForRequest(req => req.url().endsWith('/api/storage') && JSON.parse(req.postData() || '{}').action === 'status');
+  await click('识别已有笔记'); await page.waitForSelector('[aria-label="识别目录"]');
+  const delayed = await statusRequest;
+  await replace('[aria-label="识别目录"]', externalDirectory);
+  const statusResponse = page.waitForResponse(response => response.request() === delayed);
+  await delayed.continue();
+  await (await statusResponse).buffer();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  assert.equal(await page.$eval('[aria-label="识别目录"]', input => input.value), externalDirectory, 'Late storage settings must not overwrite an entered path');
+  await click('扫描目录');
   await page.waitForSelector('.discovery-item'); assert.equal((await index()).entries.length, 1);
   await page.screenshot({ path: join(output, 'discover-preview.png'), fullPage: true });
   await page.click('[aria-label="关闭弹窗"]'); assert.equal((await index()).entries.length, 1, 'Cancelling discovery never attaches files');

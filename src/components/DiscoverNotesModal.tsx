@@ -6,10 +6,13 @@ import { attachNotes, scanNotes, storageSettings, type DiscoveredNotes } from '.
 import '../settings.css'
 
 export function DiscoverNotesModal({ onClose, onAdded }: { onClose: () => void; onAdded: (ids: string[]) => Promise<void> }) {
-  const [directory, setDirectory] = useState(''), [scan, setScan] = useState<DiscoveredNotes | null>(null)
+  const [defaultDirectory, setDefaultDirectory] = useState('')
+  const [chosenDirectory, setDirectory] = useState<string>(), [scan, setScan] = useState<DiscoveredNotes | null>(null)
+  // A late settings response must not replace typed, picked or cleared paths.
+  const directory = chosenDirectory ?? defaultDirectory
   const [selected, setSelected] = useState<string[]>([]), [remember, setRemember] = useState(true)
   const [busy, setBusy] = useState(''), [error, setError] = useState('')
-  useEffect(() => { void storageSettings().then(settings => setDirectory(settings.directory || '')).catch(error => setError(error.message)) }, [])
+  useEffect(() => { void storageSettings().then(settings => setDefaultDirectory(settings.directory || '')).catch(error => setError(error.message)) }, [])
   async function search() {
     setBusy('scan'); setError(''); setScan(null); setSelected([])
     try { const found = await scanNotes(directory.trim()); setScan(found); setDirectory(found.directory); setSelected(found.items.filter(item => item.status === 'new' || item.status === 'moved').map(item => item.key)) }
