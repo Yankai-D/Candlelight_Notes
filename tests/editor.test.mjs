@@ -275,7 +275,8 @@ test('rich editor and independent notebooks preserve edits, selection, history a
       assert.equal(dom.window.document.querySelector('[data-note-chapter="attention"] .note-prose'), originalEditor, 'Chapter navigation must not replace the previous editor');
       assert.ok(scroller.scrollTop > 3000);
       assert.equal(dom.window.document.querySelector('.sidebar-source [data-follow-page]').dataset.followPage, '4');
-      await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 500)); });
+      // Reading position is committed independently of the editor's save timer.
+      await waitUntil(async () => (await storage.readDocuments())[0]?.currentChapter === 'formula');
       const saved = (await storage.readDocuments())[0];
       assert.equal(saved.currentChapter, 'formula');
       assert.equal(saved.versions.length, 2);
