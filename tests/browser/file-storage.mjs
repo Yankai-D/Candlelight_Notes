@@ -97,14 +97,24 @@ try {
   await page.waitForSelector('.discovery-item'); assert.equal((await index()).entries.length, 1);
   await page.screenshot({ path: join(output, 'discover-preview.png'), fullPage: true });
   await page.click('[aria-label="关闭弹窗"]'); assert.equal((await index()).entries.length, 1, 'Cancelling discovery never attaches files');
-  await click('识别已有笔记'); await page.waitForSelector('[aria-label="识别目录"]'); await replace('[aria-label="识别目录"]', externalDirectory); await click('扫描目录');
+  // Unlike the delayed-response case above, these scans replace an existing
+  // default. Ctrl+A on an empty input cannot select a value that arrives later.
+  const scanExternalDirectory = async () => {
+    const selector = '[aria-label="识别目录"]';
+    await click('识别已有笔记');
+    await page.waitForFunction((sel, expected) => document.querySelector(sel)?.value === expected, {}, selector, settingsDirectory);
+    await replace(selector, externalDirectory);
+    assert.equal(await page.$eval(selector, input => input.value), externalDirectory);
+    await click('扫描目录');
+  };
+  await scanExternalDirectory();
   await page.waitForSelector('.discovery-item'); await click('加入 1 份笔记'); await page.waitForSelector('[aria-label="打开 另一安装版的笔记"]');
   assert.equal((await index()).entries.find(item => item.id === shared.id).notePath, sharedPath);
   assert.deepEqual(await readFile(sharedPath), originalShared, 'Recognition links the existing file without changing its content');
   assert.equal((await page.evaluate(async () => (await fetch('/api/config')).json())).configured, false);
   const missing = { ...shared, id: 'missing-original', title: '原文缺失的已有笔记', kind: 'pdf', filename: 'missing.pdf' };
   await other.command({ action: 'import', document: missing });
-  await click('识别已有笔记'); await page.waitForSelector('[aria-label="识别目录"]'); await replace('[aria-label="识别目录"]', externalDirectory); await click('扫描目录');
+  await scanExternalDirectory();
   await page.waitForFunction(() => document.querySelectorAll('.discovery-item').length === 2);
   assert.equal(await page.$eval('[aria-label="选择 另一安装版的笔记"]', element => element.disabled), true);
   assert.match(await page.$eval('.discovery-list', element => element.textContent), /原文缺失/);
