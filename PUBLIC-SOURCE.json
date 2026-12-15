@@ -1,14 +1,14 @@
 {
   "schema": "candlelight-public-source-v1",
   "version": "0.1.47",
-  "sourceRevision": "6665e2674fd549902a5dd29e9323925ffa5bd502",
-  "applicationRevision": "6665e2674fd549902a5dd29e9323925ffa5bd502",
-  "sourceFingerprint": "1ad8d18c737361a5b5e311bdb3e24b79fb3f74adfc42d6686bd99b7ceb9b0f84",
-  "applicationSourceComparison": "Exact tested bytes except this release manifest and Git LF normalization in tests/editor.test.mjs.",
+  "sourceRevision": "323729977456765cbe190d7378e92ce205c63aee",
+  "applicationRevision": "323729977456765cbe190d7378e92ce205c63aee",
+  "sourceFingerprint": "a37874cc69956066f1bf9437f3bb17f0b060625bf7b2f2e538ba0585ab3077d1",
+  "applicationSourceComparison": "Exact tested bytes except for the release manifest itself.",
   "installer": {
     "file": "Candlelight-Notes-0.1.47-Setup-x64.exe",
-    "bytes": 138263268,
-    "sha256": "0df32f410664958f6d46fcae9e79a0965d79fadde0dd13a7aaf3cf92b518f54c"
+    "bytes": 138263142,
+    "sha256": "fe22c67bb0131fbb9fc02693126c95e7b34d99289c191cd1d6d052bd9d38ddb2"
   },
   "gitHistoryIncluded": false,
   "personalDataIncluded": false,
@@ -1934,7 +1934,7 @@
     },
     {
       "path": "src/components/DiscoverNotesModal.tsx",
-      "sha256": "493906fc68c335800fd12695cb7555e47674376ef587714c4bbbf9fe5be4138d"
+      "sha256": "e3b1ffdb1fb966da051679abc12bbf859837c4063030e80c8da8cba2114458d2"
     },
     {
       "path": "src/components/FigureDecoration.ts",
@@ -1990,7 +1990,7 @@
     },
     {
       "path": "src/components/MaintenanceModal.tsx",
-      "sha256": "20bfea7dc7a7a656a3ecad158976385551112e6692e2fc94ed3287741a9387fb"
+      "sha256": "8b2b25943c0c6c879478208bc3050d8600cc221a63a6dc85ea8a24019016dcf7"
     },
     {
       "path": "src/components/MathNode.tsx",
@@ -2230,7 +2230,7 @@
     },
     {
       "path": "tests/browser/file-storage.mjs",
-      "sha256": "478cf6850cbbfc5bf8c08b3eb6f77fb389cd6f9fea6b63aee14fae562b71e535"
+      "sha256": "b494fa3e0a7b8f356699d21fc3852171e0e933979f65aea14790c7975635ec08"
     },
     {
       "path": "tests/browser/generation-progress.mjs",
