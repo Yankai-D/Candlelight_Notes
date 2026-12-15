@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { noteBlocks } from './note-format.mjs';
 
 export const IDEAL_PROTOCOL = 'ideal-tree-v1';
-export const IDEAL_PROMPTS = '2026-10-18.1';
+export const IDEAL_PROMPTS = '2026-12-04.1';
 const short = z.string().trim().min(1).max(160);
 const prose = z.string().trim().min(1).max(8000);
 const ref = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,49}$/);
@@ -23,6 +23,8 @@ export const idealCommandSchema = z.discriminatedUnion('command', [
   ...['get', 'pause', 'resume', 'export'].map(command => z.object({ action: z.literal('ideal-tree'), command: z.literal(command), id: z.string().uuid() }).strict()),
   z.object({ action: z.literal('ideal-tree'), command: z.literal('resource'), id: z.string().uuid(), sourceId: z.string().max(120) }).strict(),
   z.object({ action: z.literal('ideal-tree'), command: z.literal('papers'), id: z.string().uuid(), branchId: ref, nodeId: ref, refresh: z.boolean().default(false) }).strict(),
+  z.object({ action: z.literal('ideal-tree'), command: z.literal('study'), id: z.string().uuid(), branchId: ref, nodeId: ref,
+    question: z.string().trim().max(2000).default(''), refresh: z.boolean().default(false), requestId: z.string().uuid() }).strict(),
 ]);
 export const contractSchema = z.object({ title: short, summary: prose,
   capacity: z.object({ branches: z.number().int().min(1).max(16), nodesPerBranch: z.number().int().min(2).max(40) }).strict(),
@@ -36,8 +38,9 @@ export const skeletonSchema = z.object({ branches: z.array(z.object({
 }).strict()).min(1).max(16) }).strict();
 export const branchSchema = z.object({ branchId: ref, nodes: z.array(z.object({
   id: ref, parentId: ref.nullable(), kind: z.enum(['knowledge', 'reading', 'practice', 'experience']),
-  title: short, body: prose, outcome: z.string().trim().min(8).max(2000),
+  title: short, body: prose, question: z.string().trim().min(1).max(400).optional(), outcome: z.string().trim().min(8).max(2000),
   requirementIds: z.array(ref).min(1).max(20), dependsOn: z.array(ref).max(30),
+  crossPrerequisites: z.array(z.object({branchId:ref,nodeId:ref}).strict()).max(30).optional(),
   priority: z.enum(['core', 'extension']),
   // These fields are operational inputs. Presentation uses body, not a form.
   deliverable: z.string().max(2000).default(''), feedback: z.string().max(2000).default(''),
@@ -62,6 +65,7 @@ const cleanupSchema = z.object({ updates: z.array(z.object({ id: ref, title: sho
 }).strict()).max(40) }).strict();
 export const reviewSchema = z.object({ issues: z.array(z.object({
   branchId: ref, nodeId: ref.nullable(), severity: z.enum(['important', 'suggestion']),
+  target: z.enum(['branch', 'route', 'guide']).optional(),
   problem: z.string().trim().min(10).max(1600), repair: z.string().trim().min(10).max(1600),
 }).strict()).max(30), summary: prose }).strict();
 
@@ -103,9 +107,14 @@ export function validateBranch(contract, skeleton, branchId, raw) {
   acyclic(value.nodes, n => n.parentId ? [n.parentId] : [], '父子关系');
   acyclic(value.nodes, n => n.dependsOn, '节点先修');
   const covered = new Set();
+  const knownRequirements = new Set(contract.requirements.map(r => r.id));
+  const ancestors = new Set();
+  const visit = id => { if(ancestors.has(id))return;ancestors.add(id);skeleton.branches.find(b=>b.id===id)?.dependsOn.forEach(visit); };
+  branch.dependsOn.forEach(visit);
   for (const node of value.nodes) {
+    for(const prior of node.crossPrerequisites||[])if(!ancestors.has(prior.branchId))throw new Error(`节点 ${node.id} 引用了非先修分支 ${prior.branchId}`);
     for (const id of node.requirementIds) {
-      if (!branch.requirementIds.includes(id)) throw new Error(`节点 ${node.id} 越过分支目标范围`); covered.add(id);
+      if (!knownRequirements.has(id)) throw new Error(`节点 ${node.id} 引用了未知目标 ${id}`); covered.add(id);
     }
     if (node.parentId && value.nodes.find(n => n.id === node.parentId)?.kind !== 'knowledge') throw new Error('阅读和实践应为叶节点');
     if (['practice', 'experience'].includes(node.kind) && (!node.deliverable.trim() || !node.feedback.trim())) throw new Error(`nodes.${value.nodes.indexOf(node)}（${node.id}）必须填非空 deliverable 和 feedback 字段：deliverable 写具体成果，feedback 写核对或取得反馈的方法；不能只写进 body`);
@@ -116,12 +125,48 @@ export function validateBranch(contract, skeleton, branchId, raw) {
   if (branch.requirementIds.some(id => !covered.has(id))) throw new Error('分支展开遗漏了约定目标');
   return value;
 }
+
+// Compile only identities the harness can prove. Cross-branch prerequisites
+// already enforced by the skeleton need no duplicate, invalid local edge.
+// An HTTP candidate is merely upgraded to HTTPS; the research tool still has
+// to fetch and verify it, and it is never promoted to a read source here.
+export function compileIdealBranch(contract, skeleton, branchId, accepted, raw) {
+  const value = typeof raw === 'string' ? JSON.parse(raw.trim().replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i,'$1')) : structuredClone(raw);
+  const branch = skeleton.branches.find(b=>b.id===branchId), ancestors = new Set();
+  function visit(id) { if(ancestors.has(id))return;ancestors.add(id);skeleton.branches.find(b=>b.id===id)?.dependsOn.forEach(visit); }
+  branch?.dependsOn.forEach(visit);
+  const inherited = [...ancestors].flatMap(branchId=>(accepted[branchId]?.nodes||[]).map(n=>({branchId,nodeId:n.id})));
+  const local = new Set((Array.isArray(value?.nodes)?value.nodes:[]).map(n=>n?.id));
+  for(const node of Array.isArray(value?.nodes)?value.nodes:[]) {
+    if(!node || typeof node!=='object')continue;
+    // Query/URL lists are ranked discovery hints, not learning content. Bound
+    // them locally to the tool contract instead of regenerating a whole branch.
+    if(Array.isArray(node.queries))node.queries=[...new Set(node.queries)].slice(0,2);
+    if(Array.isArray(node.urls))node.urls=[...new Set(node.urls)].slice(0,2);
+    if(Array.isArray(node.dependsOn))node.dependsOn=node.dependsOn.filter(id=>{
+      const matches=inherited.filter(n=>n.nodeId===id);
+      if(local.has(id)||matches.length!==1)return true;
+      if(node.crossPrerequisites!==undefined&&!Array.isArray(node.crossPrerequisites))return true;
+      node.crossPrerequisites ||= [];
+      if(!node.crossPrerequisites.some(n=>n.branchId===matches[0].branchId&&n.nodeId===id))node.crossPrerequisites.push(matches[0]);
+      return false;
+    });
+    if(Array.isArray(node.urls))node.urls=node.urls.map(candidate=>{
+      try{const url=new URL(candidate);if(url.protocol==='http:'&&!url.username&&!url.password&&!url.port){url.protocol='https:';return url.href}}catch{/* validation reports malformed candidates */}
+      return candidate;
+    });
+  }
+  const result=validateBranch(contract,skeleton,branchId,value);
+  for(const node of result.nodes)for(const prior of node.crossPrerequisites||[])if(!accepted[prior.branchId]?.nodes.some(n=>n.id===prior.nodeId))throw new Error(`节点 ${node.id} 引用了未知先修节点 ${prior.branchId}/${prior.nodeId}`);
+  return result;
+}
 // Deterministic traceability, not a semantic score or a claim of mastery.
 export function learningPathReport(job) {
   const errors = [], branches = job.skeleton?.branches || [];
   try {
     validateContract(job.contract); validateSkeleton(job.contract, job.skeleton);
     for (const branch of branches) validateBranch(job.contract, job.skeleton, branch.id, job.branches[branch.id]);
+    for(const branch of Object.values(job.branches))for(const node of branch.nodes)for(const prior of node.crossPrerequisites||[])if(!job.branches[prior.branchId]?.nodes.some(n=>n.id===prior.nodeId))throw new Error('跨分支先修引用了不存在的节点');
     if (Object.keys(job.branches).some(id => !branches.some(b => b.id === id))) throw new Error('存在未纳入骨架的分支');
   } catch (error) { errors.push(error.message); }
   if (errors.length) return { version:1, status:'invalid', errors, semanticQuality:'not_verified', branchOrder:[], requirements:[] };
@@ -157,11 +202,12 @@ export function idealSourceIdentity(raw) {
 export function idealNodeResources(job, branchId, nodeId) {
   const nodes = job.branches[branchId]?.nodes || [], node = nodes.find(n => n.id === nodeId);
   if (!node) return [];
+  const research = job.research && Object.hasOwn(job.research, branchId) ? job.research[branchId] : undefined;
   const related = node.kind === 'knowledge' ? nodes.filter(n => n.kind === 'reading' &&
     (n.parentId === nodeId || n.dependsOn.includes(nodeId) || node.dependsOn.includes(n.id))) : [];
   const selections = [job.paperResearch?.[branchId]?.[nodeId]?.selection,
-    job.research[branchId]?.selections.find(s => s.nodeId === nodeId),
-    ...related.map(n => job.research[branchId]?.selections.find(s => s.nodeId === n.id))].filter(Boolean);
+    research?.selections.find(s => s.nodeId === nodeId),
+    ...related.map(n => research?.selections.find(s => s.nodeId === n.id))].filter(Boolean);
   const seen = new Set(), resources = [];
   for (const selection of selections) for (const sourceId of selection.sourceIds) {
     const source=job.sources.find(s=>s.id===sourceId), identity=idealSourceIdentity(source?.url) || sourceId;
@@ -227,6 +273,9 @@ export function validateCleanup(job, branch, nodes, raw) {
 export function validateReview(job, raw) {
   const value = parseIdeal(reviewSchema, raw);
   for (const issue of value.issues) {
+    if (issue.target === 'guide' && !job.knowledgeGuide) throw new Error('没有知识导读时不能要求修订导读');
+    if (issue.target === 'guide' && issue.nodeId) throw new Error('知识导读问题应定位主干，具体节点问题请用 branch');
+    if (issue.target === 'route' && !job.route) throw new Error('没有学习主线时不能要求修订主线');
     if (!job.skeleton.branches.some(b => b.id === issue.branchId)) throw new Error('审查引用了未知分支');
     if (issue.nodeId && !job.branches[issue.branchId]?.nodes.some(n => n.id === issue.nodeId)) throw new Error('审查引用了未知节点');
   }

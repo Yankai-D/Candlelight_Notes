@@ -31,7 +31,7 @@ await mkdir(dirname(output), { recursive: true }); await mkdir(output, { recursi
 const scratch = await mkdtemp(join(tmpdir(), 'pangzhu-desktop-验收 '));
 const profile = join(scratch, '阅读数据');
 const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(path|pathext|comspec|systemroot|windir|temp|tmp|localappdata|appdata|userprofile|programfiles|programfiles\(x86\)|programdata|lang)$/i.test(key)));
-let child, browser, logs = '', address;
+let child, browser, logs = '', address, privatePipe = false;
 const checks = [], pass = text => { checks.push(text); console.log(`PASS: ${text}`); };
 async function verifyMaterialWorker(page) {
   const inputs=[['lecture.docx',docxFixture()],['lecture.pptx',pptxFixture()],['lecture.html',htmlFixture()]].map(([name,bytes])=>({name,data:bytes.toString('base64')}));
@@ -60,11 +60,12 @@ async function screenshot(page, name) {
   finally { await cdp.detach(); }
 }
 async function launch(application = target) {
+  address = undefined; privatePipe = false;
   const probe = createServer(); await new Promise(resolveReady => probe.listen(0, '127.0.0.1', resolveReady));
   const port = probe.address().port; await new Promise(resolveClose => probe.close(resolveClose));
   child = spawn(packaged ? application : electron, [...(packaged ? [] : [application]), '--diagnostics', ...(!visible ? ['--hidden'] : []), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--remote-debugging-address=127.0.0.1'],
     { env: { ...environment, DEEPSEEK_API_KEY: 'PRIVATE_PARENT_CANARY', READING_TREE_ENV_FILE: join(scratch, 'private.env') }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.on('data', chunk => { logs += chunk; if (String(chunk).includes('[desktop]')) console.log(String(chunk).trim()); const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/); if (match) address = match[0]; });
+  child.stdout.on('data', chunk => { logs += chunk; if (String(chunk).includes('[desktop]')) console.log(String(chunk).trim()); const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/); if (match) address = match[0]; if (String(chunk).includes('已启动：本机管道')) privatePipe = true; });
   child.stderr.on('data', chunk => { logs += chunk; });
   for (let i = 0; i < 160; i++) {
     if (child.exitCode !== null) throw new Error(`Desktop exited early: ${logs.slice(-8000)}`);
@@ -78,6 +79,7 @@ async function launch(application = target) {
     await delay(250);
   }
   assert.ok(page, `No application window: ${logs.slice(-8000)}`);
+  assert.ok(address || privatePipe, 'The application must report a ready local service');
   page.on('console', message => { if (message.type() === 'error') logs += `\nRenderer: ${message.text()}`; });
   page.on('pageerror', error => { logs += `\nPage error: ${error.message}`; });
   if (await completeOnboarding(page)) pass('First entry offers a blank user-authored profile and skippable model setup');
@@ -88,7 +90,8 @@ async function closeWindow(page) {
   const closed = once(child, 'exit');
   const exit = await deadline((async () => { await browser.close(); return closed; })(), 25000, 'Closing the window did not exit the desktop application');
   assert.equal(exit[0], 0); browser.disconnect(); browser = null; child = null;
-  await assert.rejects(fetch(address, { signal: AbortSignal.timeout(1000) }));
+  if (address) await assert.rejects(fetch(address, { signal: AbortSignal.timeout(1000) }));
+  else assert.equal(privatePipe, true, 'Named-pipe service lifetime is bound to the exited application process');
 }
 try {
   const targetBuild = packaged ? await packagedBuild(target) : null;

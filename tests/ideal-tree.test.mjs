@@ -4,12 +4,15 @@ import { mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { idealInput, idealCommandSchema, validateContract, validateSkeleton, validateBranch, validateResearch, validateCleanup, learningPathReport } from '../shared/ideal-tree.mjs';
+import { idealInput, idealCommandSchema, validateContract, validateSkeleton, validateBranch, compileIdealBranch, validateResearch, validateCleanup, learningPathReport } from '../shared/ideal-tree.mjs';
 import { IdealRunner, IdealStore, publicJob } from '../server/ideal-tree/runner.mjs';
 import { publicAddress, safeURL, publicFetch, createResearchTools, sourceContext, evidenceExcerpts } from '../server/ideal-tree/research.mjs';
 import { idealMessages } from '../server/ideal-tree/prompts.mjs';
 import * as filesystem from 'node:fs/promises';
 import { atomicWrite } from '../server/atomic-file.mjs';
+import { idealRouteContext, idealRouteReviewContext, validateIdealRoute } from '../shared/ideal-route.mjs';
+import { validateKnowledgeGuide, knowledgeReviewContext } from '../shared/ideal-knowledge.mjs';
+import { nodeStudyInput } from '../server/ideal-tree/node-study.mjs';
 
 const input = { goal: '理解检索原理并实现一个有评估结果的资料查询工具', profile: { background: '本科生，会 Python', foundations: ['基础概率论'] }, library: [] };
 const contract = { title: '可靠的资料检索', summary: '先理解表示和检索，再用固定问题集检验方案。',
@@ -18,12 +21,21 @@ const contract = { title: '可靠的资料检索', summary: '先理解表示和�
   assumptions: ['已经能运行 Python 脚本。'], excluded: ['大规模生产集群'], researchQueries: ['information retrieval course'] };
 const skeleton = { branches: [{ id: 'B1', title: '表示与检索', purpose: '提供后续工程的检索基础。', requirementIds: ['R1'], dependsOn: [] }, { id: 'B2', title: '实现与评估', purpose: '在固定测试条件下比较检索结果。', requirementIds: ['R2'], dependsOn: ['B1'] }] };
 const source = { id: 'Sverified', title: '检索课程', url: 'https://example.org/course', text: 'A retrieval system ranks documents for a query. Evaluation requires a fixed set of queries and relevance judgments.', level: 'body', extent: '测试正文', checkedAt: 100 };
+const guide = {
+  overview: { body:'资料检索面对的难题是：查询很短，而资料可能用不同的表达谈论同一件事。表示决定哪些差异被保留，排序决定先返回什么，评价再检查返回结果是否回答了真实问题。相似并不自动等于有用，因此方法和评价需要联系起来理解。', evidence:[{sourceId:'Sverified',excerptId:'E1'}] },
+  branches: [
+    {branchId:'B1',question:'文本如何变成可以比较的对象？',body:'向量表示把资料映射为可以计算距离的对象，使系统能够对查询排序。不过距离取决于表示保留的信息：同样是很接近的两句话，可能描述不同对象。表示的便利需要由评价来检验。',evidence:[]},
+    {branchId:'B2',question:'排序看起来合理，为什么还要评价？',body:'排序给出模型的偏好，评价则对照任务真正需要的相关性判断。固定查询及标注，才能把结果差异归因于检索方案，而非问题集改变。这个控制提供比较依据，但不意味着小测试集足以代表所有用户。',evidence:[{sourceId:'Sverified',excerptId:'E1'}]},
+  ],
+  relations:[{from:'B1',to:'B2',kind:'prerequisite',explanation:'先理解表示和排序在比较什么，才能辨认评价中的差异来自何处。评价还为表示的取舍提供反馈。'}],
+  concepts:[{term:'相关性',meaning:'资料对当前查询意图的帮助程度，需要结合任务判断。',introducedIn:'B2'}],
+};
 function branch(id, repaired = false) {
   const r = id === 'B1' ? 'R1' : 'R2';
-  const node = { parentId: null, body: '学习这一部分时，先明确问题要比较什么，再用一个具体例子理解方案的边界。', outcome: '能够解释方法选择与评价条件之间的关系。', requirementIds: [r], dependsOn: [], priority: 'core', deliverable: '', feedback: '', queries: [], urls: [] };
+  const node = { parentId: null, question:'比较结果时应当固定哪些条件？', body: '学习这一部分时，先明确问题要比较什么，再用一个具体例子理解方案的边界。', outcome: '能够解释方法选择与评价条件之间的关系。', requirementIds: [r], dependsOn: [], priority: 'core', deliverable: '', feedback: '', queries: [], urls: [] };
   return { branchId: id, nodes: [
     { ...node, id: 'N1', title: '理解问题与条件', kind: 'knowledge' },
-    { ...node, id: 'N2', parentId: 'N1', title: '学习检索资料', kind: 'reading', queries: ['retrieval evaluation', 'relevance assessment'] },
+    { ...node, id: 'N2', parentId: 'N1', title: '学习检索资料', kind: 'reading', body:'固定查询集有助于区分方法差异与任务变化。阅读资料时关注相关性如何定义，以及评价结论能够覆盖哪些查询。', queries: ['retrieval evaluation', 'relevance assessment'] },
     { ...node, id: 'N3', parentId: 'N1', title: '比较两种方案', kind: 'practice', dependsOn: ['N2'], deliverable: repaired ? '固定测试集、评价说明和可复现结果' : '一份可复现的结果表', feedback: '检查相同问题集上的相关结果并分析失败原因。' },
   ] };
 }
@@ -35,11 +47,17 @@ function provider(log = [], options = {}) {
     let result;
     if (task.stage === 'contract') result = contract;
     if (task.stage === 'skeleton') result = skeleton;
+    if (task.stage === 'knowledge-guide') {
+      result = structuredClone(guide);
+      for (const section of [result.overview,...result.branches]) section.evidence = section.evidence.filter(e => ctx.sources.some(s=>s.id===e.sourceId));
+    }
     if (task.stage === 'branch') result = branch(ctx.branch.id, !!ctx.issues);
     if (task.stage === 'research') result = { selections: ctx.nodes.map(n => ({ nodeId: n.id, sourceIds: options.gap ? [] : ['Sverified'], explanation: options.gap ? '当前来源没有覆盖必要内容，需要后续补足。' : '资料正文解释检索与评估的关系，适合先理解基础。', evidence: options.gap ? [] : [{ sourceId: 'Sverified', quote: source.text.slice(0,58) }] })) };
     if (task.stage === 'research-plan') result = { plans:[] };
+    if (task.stage === 'route-audit') result = {summary:'已对照实际阶段核对当前意见，不额外提高学习要求。',decisions:ctx.issues.map((_,index)=>({index,status:'confirmed',reason:'该测试规划中的实际安排缺少所述必要衔接。',steps:[0]}))};
+    if (task.stage === 'route') result = { strategy:'先理解检索与评价，再在固定问题集上比较两种方案。', steps:ctx.skeleton.branches.flatMap(b=>['N2','N3'].map(nodeId=>({branchId:b.id,nodeId,reason:'前面的阅读提供比较依据，之后在相同条件下检验方案。',focus:'先明确相似度和评价条件，再比较同一问题集上的结果。',readyWhen:'能够说明比较条件，并解释固定问题集上的差异。',materials:ctx.branches.find(v=>v.branchId===b.id).nodes.find(n=>n.id===nodeId).materials.slice(0,1).map(m=>({sourceId:m.sourceId,focus:'阅读资料中关于排序和固定评价问题集的部分。'}))}))),deferred:[] };
     if (task.stage === 'cleanup') result = { updates:ctx.nodes.map(n=>({id:n.id,title:n.title.replace('（待补资料）',''),body:'先理解问题和方法，再用具体例子检验假设。学习完成后能够说明选择的条件和结果。',outcome:n.outcome,deliverable:n.deliverable,feedback:n.feedback,queries:n.queries,urls:n.urls})) };
-    if (task.stage === 'review') result = { summary: '检查目标覆盖、先修和实践产物。', issues: options.repair && !ctx.branches.find(b => b.branchId === 'B2').nodes.find(n => n.id === 'N3').deliverable.includes('评价说明') ? [{ branchId: 'B2', nodeId: 'N3', severity: 'important', problem: '成果未明确要求准备评价说明，可能无法公平比较方案。', repair: '把固定测试集和评价说明列入成果要求，再做比较。' }] : [] };
+    if (task.stage === 'review') result = { summary: '检查目标覆盖、先修和实践产物。', issues: options.repair && !log.some(c=>c.stage==='branch'&&c.context.branch.id==='B2'&&c.context.issues) ? [{ branchId: 'B2', nodeId: 'N3', severity: 'important', problem: '成果未明确要求准备评价说明，可能无法公平比较方案。', repair: '把固定测试集和评价说明列入成果要求，再做比较。' }] : [] };
     return JSON.stringify(result);
   };
 }
@@ -51,6 +69,208 @@ async function finish(runner, id) { await runner.active.get(id)?.promise; return
 const create = runner => ({ action: 'ideal-tree', command: 'create', input, requestId: randomUUID() });
 const rebuild = job => ({ action:'ideal-tree', command:'rebuild', id:job.id, revision:job.revision, requestId:randomUUID(),
   suggestion:'加强评价标准并保留原有基础内容', reason:'我希望用具体成果检验是否真正理解', includeReview:false });
+
+test('knowledge explanations precede expansion and routes; reads reuse them and deepening inherits the actual upper explanation',async()=>{
+  const {runner}=await setup(),log=[];
+  const {job}=await runner.command(create(runner),provider(log),'fixture'),finished=await finish(runner,job.id);
+  assert.equal(finished.status,'complete');assert.deepEqual(finished.knowledgeGuide,guide);
+  assert.ok(log.findIndex(c=>c.stage==='knowledge-guide')<log.findIndex(c=>c.stage==='branch'));
+  assert.ok(log.findIndex(c=>c.stage==='branch')<log.findIndex(c=>c.stage==='route'));
+  const expanded=log.find(c=>c.stage==='branch').context;
+  assert.equal(expanded.knowledge.overview,guide.overview.body);assert.deepEqual(expanded.knowledge.current,guide.branches[0]);
+  assert.equal(expanded.knowledge.surrounding[0].branchId,'B2');assert.deepEqual(expanded.knowledge.concepts,guide.concepts);
+  const review=log.find(c=>c.stage==='review').context;
+  assert.equal(review.knowledgeBranches[0].nodes[0].body,finished.branches.B1.nodes[0].body,'unselected knowledge parent is still reviewed');
+  assert.match(review.knowledgeScope,/更深节点只核对/);
+  const study=nodeStudyInput(finished,'B1','N2','为什么固定查询集？');
+  assert.ok(study.problem.includes(guide.branches[0].body));assert.ok(study.problem.includes('上层已经解释'));
+  assert.ok(study.problem.includes('不是来源证据'));assert.ok(study.problem.includes('不重复已有导读'));
+  const count=log.length;
+  await runner.command({command:'get',id:job.id},provider(log),'fixture');await runner.command({command:'resume',id:job.id},provider(log),'fixture');
+  assert.equal(log.length,count);assert.equal(publicJob(finished).knowledgeGuide.overview.body,guide.overview.body);
+});
+
+test('knowledge guide rejects missing branches, inverted prerequisites and invented evidence; nonsequential relationships remain valid',()=>{
+  const job={skeleton},sources=[{...source,excerpts:[{id:'E1',quote:source.text}]}];
+  const invalid=change=>{const value=structuredClone(guide);change(value);return value};
+  assert.throws(()=>validateKnowledgeGuide(job,sources,invalid(g=>g.branches.pop())),/每条现有主干/);
+  assert.throws(()=>validateKnowledgeGuide(job,sources,invalid(g=>g.relations[0].from='B2')),/不同/);
+  assert.throws(()=>validateKnowledgeGuide(job,sources,invalid(g=>{g.relations[0].from='B2';g.relations[0].to='B1'})),/先修/);
+  assert.throws(()=>validateKnowledgeGuide(job,sources,invalid(g=>g.overview.evidence[0].excerptId='E999')),/未提供/);
+  const alternatives=invalid(g=>g.relations.push({from:'B2',to:'B1',kind:'complement',explanation:'评价中的失败也帮助重新选择表示。'}));
+  assert.equal(validateKnowledgeGuide(job,sources,alternatives).relations.length,2);
+  const duplicate=structuredClone(alternatives);duplicate.relations.push({...duplicate.relations[1],from:'B1',to:'B2'});
+  assert.throws(()=>validateKnowledgeGuide(job,sources,duplicate),/重复/);
+});
+
+test('knowledge writing uses explanatory contracts and the shared math format, without the legacy task-only instruction',()=>{
+  const branchPrompt=idealMessages('branch',{knowledgeVersion:'test'})[0].content;
+  assert.ok(branchPrompt.includes('直接可读的解释'));assert.ok(branchPrompt.includes('reading-tree-note-v1'));
+  assert.ok(!branchPrompt.includes('body 是学习安排'));assert.ok(!branchPrompt.includes('不要提前写教材'));
+  assert.ok(idealMessages('branch',{})[0].content.includes('body 是学习安排'),'unfinished legacy jobs keep their content contract');
+  assert.ok(!idealMessages('route',{knowledgeVersion:'test'})[0].content.includes('6–10'));
+  const reviewPrompt=idealMessages('review',{knowledgeVersion:'test'})[0].content;
+  assert.ok(reviewPrompt.includes('其范围不受 route 所选节点限制'));assert.ok(reviewPrompt.includes('更深层仅提供问题'));
+});
+
+test('accepted shallow explanations survive an interrupted branch; resume does not regenerate or refetch them',async()=>{
+  const {runner,directory}=await setup(),log=[];
+  const {job}=await runner.command(create(runner),provider(log,{hook:(task)=>{if(task.stage==='branch')throw new Error('provider unavailable')}}),'fixture');
+  const stopped=await finish(runner,job.id);assert.equal(stopped.status,'failed');assert.deepEqual(stopped.knowledgeGuide,guide);
+  const next=new IdealRunner({directory,tools:tools()}),resumed=[];
+  await next.command({command:'resume',id:job.id},provider(resumed),'fixture');const result=await finish(next,job.id);
+  assert.equal(result.status,'complete');assert.ok(!resumed.some(c=>['contract','skeleton','knowledge-guide'].includes(c.stage)));
+  assert.deepEqual(result.knowledgeGuide,stopped.knowledgeGuide);
+});
+
+test('guide feedback cannot be dismissed by route audit; scoped correction preserves nodes and forces a recheck even when the route is unchanged',async()=>{
+  const {runner}=await setup(),log=[],regular=provider(log);let reviews=0;
+  const complete=async(messages,task)=>{
+    if(task.stage==='review' && reviews++===0){log.push({stage:task.stage,context:JSON.parse(messages[1].content)});return JSON.stringify({summary:'总览需要澄清相关性判断。',issues:[{branchId:'B1',nodeId:null,target:'guide',severity:'important',problem:'总览对相似度与相关性的区别解释不够具体，读者容易混同。',repair:'说明相似度是表示空间中的比较，相关性需要任务判断。'}]})}
+    const raw=await regular(messages,task);
+    if(task.stage==='knowledge-guide'&&JSON.parse(messages[1].content).issues){const changed=JSON.parse(raw);changed.overview.body+='相似度描述表示空间里的接近程度，相关性则依赖查询意图。';return JSON.stringify(changed)}
+    return raw;
+  };
+  const {job}=await runner.command(create(runner),complete,'fixture'),result=await finish(runner,job.id);
+  assert.equal(result.status,'complete');assert.match(result.knowledgeGuide.overview.body,/表示空间/);
+  assert.equal(log.filter(c=>c.stage==='knowledge-guide').length,2);assert.equal(log.filter(c=>c.stage==='branch').length,2);
+  assert.equal(log.filter(c=>c.stage==='research').length,2);assert.equal(reviews,2);
+  assert.equal(log.filter(c=>c.stage==='route-audit').length,0);assert.equal(result.issues.length,0);
+});
+
+test('pre-guide unfinished trees resume their existing protocol without silently generating a new guide',async()=>{
+  const {runner}=await setup(),{job}=await runner.command(create(runner),provider(),'fixture'),old=await finish(runner,job.id);
+  old.promptVersion='2026-12-03.1';old.status='paused';delete old.knowledgeVersion;delete old.knowledgeGuide;delete old.knowledgeSources;delete old.review;old.reviewRound=1;
+  await runner.store.save(old);const log=[];await runner.command({command:'resume',id:old.id},provider(log),'fixture');
+  const result=await finish(runner,old.id);assert.equal(result.status,'complete');assert.equal(result.knowledgeGuide,undefined);assert.deepEqual(result.branches,old.branches);
+  assert.ok(!log.some(c=>['knowledge-guide','branch'].includes(c.stage)));
+});
+
+test('shared learning outcomes are legitimate; compilation preserves exact inherited prerequisites and never accepts invented ones',()=>{
+  const b1=branch('B1');b1.nodes[2].requirementIds.push('R2');
+  assert.deepEqual(validateBranch(contract,skeleton,'B1',b1),b1);
+  b1.nodes[2].requirementIds.push('unknown');assert.throws(()=>validateBranch(contract,skeleton,'B1',b1),/未知目标/);b1.nodes[2].requirementIds.pop();
+  b1.nodes[0].id='Prior';
+  b1.nodes.slice(1).forEach(n=>{n.parentId='Prior'});
+  const b2=branch('B2');b2.nodes[0].dependsOn=['Prior'];b2.nodes[1].urls=['http://example.org/course'];b2.nodes[1].queries=['retrieval evaluation','relevance assessment','extra optional query'];
+  const result=compileIdealBranch(contract,skeleton,'B2',{B1:b1},b2);
+  assert.deepEqual(result.nodes[0].dependsOn,[]);assert.deepEqual(result.nodes[0].crossPrerequisites,[{branchId:'B1',nodeId:'Prior'}]);
+  assert.equal(result.nodes[1].urls[0],'https://example.org/course');assert.deepEqual(b2.nodes[0].dependsOn,['Prior'],'does not mutate input');
+  assert.deepEqual(result.nodes[1].queries,['retrieval evaluation','relevance assessment']);assert.equal(result.nodes[1].body,b2.nodes[1].body);
+  b2.nodes[0].dependsOn=['invented'];assert.throws(()=>compileIdealBranch(contract,skeleton,'B2',{B1:b1},b2),/不存在/);
+  b2.nodes[0].dependsOn=[];b2.nodes[0].crossPrerequisites=[{branchId:'B1',nodeId:'invented'}];assert.throws(()=>compileIdealBranch(contract,skeleton,'B2',{B1:b1},b2),/未知先修节点/);
+  b2.nodes[0].crossPrerequisites=[{branchId:'B2',nodeId:'N1'}];assert.throws(()=>compileIdealBranch(contract,skeleton,'B2',{B1:b1},b2),/非先修分支/);
+});
+
+test('planning uses matched evidence, and route-only feedback repairs the route without rewriting branches or searching again',async()=>{
+  const {runner}=await setup(),log=[],regular=provider(log);let reviews=0;
+  const complete=async(messages,task)=>{
+    if(task.stage==='review' && reviews++===0){
+      const context=JSON.parse(messages[1].content);log.push({stage:task.stage,context});
+      return JSON.stringify({summary:'阅读范围过宽，需要明确本次需要看的部分。',issues:[{branchId:'B1',nodeId:'N2',target:'route',severity:'important',problem:'主线没有区分本步阅读范围与后续扩展，容易造成重复通读。',repair:'只关注排序与相关性判断，后续再看系统实现细节。'}]});
+    }
+    const raw=await regular(messages,task);
+    if(task.stage==='route'&&JSON.parse(messages[1].content).issues?.length){const route=JSON.parse(raw);route.steps[0].focus='只看查询排序与相关性判断，系统实现细节留在下一分支。';return JSON.stringify(route);}
+    return raw;
+  };
+  const {job}=await runner.command(create(runner),complete,'fixture'),result=await finish(runner,job.id);
+  assert.equal(result.status,'complete');assert.equal(result.metrics.repairs,0);
+  assert.equal(log.filter(c=>c.stage==='branch').length,2);assert.equal(log.filter(c=>c.stage==='research').length,2);
+  assert.equal(log.filter(c=>c.stage==='route').length,2);assert.equal(log.filter(c=>c.stage==='review').length,2);
+  assert.equal(result.issues.length,0);assert.match(result.route.steps[0].focus,/只看查询/);
+  const first=log.find(c=>c.stage==='route').context;
+  assert.ok(log.findIndex(c=>c.stage==='route')>log.findLastIndex(c=>c.stage==='research'));
+  assert.match(first.branches[0].nodes[1].materials[0].quote,/retrieval/);
+  assert.deepEqual(first.profile,input.profile);assert.equal(first.goal,input.goal);
+  const count=log.length;await runner.command({command:'get',id:job.id},complete,'fixture');await runner.command({command:'resume',id:job.id},complete,'fixture');assert.equal(log.length,count);
+});
+
+test('route checkpoint survives a review interruption and is not charged or generated twice on resume',async()=>{
+  const {runner}=await setup(),firstLog=[],regular=provider(firstLog);
+  const {job}=await runner.command(create(runner),async(messages,task)=>{if(task.stage==='review')throw new Error('review connection interrupted');return regular(messages,task)},'fixture');
+  const partial=await finish(runner,job.id);assert.equal(partial.status,'failed');assert.ok(partial.route);
+  const nextLog=[],next=new IdealRunner({store:runner.store,tools:tools()});
+  await next.command({command:'resume',id:job.id},provider(nextLog),'fixture');const result=await finish(next,job.id);
+  assert.equal(result.status,'complete');assert.deepEqual(result.route,partial.route);assert.deepEqual(nextLog.map(c=>c.stage),['review']);
+});
+
+test('a new cross-stage conflict after revision is repaired locally, and an interrupted recheck resumes without another rewrite',async()=>{
+  const {runner}=await setup(),log=[],regular=provider(log);let reviews=0;
+  const issue=problem=>({branchId:'B2',nodeId:'N3',target:'route',severity:'important',problem,repair:'统一前后阶段的比较对象，保留已有资料和学习内容。'});
+  const complete=async(messages,task)=>{
+    const ctx=JSON.parse(messages[1].content);
+    if(task.stage==='review'){
+      log.push({stage:'review',context:ctx});reviews++;
+      if(reviews===3)throw new Error('independent review temporarily unavailable');
+      return JSON.stringify({summary:'按实际顺序检查衔接。',issues:[issue(reviews===1?'前面的方案选择不明确，无法知道最后应该比较什么。':'前面的选择已经明确，但后续环境不同使比较无法成立。')]});
+    }
+    const raw=await regular(messages,task);
+    if(task.stage==='route'&&ctx.issues?.length){const route=JSON.parse(raw);route.steps[2].focus=reviews===1?'选择固定的两个方案，在后续阶段持续复用已有实现。':'两个方案必须使用同一个固定问题集，保持相同评价条件。';return JSON.stringify(route)}
+    return raw;
+  };
+  const {job}=await runner.command(create(runner),complete,'fixture');const paused=await finish(runner,job.id);
+  assert.equal(paused.status,'failed');assert.match(paused.route.steps[2].focus,/同一个固定/);
+  assert.equal(log.filter(c=>c.stage==='route').length,3);assert.equal(log.filter(c=>c.stage==='branch').length,2);assert.equal(log.filter(c=>c.stage==='research').length,2);
+  const after=[],next=new IdealRunner({store:runner.store,tools:tools()});await next.command({command:'resume',id:job.id},provider(after),'fixture');
+  const final=await finish(next,job.id);assert.equal(final.status,'complete');assert.equal(final.issues.length,0);assert.deepEqual(after.map(c=>c.stage),['review']);assert.deepEqual(final.route,paused.route);
+});
+
+test('a reviewer/writer disagreement that reproduces the same route is preserved without an endless correction loop',async()=>{
+  const {runner}=await setup(),log=[],regular=provider(log);
+  const complete=async(messages,task)=>task.stage==='review'?JSON.stringify({summary:'保留有分歧的衔接意见。',issues:[{branchId:'B1',nodeId:'N2',target:'route',severity:'important',problem:'这一步的范围仍然存在意见分歧，需要明确阅读边界。',repair:'请明确说明哪些内容作为本阶段的学习范围。'}]}):regular(messages,task);
+  const {job}=await runner.command(create(runner),complete,'fixture');const result=await finish(runner,job.id);
+  assert.equal(result.routeRecovery.noProgress,true);assert.equal(result.issues.length,1);assert.ok(log.filter(c=>c.stage==='route').length<=3);
+  assert.equal(log.filter(c=>c.stage==='branch').length,2);assert.equal(result.status,'complete');
+});
+
+test('an unsupported important review cannot force a valid plan to be rewritten',async()=>{
+  const {runner}=await setup(),log=[],regular=provider(log);
+  const complete=async(messages,task)=>{
+    if(task.stage==='review')return JSON.stringify({summary:'审查器声称没有比较条件。',issues:[{branchId:'B1',nodeId:'N2',target:'route',severity:'important',problem:'阶段未安排固定问题集，因此后面无法进行有效比较。',repair:'在第一个阶段增加固定问题集作为后续比较条件。'}]});
+    if(task.stage==='route-audit'){log.push({stage:task.stage});return JSON.stringify({summary:'实际主线已明确固定问题集，此条批评不成立，保留当前规划。',decisions:[{index:0,status:'dismissed',reason:'第一阶段 focus 已说明比较同一问题集上的结果，无需增加重复任务。',steps:[0]}]})}
+    return regular(messages,task);
+  };
+  const {job}=await runner.command(create(runner),complete,'fixture');const result=await finish(runner,job.id);
+  assert.equal(result.status,'complete');assert.equal(result.issues.length,0);assert.equal(log.filter(c=>c.stage==='route').length,1);assert.equal(log.filter(c=>c.stage==='route-audit').length,1);assert.equal(result.routeAudit.review.issues.length,1,'original criticism remains inspectable');
+});
+
+test('source supplementation preserves the chosen mainline and already matched readings in the same branch',async()=>{
+  const {runner}=await setup();const {job}=await runner.command(create(runner),provider(),'fixture');const saved=await finish(runner,job.id);
+  saved.branches.B1.nodes.push({...structuredClone(saved.branches.B1.nodes[1]),id:'N4',title:'额外的评价资料'});
+  saved.research.B1.selections.push({nodeId:'N4',sourceIds:[],evidence:[],explanation:'缺少本主题资料'});saved.gaps=[{branchId:'B1',nodeId:'N4',explanation:'缺少本主题资料'}];await runner.store.save(saved);
+  const before=structuredClone(saved.route),matched=structuredClone(saved.research.B1.selections[0]),log=[];
+  await runner.command({command:'resume',id:job.id},provider(log),'fixture');const result=await finish(runner,job.id);
+  assert.equal(result.status,'complete');assert.deepEqual(result.route,before);assert.deepEqual(result.research.B1.selections[0],matched);
+  assert.deepEqual(log.map(c=>c.stage),['research']);assert.deepEqual(log[0].context.nodes.map(n=>n.id),['N4']);
+});
+
+test('route rejects unusable navigation, skipped prerequisites, missing goals and invented material references',async()=>{
+  const {runner}=await setup();const {job}=await runner.command(create(runner),provider(),'fixture');const saved=await finish(runner,job.id);
+  assert.deepEqual(validateIdealRoute(saved,saved.route),saved.route);
+  const bad=change=>{const r=structuredClone(saved.route);change(r);return r};
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps[0].nodeId='unknown')),/未知节点/);
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps.reverse())),/前置/);
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps.splice(0,1))),/前置/);
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps.splice(2))),/遗漏目标/);
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps[0].materials[0].sourceId='invented')),/未匹配/);
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps[0].materials=[])),/主读范围/);
+  assert.throws(()=>validateIdealRoute(saved,bad(r=>r.steps.push(r.steps[0]))),/重复/);
+  saved.branches.B1.nodes[1].priority='extension';assert.deepEqual(validateIdealRoute(saved,saved.route),saved.route,'the global planner may select a useful local extension');
+  const grouped=structuredClone(saved.route);grouped.steps=[{...grouped.steps[0],title:'理解排序并比较同一组查询',also:[{branchId:'B1',nodeId:'N3'}]}, {...grouped.steps[2],also:[{branchId:'B2',nodeId:'N3'}]}];
+  assert.equal(validateIdealRoute(saved,grouped).steps.length,2,'one stage can combine a reading and its application');
+});
+
+test('route review sees full planning content and evidence scope; completed old trees remain unchanged until explicit rebuild',async()=>{
+  const {runner}=await setup();const {job}=await runner.command(create(runner),provider(),'fixture');const saved=await finish(runner,job.id);
+  saved.branches.B1.nodes[1].body='说明。'.repeat(500)+'关键限制在末尾，不能在审查中丢失。';
+  saved.sources[0].level='abstract';saved.sources[0].extent='only abstract';
+  const context=idealRouteContext(saved);assert.match(context.branches[0].nodes[1].body,/关键限制/);assert.equal(context.branches[0].nodes[1].materials[0].level,'abstract');
+  const reviewContext=idealRouteReviewContext(saved);assert.deepEqual(reviewContext.route,saved.route);assert.ok(reviewContext.branches.every(b=>b.nodes.every(n=>n.body===undefined&&n.deliverable===undefined)));assert.ok(reviewContext.branches[0].nodes[0].materials[0].quote);assert.equal(reviewContext.branches[0].nodes.some(n=>n.id==='N1'),false,'unselected catalogue tasks are not mandatory audit requirements');
+  delete saved.route;delete saved.planningVersion;saved.promptVersion='2026-10-18.1';await runner.store.save(saved);
+  const calls=[];await runner.command({command:'get',id:saved.id},provider(calls),'fixture');await runner.command({command:'resume',id:saved.id},provider(calls),'fixture');
+  assert.equal(calls.length,0);assert.deepEqual(await runner.store.read(saved.id),saved);
+  const rebuilt=await runner.command(rebuild(saved),provider(calls),'fixture');assert.ok((await finish(runner,rebuilt.job.id)).route);assert.deepEqual(await runner.store.read(saved.id),saved);
+});
 
 test('tree creation and rebuild survive transient checkpoint locks without extra model repair',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'ideal-lock-'));let failures=0;
@@ -346,12 +566,12 @@ test('one malformed source match preserves other work and does not halt the enti
 
 test('resuming unfinished legacy work keeps a snapshot and only cleans specified nodes once',async()=>{
   const {runner}=await setup();const {job}=await runner.command(create(runner),provider(),'fixture');const initial=await finish(runner,job.id);
-  initial.promptVersion='2026-10-17.3';initial.branches.B1.nodes[0].body+='资料待补，暂不学习。';initial.status='paused';initial.reviewRound=1;initial.repairDone=['B2'];await runner.store.save(initial);
+  initial.promptVersion='2026-10-17.3';delete initial.knowledgeVersion;delete initial.knowledgeGuide;delete initial.knowledgeSources;initial.branches.B1.nodes[0].body+='资料待补，暂不学习。';initial.status='paused';initial.reviewRound=1;initial.repairDone=['B2'];await runner.store.save(initial);
   const log=[];await runner.command({command:'resume',id:job.id},provider(log),'fixture');const updated=await finish(runner,job.id);
   assert.equal(updated.status,'complete');assert.equal(updated.upgrade.done,true);assert.equal(updated.previousResults.length,1);
   assert.deepEqual(updated.branches.B1.nodes.slice(1),initial.branches.B1.nodes.slice(1));assert.deepEqual(updated.branches.B2,initial.branches.B2);
   assert.ok(!updated.branches.B1.nodes[0].body.includes('待补'));assert.equal(log.filter(c=>c.stage==='cleanup').length,1);
-  assert.equal(log.filter(c=>c.stage==='review').length,1,'old repairs do not cause a second review of unchanged content');
+  assert.equal(log.filter(c=>c.stage==='review').length,1,'the migrated review scope is checked once, not copied from a different guide context');
   await runner.command({command:'resume',id:job.id},provider(log),'fixture');assert.equal(log.filter(c=>c.stage==='cleanup').length,1);
   assert.throws(()=>validateCleanup(updated,updated.branches.B1,[updated.branches.B1.nodes[0]],{updates:[]}),/只能覆盖指定/);
   const proposed=structuredClone(updated.branches.B1.nodes);proposed[1].title='Unrequested change';proposed[0].body='只更新被明确指定的节点，其他内容必须完整保留。';

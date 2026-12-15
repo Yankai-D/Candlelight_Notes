@@ -77,6 +77,23 @@ try {
   await page.waitForFunction(()=>document.querySelector('.chapter-link.current')?.title.startsWith('6.'));
   await fitted('bundle-last-chapter',{width:1280,height:720});
   await page.click('[aria-label="展开原文"]');await page.waitForSelector('.source-modal-content .source-context-viewport');
+  const expanded='.source-modal-content .source-context-viewport';
+  await page.waitForFunction(()=>!!document.querySelector('.source-modal-content canvas')?.width);
+  await page.click('.source-modal-content [aria-label="放大原文"]');
+  await page.click('.source-modal-content [aria-label="放大原文"]');
+  assert.equal(await page.$eval('.source-scale',e=>e.innerText),'125%');
+  await page.click('.source-modal-content [aria-label="跳到第 3 页"]');
+  await page.waitForFunction(()=>{
+    const root=document.querySelector('.source-modal-content .source-context-viewport'),slot=root.querySelector('[data-source-page="3"]');
+    return root.dataset.followPage==='3'&&slot.querySelector('canvas')?.width>root.clientWidth&&Math.abs(slot.getBoundingClientRect().top-root.getBoundingClientRect().top)<3
+  });
+  await page.$eval(expanded,root=>{root.dispatchEvent(new WheelEvent('wheel',{deltaY:500}));root.scrollTop=root.scrollHeight});
+  await page.waitForFunction(()=>!!document.querySelector('.source-modal-content [data-source-page="6"] canvas')?.width);
+  await page.click('.source-scale');
+  await page.waitForFunction(()=>{
+    const root=document.querySelector('.source-modal-content .source-context-viewport'),page=root.querySelector('[data-source-page="6"]');
+    return page.querySelector('canvas')?.width&&page.getBoundingClientRect().top<root.getBoundingClientRect().bottom&&root.scrollWidth<=root.clientWidth+1
+  });
   assert.equal(await page.$eval('dialog',el=>el.scrollWidth>el.clientWidth+1),false);await page.click('dialog [aria-label="关闭弹窗"]');
   await page.click('[aria-label="资料库"]');
   // Also verify an ordinary paper with equally long chapter titles.

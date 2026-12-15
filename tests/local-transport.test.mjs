@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
+import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createLocalBridge } from '../desktop/local-bridge.mjs';
 import { readLocalJSON } from '../shared/local-api.mjs';
@@ -15,6 +16,32 @@ async function serve(t, handler) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 const request=(path,options={})=>new Request('pangzhu://app'+path,options);
+
+test('private Windows pipes preserve delayed binary responses, cancel active work and reject untrusted endpoints',
+  {skip:process.platform!=='win32'}, async t=>{
+  const endpoint={socketPath:'\\\\.\\pipe\\candlelight-notes-'+randomBytes(24).toString('hex'),token:randomBytes(32).toString('hex')};
+  let calls=0,entered,closed;
+  const started=new Promise(resolve=>{entered=resolve}), cancelled=new Promise(resolve=>{closed=resolve});
+  const server=http.createServer(async(req,res)=>{
+    calls++;assert.equal(req.headers.host,'candlelight.internal');assert.equal(req.headers['x-candlelight-transport'],endpoint.token);
+    if(req.url==='/cancel'){res.on('close',closed);entered();return;}
+    const chunks=[];for await(const chunk of req)chunks.push(chunk);
+    assert.equal(Buffer.concat(chunks).toString(),'中文 θ');
+    await delay(80);res.writeHead(206,{'content-type':'application/pdf','content-range':'bytes 0-3/8'});res.write(Buffer.from([0,255]));
+    await delay(80);res.end(Buffer.from([1,42]));
+  });
+  server.listen(endpoint.socketPath);await once(server,'listening');
+  t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
+  const bridge=createLocalBridge(endpoint,{connectTimeout:30});
+  const response=await bridge(request('/file',{method:'POST',headers:{'x-candlelight-transport':'renderer-cannot-override',host:'evil.test'},body:'中文 θ'}));
+  assert.equal(response.status,206);assert.equal(response.headers.get('content-range'),'bytes 0-3/8');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from([0,255,1,42]));
+  const controller=new AbortController(),running=bridge(request('/cancel',{method:'POST',body:'{}',signal:controller.signal}));
+  await started;controller.abort();await cancelled;assert.equal((await running).status,499);assert.equal(calls,2);
+  for(const socketPath of ['\\\\remote\\pipe\\candlelight-notes-'+randomBytes(24).toString('hex'),'C:\\secret','/tmp/untrusted','\\\\.\\pipe\\unrelated'])
+    assert.throws(()=>createLocalBridge({...endpoint,socketPath}));
+  assert.throws(()=>createLocalBridge({...endpoint,token:''}));
+});
 
 test('loopback bridge has a connect-only deadline, waits for headers and body, forwards exact bytes and never replays a POST',async t=>{
   let calls=0,received;

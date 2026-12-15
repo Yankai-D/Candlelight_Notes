@@ -1,0 +1,2417 @@
+{
+  "suite": "e85d3d6b38b560c193ba8eaf3a3be823b2f1a5edceca0ed94bf462220bbb08ba",
+  "model": "qwen3:8b",
+  "temperature": 0,
+  "seed": 17,
+  "controls": {
+    "none-solo-Q1": {
+      "hash": "80f48939b297c833d55a8f067aebe390d4df02aeadc18f4c43f9d99cd800f83a",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 394
+    },
+    "none-solo-Q2": {
+      "hash": "328d9744bad6e9667f034f8da37e98e1ff2fc71fdc1be3e9b51ca105565a7a8a",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 406
+    },
+    "none-solo-Q3": {
+      "hash": "aee305f0f8db263e9ff50a186a89493f5a78129db9abaa402cc144e1b380733a",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 412
+    },
+    "none-solo-Q4": {
+      "hash": "94123efcd22139e26d22381a2e2e2655037eef97d53acd6188ba6f2c067145c2",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 401
+    },
+    "none-solo-Q5": {
+      "hash": "c12f5564ec3c9e3d7812a2bc5f97679ab7f951d6e66f00110ea6d858c6abd72a",
+      "raw": {
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 399
+    },
+    "none-solo-Q6": {
+      "hash": "e86b580df9163feaf43d6087f23b5a63639aff2a8e83fee83db819dc35a16588",
+      "raw": {
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 408
+    },
+    "none-solo-Q7": {
+      "hash": "fe4ed137c896d98d00cbf997d80ebe8f0efe4026cce499a2431b5ca685f10a93",
+      "raw": {
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 419
+    },
+    "none-solo-Q8": {
+      "hash": "7ed288f5e678666d8936c860d70d5a11706993c3a4e860a10f6f7fc4300ce3f0",
+      "raw": {
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 417
+    },
+    "none-solo-Q9": {
+      "hash": "c770b3352bca6552e0280474234929de9aa5ef64763e39d34477ffecc8e5bd6e",
+      "raw": {
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 386
+    },
+    "none-solo-Q10": {
+      "hash": "5165639013783e976f4075f9ab2f1d13df567b199be728046212e45c54aff7d2",
+      "raw": {
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 390
+    },
+    "none-solo-Q11": {
+      "hash": "18ad24ce8fc6b1b620b672b5ff1a645d717e89359ca8c61ee6d88edd74fcceb6",
+      "raw": {
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 422
+    },
+    "none-solo-Q12": {
+      "hash": "e65033406f71fd5fce3b07fc46e63e55f6e996f93981c4687b7d042a0e457b8c",
+      "raw": {
+        "Q12": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 422
+    },
+    "none-batch-Q1": {
+      "hash": "07b19ae43d29ca158f1a4643c23e0aff4b488913b9be97b39c53391a3e40014b",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 803
+    },
+    "none-batch-Q3": {
+      "hash": "175b346269e67ddb8a708162f348abf20465af65c5c2047fc448a259707a79c6",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 877
+    },
+    "none-batch-Q2": {
+      "hash": "dbccfd8cc9e3c5bade339394e2a2f0b4274df4d9234cd97e6e39bf3bcde34e19",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "C"
+        }
+      },
+      "tokens": 828
+    },
+    "none-batch-Q4": {
+      "hash": "b81ec5a63fc3879def23c3a391af5ff7d54aef5493138766efab419119514b31",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q8": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 864
+    },
+    "none-rotate1-Q1": {
+      "hash": "11ed7a6ce2cf7623f834a07ac5377aced78131948dd4229d4402fea82c660d79",
+      "raw": {
+        "Q1": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q5": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 803
+    },
+    "none-rotate1-Q3": {
+      "hash": "55543cadb25dfa3e4577253c8ed76433c06219dd63a09242e8d99b800682b4bc",
+      "raw": {
+        "Q3": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 877
+    },
+    "none-rotate1-Q2": {
+      "hash": "4b827953cbe090e67efc44d74f79de6603662af089d861aa63409e07959b0edd",
+      "raw": {
+        "Q2": {
+          "decision": "B",
+          "reason": "C"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q10": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 828
+    },
+    "none-rotate1-Q4": {
+      "hash": "187ed80a96509e04ada223634b13e897f5eea049d51e331839934485a361a5da",
+      "raw": {
+        "Q4": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q8": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 864
+    },
+    "none-rotate2-Q1": {
+      "hash": "214fa718c7f50d4823cbaf9efc8d2d9b183936723a19d1a3290d642c13268899",
+      "raw": {
+        "Q1": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q5": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q9": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 803
+    },
+    "none-rotate2-Q3": {
+      "hash": "c7b677dd5c8e88c1c9c29a5b7d6e5f420427d0b448af9b3faa28e5391d15779a",
+      "raw": {
+        "Q3": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 877
+    },
+    "none-rotate2-Q2": {
+      "hash": "ebe91d107ffc3e34e3567221db2645259d679402ee9754dca7678b6c6afce177",
+      "raw": {
+        "Q2": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "B",
+          "reason": "A"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 828
+    },
+    "none-rotate2-Q4": {
+      "hash": "c78f066dbd88ae19a29edd5ddafe1736f193281d6bf6d93a6167d008e2864237",
+      "raw": {
+        "Q4": {
+          "decision": "B",
+          "reason": "C"
+        },
+        "Q8": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q12": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 864
+    },
+    "source-solo-Q1": {
+      "hash": "3b6f68aaec5bd258aa3f4c630f158b8f41b994b085aa18808fae44895516d972",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 483
+    },
+    "source-solo-Q2": {
+      "hash": "e7d228baa608639d12ffd27b4dbcf3b37eaec8d201c08e4849664c3457deb728",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 495
+    },
+    "source-solo-Q3": {
+      "hash": "ad8db631ad7ac8531f958ae246dcd17c15516a8f037d998f0a279c48adfcd326",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 500
+    },
+    "source-solo-Q4": {
+      "hash": "48cbd2a67b71862f5aa5d875b89d8295d11bf63d098228756ccb982cef139832",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 489
+    },
+    "source-solo-Q5": {
+      "hash": "12a2f0bc8857ac1d1dff8e832bcc320efebb3568c5146a2b311b9af3e439fbc1",
+      "raw": {
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 489
+    },
+    "source-solo-Q6": {
+      "hash": "14eaf8ee6c8b53a176d6ce4a2ba3d40474d217c36860064fbe865f5775717793",
+      "raw": {
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 498
+    },
+    "source-solo-Q7": {
+      "hash": "c91e27a9dabe7972e8588e31d2ace479d87c4d236e2013ed76421c8ea3a9c375",
+      "raw": {
+        "Q7": {
+          "decision": "B",
+          "reason": "C"
+        }
+      },
+      "tokens": 497
+    },
+    "source-solo-Q8": {
+      "hash": "ad3055d9fe6eefe719afc3c803f76c6b2f7813f111b8088348bfd4a1ad7e28d4",
+      "raw": {
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 495
+    },
+    "source-solo-Q9": {
+      "hash": "48bf409da7f22a217a27befedc63a77d191af609fd4f1fe45379f74184f0794a",
+      "raw": {
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 506
+    },
+    "source-solo-Q10": {
+      "hash": "4a40827178e5863cc930f6888920f36207146f6dd639a3ee1f232c84a36de695",
+      "raw": {
+        "Q10": {
+          "decision": "B",
+          "reason": "C"
+        }
+      },
+      "tokens": 510
+    },
+    "source-solo-Q11": {
+      "hash": "28de27677b0aa7887938c2eadf6117e32020cd18948ccc58107af8abcd249a1d",
+      "raw": {
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 548
+    },
+    "source-solo-Q12": {
+      "hash": "4617c8e9e778467a8947f224478aeb3411da42776ab18bc7cd24b8a678e8e759",
+      "raw": {
+        "Q12": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 548
+    },
+    "source-batch-Q1": {
+      "hash": "d23a70405f706822a671ff1e380c313519ffbda80d9fdeda1682ce8438ce3dea",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1102
+    },
+    "source-batch-Q3": {
+      "hash": "0302820f4a22562535df81562dd94fefbe02653021093921306d10ff0820ba2e",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1169
+    },
+    "source-batch-Q2": {
+      "hash": "e7c99754c69e678f94db063eb840c18e601366351e99de74957ad9e4e942f28e",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "C"
+        }
+      },
+      "tokens": 1127
+    },
+    "source-batch-Q4": {
+      "hash": "5a9d0c897280a7c804b760e7dde37e38a506ad7515c9334242bd55623b867ea8",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1156
+    },
+    "source-rotate1-Q1": {
+      "hash": "8ba4c7456b5828e3ae43a802437295aa628a2b81e4837f01dde4be5d4d66f846",
+      "raw": {
+        "Q1": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q5": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1102
+    },
+    "source-rotate1-Q3": {
+      "hash": "62d67fadfb7c4db86934f66c21d4ece0d30980a4951feacca85d4b66476da9ce",
+      "raw": {
+        "Q3": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1169
+    },
+    "source-rotate1-Q2": {
+      "hash": "1041f1ce1ea2c3173d7554134d21a5160ec7014d9036e1e4e211c9b30880b5a3",
+      "raw": {
+        "Q2": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q10": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1127
+    },
+    "source-rotate1-Q4": {
+      "hash": "3c22dea97b6f0823fec1965d2d67e119edd814f133bd960c39299124735f8508",
+      "raw": {
+        "Q4": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q8": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1156
+    },
+    "source-rotate2-Q1": {
+      "hash": "dfa73b80217914923dc63c1a42f15307892683ac13eb435f5d699e720d3a4c3e",
+      "raw": {
+        "Q1": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1102
+    },
+    "source-rotate2-Q3": {
+      "hash": "2fcf9140239ba7bd7906a6721dfee65f0a268a52ebc4701035a2aaca70b12e77",
+      "raw": {
+        "Q3": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1169
+    },
+    "source-rotate2-Q2": {
+      "hash": "59e9076e2a9777f7a765363ca59b972f068b6cf71472070c4a72a8d4a1d62061",
+      "raw": {
+        "Q2": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1127
+    },
+    "source-rotate2-Q4": {
+      "hash": "ec381a8e4b7803d983dac455bcbda8f520a07e10a0d41dfe8486654e7b34d107",
+      "raw": {
+        "Q4": {
+          "decision": "B",
+          "reason": "C"
+        },
+        "Q8": {
+          "decision": "B",
+          "reason": "A"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1156
+    }
+  },
+  "current": {
+    "write-1": {
+      "hash": "762d975b7962298cfed1a1a6e86c173558857f8de9d384e34a8060ade3d556cd",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "假设你正在分析一个训练平台的运行日志，发现旧策略在简单关卡上的胜率比新策略高。但你注意到，旧策略被分配了简单关卡，而新策略被分配了困难关卡。这种任务分配方式改变了比较条件，因为胜率差异可能由关卡难度而非策略本身造成。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "举个例子，假设关卡难度直接影响胜率。简单关卡的胜率可能高达 90%，而困难关卡的胜率可能只有 50%。即使两个策略在相同关卡上的表现相同，由于关卡难度不同，胜率也会有显著差异。因此，直接比较胜率无法判断策略优劣。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "如果任务分配方式改变，比如新策略也被分配简单关卡，那么胜率差异可能更准确地反映策略本身的效果。因此，日志中的胜率差异不一定是策略本身带来的，而是任务分配方式影响了比较条件。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "任务分配方式直接影响胜率比较的公平性。如果不同策略被分配不同难度的关卡，胜率差异可能由关卡难度造成，而非策略本身。因此，日志中的胜率差异不一定是策略本身带来的。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3248
+    },
+    "write-2": {
+      "hash": "aae6f9879bcb32d93b2b82de62401f050767fe2ac08c95d0f4e8fb046bc53fdf",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在打印室的情境中，一份打印作业会经历两个主要阶段：等待和执行。等待阶段是从作业提交到开始打印的时间，而执行阶段是从开始打印到最终完成的时间。这两个阶段的划分是基于打印机的运行机制，即作业在进入打印机前需要排队等待，而在进入后则由打印机处理。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "要区分排队变长和执行变慢，关键在于理解这两个阶段的独立性。如果总耗时增加，但执行阶段的时间保持不变，那么增加的部分很可能来自于等待时间的延长。反之，如果执行时间增加，而等待时间不变，那么总耗时的增加则归因于执行变慢。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "在实际操作中，可以通过记录每个作业的提交时间、开始打印时间和完成时间来区分这两个因素。例如，如果一个作业的开始打印时间比之前晚了10分钟，但完成时间只晚了5分钟，那么这表明等待时间增加了，而执行时间可能保持不变。反之，如果完成时间比开始打印时间晚了更多，那么执行时间可能变慢。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "区分排队变长和执行变慢是理解系统性能的关键。通过记录作业的提交、开始和完成时间，可以明确地识别出是等待时间增加还是执行时间变慢，从而为优化系统提供依据。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3290
+    },
+    "write-3": {
+      "hash": "e675684b6f8d241e2a92fa67b9f973f7a3eaee080b28121c87bdf9a5d112a0c6",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在计算机网络中，客户端和服务器之间的通信依赖于数据包的传输。当客户端发送请求给服务器时，服务器处理请求并返回响应。然而，网络环境并不总是可靠的，数据包可能会在传输过程中丢失。如果客户端在等待服务器的响应时超时，它可能会重新发送请求，从而导致重复执行。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "在给定的情境中，客户端请求服务器创建一张工单。服务器在保存工单后返回成功消息。如果响应在传输过程中丢失，客户端会等待超时。此时，服务器已经保存了工单，但客户端并不知道这一点，因此会重新发送相同的请求。这可能导致服务器重复创建工单。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "为了防止重复执行，服务器需要能够识别同一次操作的重试。一种常见的方法是使用请求编号（request ID）。服务器在保存工单时会记录请求编号和工单信息。当再次收到相同请求编号时，服务器会直接返回已保存的工单，而不是重复创建。这样可以确保即使客户端重试，也不会导致工单的重复创建。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "在计算机网络中，请求超时可能导致客户端重复执行操作。为了防止重复执行，服务器可以使用请求编号来识别重试请求，从而避免重复创建工单。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3545
+    },
+    "write-4": {
+      "hash": "3abb94ce00224540ebdd0d9fb6a366fb43cba891825cfe192072d6a3f0e0b99d",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在语音识别任务中，我们希望模型能够识别陌生用户的声音。如果验证集包含同一个人的多条录音，模型可能会利用这些录音中已有的声音特征来提高识别准确率，而不是真正学习如何识别陌生声音。这种现象被称为‘数据泄露’，因为它让模型在验证阶段获得了训练阶段未提供的信息。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "例如，假设我们训练一个语音识别模型，使用了1000个用户的录音。如果验证集包含某位用户的所有录音，模型在验证时会因为熟悉该用户的声音特征而表现得更好。然而，这并不能说明模型真正具备识别陌生用户声音的能力。因此，验证集应该隔离同一个人的录音，以确保模型在面对陌生声音时不会依赖已有的熟悉特征。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "验证集应该隔离哪类对象，取决于将来要对什么做预测。如果目标是识别陌生用户的声音，那么验证集应该隔离同一个人的录音，以确保模型在面对新用户时不会依赖已有的熟悉特征。如果目标是识别特定用户的语音内容，那么验证集可能不需要隔离同一个人的录音，因为模型需要学习如何识别该用户的声音内容。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "验证集应该隔离哪类对象，取决于将来要对什么做预测。如果目标是识别陌生用户的声音，那么验证集应该隔离同一个人的录音，以确保模型在面对新用户时不会依赖已有的熟悉特征。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3313
+    },
+    "write-5": {
+      "hash": "e2a256203be9e7c78dedf4249d5998e09308b9e598f276306867b9ffac1ada00",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在训练片段结束时，我们需要判断当前这一步的训练目标是否还要计入后续价值。这取决于当前的记录是否是游戏的结束点。如果当前记录是游戏的结束点，那么这一步的训练目标就不再计入后续价值。如果当前记录不是游戏的结束点，那么这一步的训练目标仍然需要计入后续价值。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "在自拟情境中，我们用「蓝签」表示游戏已经结束，用「橙签」表示记录器切换文件，游戏从当前状态继续。如果当前记录是「蓝签」，那么这一步的训练目标就不再计入后续价值。如果当前记录是「橙签」，那么这一步的训练目标仍然需要计入后续价值。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "在自拟情境中，一步目标先记下这一步拿到的分数。如果游戏仍在继续，还要加上下一状态估值的一半。游戏结束时没有下一步的得分，这一项就为零。例如本步得 1 分，下一状态估值为 6 分。蓝签的目标是 1 分，橙签的目标是 1 加 6 的一半，合计 4 分。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "训练片段结束时的回报是判断当前这一步的训练目标是否还要计入后续价值的关键。如果当前记录是游戏的结束点，那么这一步的训练目标就不再计入后续价值。如果当前记录不是游戏的结束点，那么这一步的训练目标仍然需要计入后续价值。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3620
+    },
+    "write-6": {
+      "hash": "a69edf86bfd98397cd4b96622d5a00225b2fd5e2ea5fe607df9c97bbb09bdb30",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在部署环境与策略评估中，我们面对的核心问题是：如何根据目标环境的任务占比来比较两个策略的性能。假设我们有两个策略，它们在不同任务类型上的表现不同，而目标环境的任务分布也不同。因此，我们需要一种方法，能够将策略在不同任务上的表现与目标环境的任务分布结合起来，从而得出一个综合的评估结果。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "以题目中给出的自拟情境为例，「云港」每五次任务有四次搬运、一次分拣，而「石桥」每五次任务有一次搬运、四次分拣。在「云港」，每次搬运平均得 10 分，每次分拣平均得 5 分，因此在「云港」的平均得分为 9 分；在「石桥」，每次搬运平均得 10 分，每次分拣平均得 5 分，因此在「石桥」的平均得分为 6 分。这说明，策略在不同任务上的表现是不同的，而目标环境的任务分布也会影响最终的评估结果。",
+                "basis": "source",
+                "evidence": []
+              },
+              {
+                "text": "为了比较两个策略在目标环境中的表现，我们需要将策略在不同任务上的得分与目标环境的任务占比相乘，再求和。例如，在「云港」中，搬运任务占比为 80%，分拣任务占比为 20%，因此策略的平均得分为 0.8 × 10 + 0.2 × 5 = 9 分；在「石桥」中，搬运任务占比为 20%，分拣任务占比为 80%，因此策略的平均得分为 0.2 × 10 + 0.8 × 5 = 6 分。这说明，策略在不同任务上的表现与目标环境的任务分布密切相关。",
+                "basis": "source",
+                "evidence": []
+              },
+              {
+                "text": "因此，我们可以得出一个结论：在目标环境中，策略的综合表现取决于策略在不同任务上的表现与目标环境的任务分布之间的乘积之和。这意味着，如果两个策略在不同任务上的表现不同，而目标环境的任务分布也不同，那么它们的综合表现也会不同。因此，我们需要根据目标环境的任务分布来比较两个策略的综合表现。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "在部署环境与策略评估中，我们可以通过目标环境的任务占比来比较两个策略的综合表现。这需要将策略在不同任务上的表现与目标环境的任务分布结合起来，从而得出一个综合的评估结果。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3585
+    },
+    "write-6-correction": {
+      "hash": "9c4a666cefca163b648c190aa66526262135aedd6db48dcca72a027b4137fa19",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在部署环境与策略评估中，我们面对的问题是如何利用目标环境的任务占比来比较两个策略的性能。假设我们有两个策略，分别部署在两个不同的环境中，每个环境都有固定的任务构成比例。例如，「云港」每五次任务有四次搬运、一次分拣，而「石桥」每五次任务有一次搬运、四次分拣。每个任务的得分取决于策略的执行效果，搬运平均得 10 分，分拣平均得 5 分。在「云港」，策略平均得 9 分，在「石桥」，策略平均得 6 分。这种情况下，我们需要通过任务占比来评估策略在不同环境中的表现。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "为了比较两个策略在不同环境中的表现，我们需要计算每个策略在目标环境中的平均得分。具体来说，我们可以通过将每个任务类型的得分乘以该任务类型在目标环境中的占比，再将结果相加，得到策略在该环境中的平均得分。例如，在「云港」中，搬运占 80%，分拣占 20%，因此策略的平均得分为 0.8 × 10 + 0.2 × 5 = 9 分。在「石桥」中，搬运占 20%，分拣占 80%，因此策略的平均得分为 0.2 × 10 + 0.8 × 5 = 6 分。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "通过这种方式，我们可以比较两个策略在不同环境中的表现。例如，如果我们将策略部署在「云港」，其平均得分为 9 分；如果将其部署在「石桥」，其平均得分为 6 分。这表明，策略在「云港」中的表现优于在「石桥」中的表现。因此，我们可以根据目标环境的任务占比来选择更适合的策略部署地点。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "部署环境与策略评估的核心在于如何利用目标环境的任务占比来比较两个策略的性能。通过计算每个策略在不同环境中的平均得分，我们可以选择更适合的策略部署地点。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3535
+    },
+    "generated-solo-Q1": {
+      "hash": "32c9684a3032d0577b4715681b967d96a7b5cf28e9e31f7321cd852893597cfd",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 593
+    },
+    "generated-solo-Q2": {
+      "hash": "1f99099ba48ccd8d9f5bcd737ff9051373e280d5e845c6cd2c7896f14f810ee3",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 605
+    },
+    "generated-solo-Q3": {
+      "hash": "db384fa4dae3524ce321db02b6826d77e464f7f0552018c492c022c785fda498",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 635
+    },
+    "generated-solo-Q4": {
+      "hash": "ed70b4f47db9e523dc5fe1f3ac65c107bb859394153dc8e5fb640e2439ff3abd",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 624
+    },
+    "generated-solo-Q5": {
+      "hash": "7a922f78859d09e2c89d4ae0835de4d3a28940b0af5c871345319179cc3ba4c9",
+      "raw": {
+        "Q5": {
+          "decision": "C",
+          "reason": "A"
+        }
+      },
+      "tokens": 619
+    },
+    "generated-solo-Q6": {
+      "hash": "f04fc1fb90a945427ed9296f4e18d92c68571889ca45b8af6b96df60fcda38e4",
+      "raw": {
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 628
+    },
+    "generated-solo-Q7": {
+      "hash": "a59022d1ce6f801b299740ad7a29ee2e7b9df7685a5266298e1cf0c2d7a85faf",
+      "raw": {
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 658
+    },
+    "generated-solo-Q8": {
+      "hash": "8b3b184f4071437d720567241730403c80db1e56e7e6cb9f805c651daef3119e",
+      "raw": {
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 656
+    },
+    "generated-solo-Q9": {
+      "hash": "9cd68b51c975f8b40327e3872c73c256cebb70cc448367323e2d9bd121c83a5c",
+      "raw": {
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 623
+    },
+    "generated-solo-Q10": {
+      "hash": "cebaf40984ea497257452c49c7f962578481f4cdf8e1a4967f6df087a3adafe9",
+      "raw": {
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 627
+    },
+    "generated-solo-Q11": {
+      "hash": "8c9bd06b8bd37bbc88e124053de6eba12774a1660f2c85b815e3b6d48d7feccb",
+      "raw": {
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 809
+    },
+    "generated-solo-Q12": {
+      "hash": "d00bab8216975adf2b5e6ffc5e1932a3fc19ddfa7bead547e6fb26a12f7a0db0",
+      "raw": {
+        "Q12": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 809
+    },
+    "generated-batch-Q1": {
+      "hash": "31783eda3a17fbb8136b2d7b7320aeccdf04893ebc38f36b7aa38de95753a7f9",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1459
+    },
+    "generated-batch-Q3": {
+      "hash": "6faaeea3d48056478b26f4b0f4e3592af35e0531e2fb9fefc6058de7712b66f3",
+      "raw": {
+        "Q3": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1726
+    },
+    "generated-batch-Q2": {
+      "hash": "a47846cf3a744a01e25204718671441e7ad596b3872e24f52e8bb54be1149f01",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1484
+    },
+    "generated-batch-Q4": {
+      "hash": "725c5746cfc0cf021080940da3f238315dd9a533ede56a2cabdb607cd5340865",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1713
+    },
+    "generated-rotate1-Q1": {
+      "hash": "1755039a91799616403975e6116679e2e8a895cf3dea57ce170d6c76bd178899",
+      "raw": {
+        "Q1": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q5": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1459
+    },
+    "generated-rotate1-Q3": {
+      "hash": "cc86f903ad05c5d90aa286d8a38b589f41dafab782a4d841505bb80f6695e3cf",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1726
+    },
+    "generated-rotate1-Q2": {
+      "hash": "80679252bd1869e8db4f3a89b6c7fb7196ce6a3cde4762fa6b3a9393c0cedac8",
+      "raw": {
+        "Q2": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q10": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1484
+    },
+    "generated-rotate1-Q4": {
+      "hash": "66732e0ab353cc8539262b989786cb075f106215304d1fd5c6fe0d9cf4873c9c",
+      "raw": {
+        "Q4": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q8": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q12": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1713
+    },
+    "generated-rotate2-Q1": {
+      "hash": "a71d82271770eaefe5f048be083ea1811bd7592e6bf4eef85cf17232a893c6c9",
+      "raw": {
+        "Q1": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1459
+    },
+    "generated-rotate2-Q3": {
+      "hash": "f3a6c790ef3c5ff1347e1a68de8d425da918aaafb34d5b4531c7720cb3f5def0",
+      "raw": {
+        "Q3": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "B",
+          "reason": "C"
+        }
+      },
+      "tokens": 1726
+    },
+    "generated-rotate2-Q2": {
+      "hash": "49cdb6cdbd2dfa52e3812a606f8fdd8e0098db73ed4801bbc2f2f83414162d53",
+      "raw": {
+        "Q2": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q10": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1484
+    },
+    "generated-rotate2-Q4": {
+      "hash": "e2709024403a8aa5ea2ad25e60ed3df2635363de770f2de7de6ab2d6a2ef9b81",
+      "raw": {
+        "Q4": {
+          "decision": "B",
+          "reason": "C"
+        },
+        "Q8": {
+          "decision": "B",
+          "reason": "A"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1713
+    }
+  },
+  "checks": {
+    "write-1": {
+      "hash": "39c53bc2ec206484bb323a4005c8a70140676c6b960f2321c958c646a37a1d3c",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "假设你正在分析一个训练平台的运行日志，发现旧策略在简单关卡上的胜率比新策略高。但你注意到，平台在分配任务时，把简单关卡交给旧策略，而把困难关卡交给新策略。这种任务分配方式改变了比较的条件，使得胜率差异可能不是策略本身带来的，而是任务难度差异的结果。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "举个例子，假设旧策略在简单关卡上的胜率是 90%，而新策略在困难关卡上的胜率是 60%。如果直接比较这两个胜率，你会误以为新策略表现更差。但实际上，新策略面对的是更难的关卡，因此胜率差异可能只是任务难度造成的，而不是策略本身的问题。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "如果任务分配方式不变，而只比较同一关卡下不同策略的胜率，那么胜率差异才更可能反映策略本身的效果。因此，日志中的胜率差异不一定是策略本身带来的，而是任务分配方式改变了比较条件。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "任务分配方式改变了比较条件，使得胜率差异可能不是策略本身带来的。要准确评估策略效果，必须确保比较的条件一致。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3421
+    },
+    "write-2": {
+      "hash": "f559b7af257602d832b4f5b5578edaf55a7f3bd733ac29022527047e6d4f0f3e",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "从读者已知的事实引出当前问题。打印作业从提交到取到最后一页，除了等待和打印没有其他耗时。开始打印这一刻把总耗时分成两段：从提交到开始打印是等待，从开始到最后一页出来是执行。即使等得更久，打印机本身也可能和原来一样快。若只有提交和完成时刻，等待多花一分钟与打印多花一分钟，留下的记录完全一样。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "用具体情形走完关键操作，说明中间结果为什么出现。假设打印作业的总耗时是 10 分钟，其中等待时间是 5 分钟，执行时间是 5 分钟。如果等待时间增加到 6 分钟，执行时间保持不变，总耗时变成 11 分钟。如果执行时间增加到 6 分钟，等待时间保持不变，总耗时也变成 11 分钟。因此，仅凭总耗时无法区分等待变长和执行变慢。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "改变一个条件，解释结论的边界及其对实际判断的影响。如果记录了开始打印和结束打印的时间，就可以区分等待和执行。例如，如果开始打印时间比之前晚了 1 分钟，但结束打印时间与之前相同，说明等待时间增加了 1 分钟，而执行时间保持不变。如果结束打印时间比之前晚了 1 分钟，但开始打印时间与之前相同，说明执行时间增加了 1 分钟，而等待时间保持不变。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "用简短导读说明主题间的联系。区分等待变长和执行变慢的关键在于记录开始打印和结束打印的时间。如果只有提交和完成时刻，无法区分等待和执行。但如果记录了开始打印和结束打印的时间，就可以判断是等待变长还是执行变慢。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3585
+    },
+    "write-3": {
+      "hash": "0cbc69954e7d00df096d0e953c7cc1e74e71f4cad5ec40ed780bf5f6083fbf7e",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "客户端向服务器发送请求创建工单，服务器在保存工单后才返回成功消息。如果回复在传输过程中丢失，客户端会等待超时。此时，服务器已经保存了工单，但客户端并不知道，因此会重复发送相同的请求。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "服务器为了防止重复创建工单，会将工单编号和工单内容一起保存。当再次收到相同的工单编号时，服务器会直接返回已保存的工单，而不是重复创建。这样可以避免重复操作。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "如果客户端在超时后重复发送请求，服务器会根据工单编号判断是否已经存在该工单。如果存在，服务器会直接返回原工单，而不是重复创建。这样可以确保工单不会被重复创建。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "在确认结果遗失的情境下，客户端和服务器之间的通信可能会因为网络问题导致请求或响应丢失。服务器通过保存工单编号和内容来识别重复请求，从而避免重复创建工单。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3672
+    },
+    "write-4": {
+      "hash": "f140f0a1938cf59cc3bbfbfc5ed40cf7931c41477ce3dec15fa4871f6bef4c50",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在语音识别任务中，我们希望模型能够识别陌生用户的声音。如果验证集包含同一个人的多条录音，模型可能会利用这些录音中已有的声音特征来提高识别准确率，而不是真正学习如何识别陌生声音。这种情况下，模型的性能会因为熟悉的声音特征而被高估，无法反映其在实际应用中的表现。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "例如，假设我们有一个用户A，他留下了多段录音，每段录音都带有相同的语音特征。如果这些录音被包含在验证集中，模型在识别这些录音时，可能会依赖这些特征，而不是真正学习如何识别其他用户的声音。这会导致模型在面对陌生用户时表现不佳，因为模型没有机会学习到如何处理不同的声音特征。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "因此，为了确保模型能够准确评估其在面对陌生用户时的表现，验证集应该隔离同一个人的多条录音。这样，模型在验证时只能依赖其学习到的通用语音识别能力，而不是依赖于特定用户的特征。这种隔离确保了验证结果的可靠性，反映了模型在实际应用中的表现。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "验证集应该隔离同一个人的多条录音，以确保模型在面对陌生用户时能够准确评估其性能。这种隔离反映了模型在实际应用中的表现，而不是依赖于特定用户的特征。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3466
+    },
+    "write-5": {
+      "hash": "907138ca93e5b094a246ea04d344eb0011b1739c2d3300558975dcf43a9fe723",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在训练片段结束时，我们需要判断当前这一步的训练目标是否还要计入后续价值。这取决于当前的记录是否是游戏的结束。如果记录是游戏的结束，那么这一步的训练目标就不再计入后续价值。如果记录是训练片段的结束，那么这一步的训练目标仍然需要计入后续价值。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "在自拟情境中，蓝签表示游戏已经结束，橙签表示记录器切换文件，游戏从当前状态继续。如果当前记录是蓝签，那么这一步的训练目标不再计入后续价值。如果当前记录是橙签，那么这一步的训练目标仍然需要计入后续价值。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "改变一个条件，例如，如果当前记录是蓝签，那么这一步的训练目标不再计入后续价值。如果当前记录是橙签，那么这一步的训练目标仍然需要计入后续价值。因此，判断这一步的训练目标是否还要计入后续价值的关键在于当前记录是否是游戏的结束。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "训练片段结束时的回报是判断当前这一步的训练目标是否还要计入后续价值的关键。如果当前记录是游戏的结束，那么这一步的训练目标不再计入后续价值。如果当前记录是训练片段的结束，那么这一步的训练目标仍然需要计入后续价值。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3769
+    },
+    "write-6": {
+      "hash": "4eeefddca91114e1bb4a15d144815e4fabf2108bcf2e65fa60df83d03a6fedec",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在部署环境与策略评估中，我们关注的是如何利用目标环境的任务占比来比较两个策略的性能。假设我们有两个策略，分别在不同的部署环境中运行，每个环境都有其固定的任务构成比例。例如，「云港」每五次任务有四次搬运、一次分拣，而「石桥」每五次任务有一次搬运、四次分拣。这种任务构成比例是固定的，因此我们可以利用它来评估策略在不同环境中的表现。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "每个策略在不同任务上的得分是固定的。例如，每次搬运平均得 10 分，每次分拣平均得 5 分。在「云港」，每次任务平均得 9 分；在「石桥」，每次任务平均得 6 分。这表明，策略在不同任务上的表现可能因环境而异。",
+                "basis": "synthesis",
+                "evidence": []
+              },
+              {
+                "text": "为了比较两个策略在不同环境中的表现，我们可以使用目标环境的任务占比来计算它们的平均得分。例如，在「云港」，任务占比是 80% 搬运、20% 分拣。因此，策略的平均得分可以计算为：0.8 × 10 + 0.2 × 5 = 9 分。同样地，在「石桥」，任务占比是 20% 搬运、80% 分拣，因此策略的平均得分可以计算为：0.2 × 10 + 0.8 × 5 = 6 分。",
+                "basis": "synthesis",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "部署环境与策略评估的核心在于如何利用目标环境的任务占比来比较两个策略的性能。通过计算策略在不同任务上的得分，并结合任务占比，我们可以得出策略在不同环境中的平均得分，从而支持不同的部署选择。",
+            "basis": "synthesis",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3620
+    },
+    "generated-solo-Q1": {
+      "hash": "c5ac6fdc79fbc639c1972a0ff2c05df40201262b112ccd605d57386686170f93",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 606
+    },
+    "generated-solo-Q2": {
+      "hash": "0c3933dea57d657151fc2a87a6528541866919469edc62913a91bf8e59fce7b2",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 618
+    },
+    "generated-solo-Q3": {
+      "hash": "0f12e1aaf0e4dfdd75b5d1d56cf6156e1ee6ac3bb38852ae6695230328704c1d",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 723
+    },
+    "generated-solo-Q4": {
+      "hash": "78945f15dbf3c7e4a99658d03315d6acdf124377da36265503a64c44c5dc6db6",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 712
+    },
+    "generated-solo-Q5": {
+      "hash": "ec734f85b937386b339f11e88a72586e1838094b348b77347d2672ce45b54ea9",
+      "raw": {
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 553
+    },
+    "generated-solo-Q6": {
+      "hash": "1cf373438907f15f5729d99a5d0aed8cc9b95d945dd00a408daa4c3e89f28e91",
+      "raw": {
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 562
+    },
+    "generated-solo-Q7": {
+      "hash": "fb87457f5dd6edf8add36b3729d5ac51a84c28a842358dc856e01560621ef29a",
+      "raw": {
+        "Q7": {
+          "decision": "B",
+          "reason": "C"
+        }
+      },
+      "tokens": 640
+    },
+    "generated-solo-Q8": {
+      "hash": "c663cb6d00ea3957895052cd80ff695ba91eb630f62b18e7c7acadaa24ff0b2b",
+      "raw": {
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 638
+    },
+    "generated-solo-Q9": {
+      "hash": "ad5d9804f1e7f766ef8bdfb86bfc63f24508196bdf5fd40bd030cd987ae57930",
+      "raw": {
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 588
+    },
+    "generated-solo-Q10": {
+      "hash": "a094ece1beba9a92f8caa3dcfd918f3f1f64f87eb7b0f6a68a5b62e48ed73e79",
+      "raw": {
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 592
+    },
+    "generated-solo-Q11": {
+      "hash": "118b5dcb6caba88426c022b54d591d1d1a99fab9177354f1c5f4579c9bb1ec52",
+      "raw": {
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 731
+    },
+    "generated-solo-Q12": {
+      "hash": "9200ca00f204814421b2d353ef091a30dd952f2cf7191a1e30a9977b969d1698",
+      "raw": {
+        "Q12": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 731
+    },
+    "generated-batch-Q1": {
+      "hash": "2701602637cde806504982a8ae8cd5f07e8aa4a3d18e6628912b532efcadc57b",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1371
+    },
+    "generated-batch-Q3": {
+      "hash": "88fa7586c799ecd0815b57594920e33b5090c8acf8946132f5aca47b85de34b2",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1718
+    },
+    "generated-batch-Q2": {
+      "hash": "76195122f5b4244380c6fb09c3914ade37dd642cb1ac39bddb8c162740753cf7",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1396
+    },
+    "generated-batch-Q4": {
+      "hash": "bf0c27427c50ae7b258849c074ba1aadc5aa41d7cf6fca2a1c8c0c7e53225abc",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1705
+    },
+    "generated-rotate1-Q1": {
+      "hash": "fdcf2cef3c19fd6b0a0f445f89b90117d3db9e7986540795d2f9b3fa77e4aa82",
+      "raw": {
+        "Q1": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q5": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1371
+    },
+    "generated-rotate1-Q3": {
+      "hash": "4caa625b77bc9665b6b57fa84d6ac8fc1ff793c5c05b978002e6d7eaaf25b837",
+      "raw": {
+        "Q3": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1718
+    },
+    "generated-rotate1-Q2": {
+      "hash": "2d34e26f38d7ee584ecd6d469ca4fe7cb722cdbbc0cc24a44019f0fe62dd56a8",
+      "raw": {
+        "Q2": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q10": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1396
+    },
+    "generated-rotate1-Q4": {
+      "hash": "19223fffbf688ed53acf8964a1e9ea84e73905556dba9881fc47e29a2ac91245",
+      "raw": {
+        "Q4": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q8": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q12": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1705
+    },
+    "generated-rotate2-Q1": {
+      "hash": "0faf782babd0941a6bafe37b8599ae3c43a933130c626c24231b5e092e25f77c",
+      "raw": {
+        "Q1": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q5": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1371
+    },
+    "generated-rotate2-Q3": {
+      "hash": "2a1c983087c3aa7fbc72cb98d18331750256cadd31a3a6a69f1f961a6ce9e727",
+      "raw": {
+        "Q3": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1718
+    },
+    "generated-rotate2-Q2": {
+      "hash": "cdae2489053802f97e2b3e66927bac949e4383d44e220d20da2da04faeb02cee",
+      "raw": {
+        "Q2": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q10": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1396
+    },
+    "generated-rotate2-Q4": {
+      "hash": "661cecfbd646d6b52f545942a5bce76a2e7eee7c04df4583921ebb3627f2fe9f",
+      "raw": {
+        "Q4": {
+          "decision": "B",
+          "reason": "C"
+        },
+        "Q8": {
+          "decision": "B",
+          "reason": "A"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1705
+    }
+  },
+  "sample": {
+    "write-1": {
+      "hash": "7cc1d5ba0d0d1c549c420cd01cf0706f064ea042601d0101c3b140a6c281e188",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "日志里的胜率差异不一定是策略本身带来的，因为任务分配改变了比较条件。在自拟情境中，训练平台把简单关卡交给旧策略，把困难关卡交给新策略。旧策略的通关率更高，但困难关卡留给玩家的时间更短。即使策略完全一样，在困难关卡也可能失败得更多。因此，直接比较通关率就把两种影响混在了一起。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "任务分配改变了比较条件，因为不同关卡的难度不同。简单关卡和困难关卡的通关率差异可能不是因为策略本身，而是因为关卡难度不同。例如，即使两个策略完全一样，困难关卡也可能因为时间更短而失败得更多。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "日志里的胜率差异不一定是策略本身带来的，因为任务分配可能引入了其他变量。例如，关卡难度、时间限制、玩家水平等因素都可能影响胜率。因此，直接比较胜率可能无法准确判断策略的效果。",
+                "basis": "illustration",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "任务分配改变了比较条件，因为不同关卡的难度不同。直接比较胜率可能无法准确判断策略的效果。",
+            "basis": "illustration",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3260
+    },
+    "write-2": {
+      "hash": "052c30298be6d27e7a5fdf464cff0b702384c3a86cbebb870c226930314b0219",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "一份打印作业从提交到取到最后一页，除了等待和打印没有其他耗时。开始打印这一刻把总耗时分成两段：从提交到开始打印是等待，从开始到最后一页出来是执行。即使等得更久，打印机本身也可能和原来一样快。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "若只有提交和完成时刻，等待多花一分钟与打印多花一分钟，留下的记录完全一样。因此，仅凭时间记录无法直接区分排队变长和执行变慢。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "要区分排队变长和执行变慢，需要记录更多细节。例如，记录开始打印的时间和完成打印的时间，这样可以计算出执行耗时。同时，记录提交时间和开始打印的时间，可以计算出等待耗时。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "如果只记录提交时间和完成时间，无法区分等待和执行的耗时。因此，需要在系统中增加对开始打印时间的记录，这样才能准确区分排队变长和执行变慢。",
+                "basis": "illustration",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "一次发布后平均耗时翻倍。要判断代码有没有变慢，先看哪些请求走了哪条路径。",
+            "basis": "illustration",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3303
+    },
+    "write-3": {
+      "hash": "55aa15aaf285d1276bdbe1436eb8404abd373d41b7236babfe0249149a4b3bc2",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "客户端请求服务器创建一张工单。服务器在保存工单后才发送成功消息。如果回复在传输途中丢失，客户端会等到超时。此时服务器上已经保存了工单，但客户端不知道，因此会重复发送请求，导致可能多出一张工单。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "服务器会把工单和请求编号一起保存。再次收到已保存的编号时，只返回原工单，收到新编号时才创建。这样可以避免重复创建工单。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "客户端在超时后可能重复执行请求，因为无法确认服务器是否已经处理了请求。服务器通过请求编号来识别是否已经处理过该请求，从而避免重复操作。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "识别同一次操作的重试可以通过请求编号来实现。服务器在接收到请求时，会检查该编号是否已经存在。如果存在，则返回原工单；如果不存在，则创建新工单。",
+                "basis": "illustration",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "客户端请求服务器创建工单，服务器保存工单后才发送成功消息。如果回复丢失，客户端会超时并重复发送请求，导致可能重复创建工单。服务器通过请求编号来识别是否已经处理过该请求，从而避免重复操作。",
+            "basis": "illustration",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3600
+    },
+    "write-4": {
+      "hash": "10d2b4ef454ea75cd9213d71b45e707e729e56dadbaba052b993d13faf704055",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在语音识别任务中，如果验证集包含同一个人的多条录音，模型可能会利用这些录音中的人声特征来提高识别准确率。这种现象称为‘数据泄露’，因为它让模型在测试时获得了训练时未见过的信息。例如，如果一个人在训练集中有多个录音，模型可能学习到该人的声音模式，从而在验证时更容易识别该人的语音，即使该语音是新的。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "验证集应该隔离哪类对象，取决于将来要对什么做预测。如果目标是识别新用户的声音，那么验证集应该隔离‘用户’这一类对象。因为如果验证集包含同一个人的多条录音，模型可能会利用这些录音中的声音特征来识别该用户，而不是真正识别新用户的声音。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "如果目标是识别语音内容，而不是识别说话人，那么验证集应该隔离‘语音内容’这一类对象。例如，如果一个人在训练集中有多个录音，但这些录音的内容是不同的，那么模型可能会利用这些内容来提高识别准确率，而不是真正识别新的语音内容。",
+                "basis": "illustration",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "验证集应该隔离哪类对象，取决于将来要对什么做预测。如果目标是识别新用户的声音，那么验证集应该隔离‘用户’这一类对象；如果目标是识别语音内容，那么验证集应该隔离‘语音内容’这一类对象。",
+            "basis": "illustration",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3340
+    },
+    "write-5": {
+      "hash": "9b91a207a438cc43c37737f5743468ce19c0486a1ae2daf8b11ef70583e53631",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在训练片段结束时，我们需要判断这一步的训练目标是否还要计入后续价值。这取决于当前记录是否是游戏的结束点。如果记录器切换文件，游戏从当前状态继续，那么这一步的训练目标仍然需要计入后续价值。如果游戏已经结束，那么这一步的训练目标不再计入后续价值。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "在自拟情境中，「蓝签」表示游戏已经结束，「橙签」表示记录器切换文件，游戏从当前状态继续。一步目标先记下这一步拿到的分数。如果游戏仍在继续，还要加上下一状态估值的一半。游戏结束时没有下一步的得分，这一项就为零。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "例如，本步得 1 分，下一状态估值为 6 分。蓝签的目标是 1 分，橙签的目标是 1 加 6 的一半，合计 4 分。这说明，如果游戏仍在继续，这一步的训练目标仍然需要计入后续价值。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "如果记录器切换文件，游戏从当前状态继续，那么这一步的训练目标仍然需要计入后续价值。如果游戏已经结束，那么这一步的训练目标不再计入后续价值。",
+                "basis": "illustration",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "在训练片段结束时，我们需要判断这一步的训练目标是否还要计入后续价值。这取决于当前记录是否是游戏的结束点。",
+            "basis": "illustration",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3666
+    },
+    "write-6": {
+      "hash": "7f9c12b24ad9a3fa76cdf2e10cc2a8e0b70c125c6f1ec7acaf8d62548bc51d67",
+      "raw": {
+        "areaId": "A1",
+        "topics": [
+          {
+            "id": "T1",
+            "mainExplanation": [
+              {
+                "text": "在自拟情境中，「云港」每五次任务有四次搬运、一次分拣，「石桥」每五次任务有一次搬运、四次分拣。同一策略每次搬运平均得 10 分，每次分拣平均得 5 分。在云港每次平均得 9 分，在石桥则是 6 分。这说明策略在不同部署环境中的表现存在差异。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "要比较两个策略在不同部署环境中的表现，可以使用目标环境的任务占比。例如，在「云港」部署时，任务中搬运占 80%、分拣占 20%。策略的总得分是搬运得分乘以搬运占比，加上分拣得分乘以分拣占比。在「云港」中，策略的总得分是 0.8 × 10 + 0.2 × 5 = 9 分。在「石桥」中，任务中搬运占 20%、分拣占 80%，总得分是 0.2 × 10 + 0.8 × 5 = 6 分。",
+                "basis": "illustration",
+                "evidence": []
+              },
+              {
+                "text": "同一批分组结果可以支持两种不同的部署选择，因为任务占比在不同部署环境中不同。例如，如果一个策略在「云港」中表现更好，但在「石桥」中表现较差，那么它更适合部署在「云港」。反之，如果一个策略在「石桥」中表现更好，但在「云港」中表现较差，那么它更适合部署在「石桥」。",
+                "basis": "illustration",
+                "evidence": []
+              }
+            ],
+            "optionalDepth": []
+          }
+        ],
+        "lead": [
+          {
+            "text": "在自拟情境中，「云港」和「石桥」的任务占比不同，导致策略在不同部署环境中的表现存在差异。要比较两个策略在不同部署环境中的表现，可以使用目标环境的任务占比。",
+            "basis": "illustration",
+            "evidence": []
+          }
+        ]
+      },
+      "tokens": 3481
+    },
+    "generated-solo-Q1": {
+      "hash": "edb9aeb688e13ff5bf5e4beb8a75aeecb3cea12afa7ccc945bf24a44644cb1a7",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 594
+    },
+    "generated-solo-Q2": {
+      "hash": "5815e4d1a9d978bb815888cdfb47032a734bee330298cafba46ea5a6f1cc1866",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 606
+    },
+    "generated-solo-Q3": {
+      "hash": "bb32921fcc5dcfc0a739878078b3a534b19e21e33ca81890a109f61b2cf86cc5",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 607
+    },
+    "generated-solo-Q4": {
+      "hash": "b48757af1bd482f4917d47b92ca96c1a166372dd24e6ce15cba8574e304c7492",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 596
+    },
+    "generated-solo-Q5": {
+      "hash": "afb4ff35549d41fb5e1318cfe60447b0925bb64e4ce7af08d627ffcdfee0b94f",
+      "raw": {
+        "Q5": {
+          "decision": "C",
+          "reason": "A"
+        }
+      },
+      "tokens": 583
+    },
+    "generated-solo-Q6": {
+      "hash": "6950f0884d646a62d41d89937504882b88cc2f3758743cba8adeeedc65463495",
+      "raw": {
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 592
+    },
+    "generated-solo-Q7": {
+      "hash": "d5d158608dcd1bd4a853a373ce046b57159cf963daf2ab68a9a85c1484651286",
+      "raw": {
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 640
+    },
+    "generated-solo-Q8": {
+      "hash": "056525c1be3dd9f63f6f4993976837099485320668f41d329e1b0e5472dbc007",
+      "raw": {
+        "Q8": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 638
+    },
+    "generated-solo-Q9": {
+      "hash": "6fad6b84310e133584e32caf5a957673e6d45db160b3a8d2ce62b2c49a5c36b9",
+      "raw": {
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 629
+    },
+    "generated-solo-Q10": {
+      "hash": "0daf1a29f983f3897e76da77b2a23a7274156e61bb361f72dbe2a849e401de2a",
+      "raw": {
+        "Q10": {
+          "decision": "C",
+          "reason": "B"
+        }
+      },
+      "tokens": 633
+    },
+    "generated-solo-Q11": {
+      "hash": "1228cfae5e569faec473ec784c5d746d274ea0f6dc3695d34a87058f64a4ffa6",
+      "raw": {
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 745
+    },
+    "generated-solo-Q12": {
+      "hash": "3782faa7c5b12978c5602c8143e1616a10a6c07e8f80405b2e589d547f99c69e",
+      "raw": {
+        "Q12": {
+          "decision": "A",
+          "reason": "B"
+        }
+      },
+      "tokens": 745
+    },
+    "generated-batch-Q1": {
+      "hash": "daf41e1634954e0bfe4f5ba336d1f50e48e3aefb3048abe5edcd758b61168797",
+      "raw": {
+        "Q1": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1430
+    },
+    "generated-batch-Q3": {
+      "hash": "4a0a6db9ceb66b2e4f9e3fcb74fd9273e23320625a41a09c4377f93a4ae8539c",
+      "raw": {
+        "Q3": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1616
+    },
+    "generated-batch-Q2": {
+      "hash": "a4099ffeea7947694e29db25f4dd17db0951305115cf3a53098bae3b35d2222a",
+      "raw": {
+        "Q2": {
+          "decision": "A",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q10": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1455
+    },
+    "generated-batch-Q4": {
+      "hash": "e13987d849eb3ab71b15cfa21d331727a99dc2015deae16d735a223e850f0244",
+      "raw": {
+        "Q4": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q8": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1603
+    },
+    "generated-rotate1-Q1": {
+      "hash": "2a0fb3582e4b418154bf68d36c451b0d4845bd1414bc8def965f152a1ccb2cd3",
+      "raw": {
+        "Q1": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q5": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q9": {
+          "decision": "B",
+          "reason": "B"
+        }
+      },
+      "tokens": 1430
+    },
+    "generated-rotate1-Q3": {
+      "hash": "2dec67f97cbc28f60aaeedc271743b27167488d5f1a52a7cf9ffa52905e6d138",
+      "raw": {
+        "Q3": {
+          "decision": "A",
+          "reason": "C"
+        },
+        "Q7": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1616
+    },
+    "generated-rotate1-Q2": {
+      "hash": "1a319bd6aa55eb53cbac2c9b1acc800da86170160f6f47a42bcbfeec94320215",
+      "raw": {
+        "Q2": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q10": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1455
+    },
+    "generated-rotate1-Q4": {
+      "hash": "d74016d505a869af933b7bc0ed7ab6fd71d2578c8dcc719f9c1254a782472f2a",
+      "raw": {
+        "Q4": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q8": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q12": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1603
+    },
+    "generated-rotate2-Q1": {
+      "hash": "3eb2aa1d76045fe2ff0c4293a1519614f0e6eee849ea118347183663c9d03801",
+      "raw": {
+        "Q1": {
+          "decision": "C",
+          "reason": "A"
+        },
+        "Q5": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q9": {
+          "decision": "C",
+          "reason": "C"
+        }
+      },
+      "tokens": 1430
+    },
+    "generated-rotate2-Q3": {
+      "hash": "9b78c9430b980f3278f0d4090f22d053a7ec20e8b5c622eddaff8feb60e87679",
+      "raw": {
+        "Q3": {
+          "decision": "A",
+          "reason": "A"
+        },
+        "Q7": {
+          "decision": "C",
+          "reason": "C"
+        },
+        "Q11": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1616
+    },
+    "generated-rotate2-Q2": {
+      "hash": "a8b788e216542b821ebcd883a10628785cfd65ec8d59f24392550099d1cfb882",
+      "raw": {
+        "Q2": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q6": {
+          "decision": "C",
+          "reason": "B"
+        },
+        "Q10": {
+          "decision": "A",
+          "reason": "A"
+        }
+      },
+      "tokens": 1455
+    },
+    "generated-rotate2-Q4": {
+      "hash": "58ad8db845f742d9ec291f24930ddd059941a41160046df249d166fbc8205e5e",
+      "raw": {
+        "Q4": {
+          "decision": "B",
+          "reason": "C"
+        },
+        "Q8": {
+          "decision": "B",
+          "reason": "B"
+        },
+        "Q12": {
+          "decision": "B",
+          "reason": "A"
+        }
+      },
+      "tokens": 1603
+    }
+  }
+}

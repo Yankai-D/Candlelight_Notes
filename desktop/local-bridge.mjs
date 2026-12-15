@@ -6,29 +6,40 @@ const json = (status, error, code) => new Response(JSON.stringify({ error, code 
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': contentSecurityPolicy },
 });
 
-// This channel connects two parts of the SAME local application. Node's fetch
-// imposes a 300s response-header deadline, which is shorter than multi-stage
-// note generation. Use a loopback-only HTTP stream with a connection deadline,
+// This channel connects two parts of the SAME local application. Windows uses
+// a private named pipe; loopback HTTP remains for browser/development tooling.
+// Node's fetch imposes a 300s response-header deadline, shorter than multi-stage
+// note generation. Use an HTTP stream with a connection deadline,
 // but no total/header/body deadline. User cancellation still closes the socket
 // and reaches the service's existing abort/checkpoint path. Never replay POSTs.
 export function createLocalBridge(address, { report = () => {}, connectTimeout = 10000 } = {}) {
-  const origin = new URL(address);
-  if (origin.protocol !== 'http:' || origin.hostname !== '127.0.0.1' || !origin.port || origin.username || origin.password
-      || origin.pathname !== '/' || origin.search || origin.hash) throw new Error('Expected the private loopback service origin');
+  let connection, transportHeaders;
+  if (address && typeof address === 'object') {
+    if (!/^\\\\\.\\pipe\\candlelight-notes-[a-f0-9]{48}$/.test(address.socketPath || '') || !/^[a-f0-9]{64}$/.test(address.token || ''))
+      throw new Error('Expected the private desktop pipe');
+    connection = { socketPath: address.socketPath };
+    transportHeaders = { host: 'candlelight.internal', 'x-candlelight-transport': address.token };
+  } else {
+    const origin = new URL(address);
+    if (origin.protocol !== 'http:' || origin.hostname !== '127.0.0.1' || !origin.port || origin.username || origin.password
+        || origin.pathname !== '/' || origin.search || origin.hash) throw new Error('Expected the private loopback service origin');
+    connection = { hostname: origin.hostname, port: origin.port };
+    transportHeaders = {};
+  }
   return async request => {
     if (!isAppURL(request.url) || (request.initiatorOrigin && request.initiatorOrigin !== appOrigin))
       return json(403, '来源不被允许。', 'LOCAL_REQUEST_FORBIDDEN');
     const url = new URL(request.url);
     try {
       request.signal?.throwIfAborted();
-      const headers = {};
+      const headers = { ...transportHeaders };
       for (const name of ['content-type', 'x-reading-tree-token', 'range']) if (request.headers.has(name)) headers[name] = request.headers.get(name);
       const body = ['GET', 'HEAD'].includes(request.method) ? undefined : Buffer.from(await request.arrayBuffer());
       request.signal?.throwIfAborted();
       return await new Promise((resolve, reject) => {
         let incoming, connecting;
-        // Fixed origin, path-only forwarding, no cookies, proxy or redirects.
-        const outgoing = http.request({ hostname: origin.hostname, port: origin.port, path: url.pathname + url.search,
+        // Fixed endpoint, path-only forwarding, no cookies, proxy or redirects.
+        const outgoing = http.request({ ...connection, path: url.pathname + url.search,
           method: request.method, headers, agent: false }, response => {
           incoming = response; clearTimeout(connecting);
           const resultHeaders = new Headers();
@@ -48,7 +59,7 @@ export function createLocalBridge(address, { report = () => {}, connectTimeout =
         outgoing.once('error', reject);
         outgoing.once('close', cleanup);
         request.signal?.addEventListener('abort', abort, { once: true });
-        connecting = setTimeout(() => outgoing.destroy(Object.assign(new Error('Loopback connection timeout'), { code: 'LOCAL_CONNECT_TIMEOUT' })), connectTimeout);
+        connecting = setTimeout(() => outgoing.destroy(Object.assign(new Error('Local connection timeout'), { code: 'LOCAL_CONNECT_TIMEOUT' })), connectTimeout);
         outgoing.once('socket', socket => {
           if (!socket.connecting) clearTimeout(connecting);
           else socket.once('connect', () => clearTimeout(connecting));

@@ -24,6 +24,8 @@ export async function readLocalJSON(response) {
       : localConnectionError();
     throw Object.assign(error, { status: response.status });
   }
+  if (response.status===409 && data?.code==='NOTE_WRITE_CONFLICT') throw Object.assign(
+    new Error(data.error || '笔记的磁盘版本已变化，请处理保存冲突。'),{status:409,code:data.code});
   if (!response.ok) throw Object.assign(new Error(typeof data?.error === 'string' ? data.error : '本地请求未完成。'),
     { status: response.status, ...(data.progress ? { progress: data.progress } : {}) }, noteFailureMetadata(data), response.status >= 500 ? { code: 'LOCAL_SERVICE_UNAVAILABLE', recovery: { stopRun: true } } : {});
   return data;

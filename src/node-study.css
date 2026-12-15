@@ -1,0 +1,16 @@
+.node-study { margin: 24px 0 18px; padding-top: 17px; border-top: 1px solid var(--line); min-width: 0; }
+.node-study-heading, .node-study-heading>span { display: flex; align-items: center; gap: 8px; }
+.node-study-heading { justify-content: space-between; color: var(--muted); font-size: 11px; }
+.node-study h3 { margin-top: 20px; line-height: 1.6; }
+.node-study .node-study-intro { font-size: 13px; line-height: 1.9; margin: 14px 0; }
+.node-study details, .node-study-plan { margin: 18px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.node-study summary, .node-study-plan summary { cursor: pointer; color: var(--muted); font-size: 11px; line-height: 1.8; }
+.node-study small { display: block; color: var(--muted); font-size: 10px; line-height: 1.8; }
+.node-study-evidence p { overflow-wrap: anywhere; }
+.node-study-adjust label { display: block; font-size: 12px; margin: 16px 0 10px; }
+.node-study-adjust textarea { display: block; width: 100%; min-height: 90px; box-sizing: border-box; margin-top: 8px; padding: 10px; resize: vertical; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 7px; font: inherit; line-height: 1.8; }
+.node-study-adjust button { margin-bottom: 8px; }
+.node-study-progress { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 16px 0; color: var(--muted); }
+.node-study-progress>span { flex: 1; }
+.node-study-progress button { display: inline-flex; align-items: center; gap: 4px; }
+.node-study .course-sample-prose { overflow-wrap: break-word; }

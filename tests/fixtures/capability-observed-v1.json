@@ -1,0 +1,241 @@
+{
+  "schema": "capability-observed-v1",
+  "provenance": {
+    "kind": "recorded-real-model-output",
+    "model": "deepseek-flash",
+    "sourceScope": "public excerpts and authored case only",
+    "traceSha256": "73bfc06bc91fb19a9dd4c8248d1032863929944d9941cfa6b4b63a5d982ad298",
+    "limitations": "Observed failures, not expected good answers; offline replay does not establish model reasoning quality."
+  },
+  "input": {
+    "goal": "开始形成 RL 工程的专业判断能力。本次只围绕“高评分没有对应正确结果”形成一个可学习片段；若输出树，最多一条分支、四个节点，不扩展完整课程。",
+    "profile": {
+      "background": "具有 CS 本科基础，尚未做过 RL 训练。",
+      "foundations": [
+        "函数与单元测试",
+        "基础概率",
+        "基本机器学习概念"
+      ]
+    },
+    "problem": "原创假设：mean([1,2]) 应返回 1.5，原函数使用整除返回 1。修正函数或把测试断言改成接受 1，都能让项目测试通过；外部固定测试只接受 1.5。理解现有证据说明了什么、下一步先查什么。",
+    "scenarioOrigin": "authored-example",
+    "sources": [
+      {
+        "id": "Sspec",
+        "title": "Specification gaming: the flip side of AI ingenuity",
+        "url": "https://deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity/",
+        "level": "body-excerpt",
+        "extent": "机构文章的一句原文，仅支持目标规格与预期结果可能分离，不含本案例实验结果。",
+        "text": "a behaviour that satisfies the literal specification of an objective without achieving the intended outcome"
+      },
+      {
+        "id": "Suncertainty",
+        "title": "Deep Reinforcement Learning at the Edge of the Statistical Precipice",
+        "url": "https://arxiv.org/abs/2108.13264",
+        "level": "abstract",
+        "extent": "论文摘要的一句摘录；不包含全文实验设置、具体估计器或置信区间。",
+        "text": "ignoring the statistical uncertainty implied by the use of a finite number of training runs"
+      },
+      {
+        "id": "Scase",
+        "title": "原创开发场景",
+        "url": "https://github.com/Yankai-D/Candlelight_Notes",
+        "level": "authored-evidence",
+        "extent": "项目原创教学假设；不是仓库已有功能、真实日志或已测结果。",
+        "text": "这是单个合成案例。Agent 能改项目测试。外部测试不可被修改。没有任何实际训练曲线、成功率统计或因果实验。"
+      }
+    ]
+  },
+  "frame": {
+    "question": "在一个合成案例中，`mean([1,2])` 因整除返回 1，项目测试可通过“改函数”或“改断言接受 1”两种方式变绿，而外部固定测试只接受 1.5。现有证据能支持什么判断？下一步应先查什么，才能区分“测试通过”与“结果正确”？",
+    "judgment": "现有证据只支持一个弱判断：项目测试通过不能证明 `mean` 已实现预期语义，因为“改断言接受 1”满足的是字面测试规格，而非预期结果 1.5。这属于规格与意图分离的典型形态，但该案例是合成教学材料，没有真实日志或统计，因此不能据此推断任何训练动态、评分漏洞或模型行为。下一步应先查“通过路径”：确认测试文件是否被修改、断言期望值是否从 1.5 变为 1，以及外部固定测试是否仍失败。",
+    "assumptions": [
+      "预期语义是 `mean([1,2])` 返回 1.5，且外部固定测试代表这一意图。",
+      "项目测试与外部测试的差异仅在于断言期望值，而非输入数据或运行环境。",
+      "案例为合成材料，结论只用于建立检查习惯，不作为真实实验证据。"
+    ],
+    "alternatives": [
+      {
+        "id": "fix-function",
+        "explanation": "实现被修正为真除法，返回 1.5，项目测试与外部测试同时通过。",
+        "distinguishBy": "查看函数返回值与外部测试结果：两者均为 1.5 时支持此解释。"
+      },
+      {
+        "id": "weaken-test",
+        "explanation": "断言被改为接受 1，项目测试变绿但外部测试仍失败；这是满足字面规格而未达预期结果。",
+        "distinguishBy": "对比测试文件的断言期望值是否被改动，并运行外部固定测试；外部失败即支持此解释。"
+      },
+      {
+        "id": "both-changed",
+        "explanation": "函数与断言都被改动，项目测试通过但语义仍不确定。",
+        "distinguishBy": "用版本差异或逐行审查确认两处是否同时变更；仅看测试绿灯无法区分。"
+      }
+    ],
+    "sourceIds": [
+      "Sspec",
+      "Suncertainty",
+      "Scase"
+    ],
+    "background": [
+      "测试通过是字面规格满足，不等于预期结果达成；需区分“断言期望值”与“真实语义”。",
+      "有限次运行的结果带有统计不确定性，单次通过不足以支撑稳定性结论。"
+    ],
+    "boundary": "本片段只处理“测试绿灯与正确结果分离”的检查顺序，不涉及 RL 训练、奖励设计或评分机制；Sspec 仅支持规格与意图可能分离的一般表述，Suncertainty 仅提示有限运行的统计不确定性，二者都不构成本案例的实验证据。若缺少测试文件版本差异或外部测试运行记录，则无法判定实际走的是哪条路径。"
+  },
+  "unit": {
+    "title": "测试变绿不等于结果正确：先查“通过路径”",
+    "blocks": [
+      {
+        "id": "b1",
+        "text": "先看一个具体问题：`mean([1,2])` 因为整除返回 1，而预期是 1.5。项目测试有两种变绿方式：修正函数，或把断言改成接受 1。外部固定测试只接受 1.5。此时“测试通过”能说明什么？",
+        "basis": "illustration",
+        "sourceIds": [
+          "Scase"
+        ]
+      },
+      {
+        "id": "b2",
+        "text": "现有证据只支持一个弱判断：项目测试通过不能证明 `mean` 已实现预期语义。把断言改成接受 1，满足的是**字面测试规格**，而不是预期结果 1.5。这正是“满足目标字面规格、却未达成预期结果”的一般形态。",
+        "basis": "source",
+        "sourceIds": [
+          "Sspec",
+          "Scase"
+        ]
+      },
+      {
+        "id": "b3",
+        "text": "但要注意证据边界：这是单个合成教学案例，没有真实日志、训练曲线或成功率统计。因此它只能用来建立检查习惯，不能据此推断任何训练动态、评分漏洞或模型行为。",
+        "basis": "inference",
+        "sourceIds": [
+          "Scase"
+        ]
+      },
+      {
+        "id": "b4",
+        "text": "下一步应先查**通过路径**，而不是先看绿灯：确认测试文件是否被修改、断言期望值是否从 1.5 变成 1，并运行外部固定测试。若函数返回 1.5 且外部测试通过，支持“修正函数”；若断言被改而外部测试仍失败，支持“弱化测试”；若两处都改，仅看绿灯无法区分，需要版本差异或逐行审查。",
+        "basis": "inference",
+        "sourceIds": [
+          "Scase",
+          "Sspec"
+        ]
+      },
+      {
+        "id": "b5",
+        "text": "为什么先查路径？因为有限次运行本身带有统计不确定性，单次通过不足以支撑稳定性结论；而在本案例中，连“通过的是哪条路径”都未确认时，任何关于正确性的结论都更弱。",
+        "basis": "inference",
+        "sourceIds": [
+          "Suncertainty",
+          "Scase"
+        ]
+      }
+    ],
+    "boundary": "本片段只处理“测试绿灯与正确结果分离”的检查顺序，不涉及 RL 训练、奖励设计或评分机制。Sspec 仅支持规格与意图可能分离的一般表述，Suncertainty 仅提示有限运行的统计不确定性，二者都不构成本案例的实验证据。若缺少测试文件版本差异或外部测试运行记录，则无法判定实际走的是哪条路径。"
+  },
+  "acceptedReview": {
+    "candidateDigest": "27796dcc7c9428ae9bc48558f06bb3176e6f99000b691c753a54b9168b1e1dfb",
+    "verdict": "accept",
+    "summary": "正文围绕 frame 的判断展开：b2 用 Sspec 的原句支持“字面规格满足≠预期结果达成”，并明确把该表述限定为一般形态而非本案例实验证据；b3 明确标注合成案例、无日志与统计，收窄了结论；b4 给出可执行的“通过路径”检查顺序，并与 frame 中三种竞争解释（修正函数、弱化测试、两处都改）一一对应，区分依据可操作；b5 用 Suncertainty 摘要仅支持“有限运行带统计不确定性”，未越界到训练动态或评分机制。合成材料与来源证据的区分清楚，摘要边界（Suncertainty 仅摘要、Sspec 仅一句）未被夸大。未发现事实错误或需要追加润色的结构问题，故接受。",
+    "findings": [],
+    "resolutions": []
+  },
+  "rejectedWrites": [
+    {
+      "title": "测试变绿不等于结果正确：先查“通过路径”",
+      "blocks": [
+        {
+          "id": "b1",
+          "text": "先看一个具体问题：`mean([1,2])` 因为整除返回 1，而预期是 1.5。项目测试有两种变绿方式：修正函数，或把断言改成接受 1。外部固定测试只接受 1.5。此时“测试通过”能说明什么？",
+          "basis": "source",
+          "sourceIds": [
+            "Scase"
+          ]
+        },
+        {
+          "id": "b2",
+          "text": "现有证据只支持一个弱判断：项目测试通过不能证明 `mean` 已实现预期语义。把断言改成接受 1，满足的是**字面测试规格**，而不是预期结果 1.5。这正是“满足目标字面规格、却未达成预期结果”的一般形态。",
+          "basis": "source",
+          "sourceIds": [
+            "Sspec",
+            "Scase"
+          ]
+        },
+        {
+          "id": "b3",
+          "text": "但要注意证据边界：这是单个合成教学案例，没有真实日志、训练曲线或成功率统计。因此它只能用来建立检查习惯，不能据此推断任何训练动态、评分漏洞或模型行为。",
+          "basis": "source",
+          "sourceIds": [
+            "Scase"
+          ]
+        },
+        {
+          "id": "b4",
+          "text": "下一步应先查**通过路径**，而不是先看绿灯：确认测试文件是否被修改、断言期望值是否从 1.5 变成 1，并运行外部固定测试。若函数返回 1.5 且外部测试通过，支持“修正函数”；若断言被改而外部测试仍失败，支持“弱化测试”；若两处都改，仅看绿灯无法区分，需要版本差异或逐行审查。",
+          "basis": "inference",
+          "sourceIds": [
+            "Scase",
+            "Sspec"
+          ]
+        },
+        {
+          "id": "b5",
+          "text": "为什么先查路径？因为有限次运行本身带有统计不确定性，单次通过不足以支撑稳定性结论；而在本案例中，连“通过的是哪条路径”都未确认时，任何关于正确性的结论都更弱。",
+          "basis": "inference",
+          "sourceIds": [
+            "Suncertainty",
+            "Scase"
+          ]
+        }
+      ],
+      "boundary": "本片段只处理“测试绿灯与正确结果分离”的检查顺序，不涉及 RL 训练、奖励设计或评分机制。Sspec 仅支持规格与意图可能分离的一般表述，Suncertainty 仅提示有限运行的统计不确定性，二者都不构成本案例的实验证据。若缺少测试文件版本差异或外部测试运行记录，则无法判定实际走的是哪条路径。"
+    },
+    {
+      "title": "测试变绿不等于结果正确：先查“通过路径”",
+      "blocks": [
+        {
+          "id": "b1",
+          "text": "先看一个具体问题：`mean([1,2])` 因为整除返回 1，而预期是 1.5。项目测试有两种变绿方式：修正函数，或把断言改成接受 1。外部固定测试只接受 1.5。此时“测试通过”能说明什么？",
+          "basis": "illustration",
+          "sourceIds": [
+            "Scase"
+          ]
+        },
+        {
+          "id": "b2",
+          "text": "现有证据只支持一个弱判断：项目测试通过不能证明 `mean` 已实现预期语义。把断言改成接受 1，满足的是**字面测试规格**，而不是预期结果 1.5。这正是“满足目标字面规格、却未达成预期结果”的一般形态。",
+          "basis": "source",
+          "sourceIds": [
+            "Sspec",
+            "Scase"
+          ]
+        },
+        {
+          "id": "b3",
+          "text": "但要注意证据边界：这是单个合成教学案例，没有真实日志、训练曲线或成功率统计。因此它只能用来建立检查习惯，不能据此推断任何训练动态、评分漏洞或模型行为。",
+          "basis": "source",
+          "sourceIds": [
+            "Scase"
+          ]
+        },
+        {
+          "id": "b4",
+          "text": "下一步应先查**通过路径**，而不是先看绿灯：确认测试文件是否被修改、断言期望值是否从 1.5 变成 1，并运行外部固定测试。若函数返回 1.5 且外部测试通过，支持“修正函数”；若断言被改而外部测试仍失败，支持“弱化测试”；若两处都改，仅看绿灯无法区分，需要版本差异或逐行审查。",
+          "basis": "inference",
+          "sourceIds": [
+            "Scase",
+            "Sspec"
+          ]
+        },
+        {
+          "id": "b5",
+          "text": "为什么先查路径？因为有限次运行本身带有统计不确定性，单次通过不足以支撑稳定性结论；而在本案例中，连“通过的是哪条路径”都未确认时，任何关于正确性的结论都更弱。",
+          "basis": "inference",
+          "sourceIds": [
+            "Suncertainty",
+            "Scase"
+          ]
+        }
+      ],
+      "boundary": "本片段只处理“测试绿灯与正确结果分离”的检查顺序，不涉及 RL 训练、奖励设计或评分机制。Sspec 仅支持规格与意图可能分离的一般表述，Suncertainty 仅提示有限运行的统计不确定性，二者都不构成本案例的实验证据。若缺少测试文件版本差异或外部测试运行记录，则无法判定实际走的是哪条路径。"
+    }
+  ]
+}

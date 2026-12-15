@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { FileLibrary } from '../server/file-library.mjs';
 import { createDemo } from '../src/demo.ts';
 import { ensureNotebooks } from '../shared/notebooks.mjs';
+import { positionsKey, readingPosition } from '../shared/reading-position.mjs';
 import { freshTemplateLibrary } from '../shared/writing-templates.mjs';
 import { createGenerationRecord, readGenerationRecords } from '../server/generation-records.mjs';
 import { buildMessages, runModel, validateResult } from '../server/harness.mjs';
@@ -22,8 +23,10 @@ async function fixture(t) {
 }
 test('retirement keeps shared files in place and restores classification without model calls', async t => {
   const f = await fixture(t), bytes = await readFile(f.entry.notePath);
+  await f.command({ action: 'reading-position', position: readingPosition(f.doc) });
   await f.command({ action: 'preference-set', key: 'collection', value: { version: 1, folders: [{ id: 'course', name: 'Course' }], items: { [f.doc.id]: { folderId: 'course', status: 'learning', inTree: true } } } });
   const receipt = await f.command({ action: 'retire', id: f.doc.id, mode: 'record' });
+  assert.deepEqual(await f.command({ action:'preference-get',key:positionsKey }),[]);
   assert.deepEqual(await f.command({ action: 'list' }), []); assert.deepEqual(await readFile(f.entry.notePath), bytes);
   const reopened = new FileLibrary(f.options); assert.deepEqual(await reopened.command({ action: 'list' }), []);
   await reopened.command({ action: 'retired-restore', id: receipt.id });
@@ -54,6 +57,7 @@ test('complete backup restores exact notes, sources, profile, templates, folders
   const treeId = randomUUID(); await mkdir(join(f.store.index.systemDirectory, 'ideal-trees/assets'), { recursive: true });
   await writeFile(join(f.store.index.systemDirectory, 'ideal-trees', treeId + '.json'), JSON.stringify({ id: treeId, status: 'paused', input: { goal: 'Learn' } }));
   await writeFile(join(f.store.index.systemDirectory, 'ideal-trees/assets', 'S' + 'a'.repeat(22) + '.txt'), 'TREE SOURCE');
+  await f.command({ action:'reading-position',position:readingPosition({...f.doc,currentChapter:'review',currentPage:6}) });
   const backup = await f.command({ action: 'workspace-backup', directory: join(f.root, 'backups') }); assert.equal(backup.warnings.length, 0);
   const manifest = await readFile(join(backup.directory, 'candlelight-workspace.json'), 'utf8'); assert.ok(!manifest.includes('DO_NOT_BACKUP')); assert.ok(!manifest.includes(f.options.profile));
   const target = new FileLibrary({ profile: join(f.root, 'new-profile'), defaultDirectory: join(f.root, 'new-library') });
@@ -66,6 +70,7 @@ test('complete backup restores exact notes, sources, profile, templates, folders
   assert.equal((await target.command({ action: 'learner-read' })).knowledge.background, 'User-authored profile');
   assert.ok((await target.command({ action: 'templates-read' })).templates.length >= 2);
   assert.equal((await target.command({ action: 'preference-get', key: 'collection' })).folders[0].name, 'Course');
+  assert.equal((await target.command({ action: 'preference-get', key: positionsKey }))[0].currentChapter, 'review');
   assert.equal(await readFile(join(target.profile, '.env'), 'utf8'), 'DEEPSEEK_API_KEY=TARGET_ONLY');
   assert.equal(JSON.parse(await readFile(join(target.index.systemDirectory, 'ideal-trees', treeId + '.json'))).input.goal, 'Learn');
   assert.equal((await new FileLibrary({ profile: target.profile, defaultDirectory: join(f.root, 'new-library') }).command({ action: 'list' })).length, 1, 'Restart must not reimport the previous workspace');
@@ -85,6 +90,20 @@ test('damaged or changed backups, traversal and redirected files are rejected be
   const file = join(backup.directory, JSON.parse(original).files[0].path); await writeFile(file, '{}');
   await assert.rejects(f.command({ action: 'workspace-preview', directory: backup.directory }), /校验失败/);
   assert.equal(JSON.stringify(f.store.index), before);
+});
+
+test('knowledge atlas checkpoints and fetched sources survive workspace backup and restore',async t=>{
+  const f=await fixture(t),id=randomUUID(),relative='ideal-trees/knowledge-atlases';
+  await mkdir(join(f.store.index.systemDirectory,relative,'assets'),{recursive:true});
+  const atlas={id,status:'complete',areas:{A1:{lead:'saved explanation'}},notes:{overview:{revision:2,content:{type:'doc',content:[{type:'explanation',attrs:{title:'My annotation'},content:[{type:'paragraph',content:[{type:'text',text:'Edited explanation'}]}]}]}}}};
+  await writeFile(join(f.store.index.systemDirectory,relative,id+'.json'),JSON.stringify(atlas));
+  const asset='S'+'b'.repeat(22)+'.txt';await writeFile(join(f.store.index.systemDirectory,relative,'assets',asset),'ATLAS SOURCE');
+  const backup=await f.command({action:'workspace-backup',directory:join(f.root,'atlas-backup')});
+  const target=new FileLibrary({profile:join(f.root,'atlas-profile'),defaultDirectory:join(f.root,'empty')});
+  const preview=await target.command({action:'workspace-preview',directory:backup.directory});
+  await target.command({action:'workspace-restore',previewId:preview.id,directory:join(f.root,'atlas-restored'),confirm:true});
+  assert.deepEqual(JSON.parse(await readFile(join(target.index.systemDirectory,relative,id+'.json'))),atlas);
+  assert.equal(await readFile(join(target.index.systemDirectory,relative,'assets',asset),'utf8'),'ATLAS SOURCE');
 });
 test('a pending state transaction finishes after restart without touching the key', async t => {
   const f = await fixture(t); await writeFile(join(f.options.profile, '.env'), 'KEEP');

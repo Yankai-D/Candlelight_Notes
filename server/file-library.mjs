@@ -15,6 +15,7 @@ import { readGenerationRecords, generationRecordFiles } from './generation-recor
 import { previewWorkspaceMove, moveWorkspace, recoverWorkspaceMove } from './workspace-move.mjs';
 import { materialFormat, sourceNames, richMaterial } from '../shared/material-formats.mjs';
 export { atomicJSON } from './workspace-state.mjs';
+import { positionsKey,rememberPosition,forgetPositions } from '../shared/reading-position.mjs';
 
 const idSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const keySchema = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/).refine(value => !['__proto__', 'constructor', 'prototype'].includes(value));
@@ -324,6 +325,11 @@ export class FileLibrary {
       }
       case 'conflict-read': {
         const entry = this.index.entries.find(entry => entry.id === idSchema.parse(command.id)); if (!entry) throw new Error('资料记录已不存在。');
+        if (command.adopt === true) {
+          const document = await this.readEntry(entry);
+          if (document.storageIssue?.missing.includes(entry.notePath)) throw new Error('无法重新读取磁盘笔记，当前修改已保留。');
+          return {document};
+        }
         await this.owned(entry, entry.notePath); return { document: storedDocumentSchema.parse(await json(entry.notePath)), path: entry.notePath };
       }
       case 'conflict-copy': {
@@ -373,6 +379,7 @@ export class FileLibrary {
         const retired = { id: randomUUID(), entry, mode, time: Date.now(), hash: this.fileSnapshots.get(entry.id), placement: preferences.collection?.items?.[entry.id] };
         preferences['removed-library-papers'] = [...new Set([...(preferences['removed-library-papers'] || []), entry.id])];
         if (preferences.collection?.items) delete preferences.collection.items[entry.id];
+        if(preferences[positionsKey])preferences[positionsKey]=forgetPositions(preferences[positionsKey],entry.id);
         await commitWorkspaceState(this, { ...this.index, entries: this.index.entries.filter(e => e.id !== entry.id), retired: [...(this.index.retired || []), retired], ignoredNotes: [...new Set([...(this.index.ignoredNotes || []), entry.notePath])] }, preferences);
         this.removedIds.add(entry.id); return { id: retired.id };
       }
@@ -424,7 +431,9 @@ export class FileLibrary {
         if (!await this.owned(entry, entry.notePath, true)) throw new Error('找不到笔记文件，未重新创建。请检查保存位置。');
         await this.withNoteWrite(entry, async () => {
           const currentBytes = await readFile(entry.notePath), expected = this.fileSnapshots.get(entry.id);
-          if (!expected || fileHash(currentBytes) !== expected) throw new Error('笔记已被其他应用修改，未覆盖文件。请先导出当前修改，再重新打开应用。');
+          if (!expected || fileHash(currentBytes) !== expected) throw Object.assign(
+            new Error('笔记已被其他应用修改，未覆盖文件。请在“处理保存冲突”中核对两个版本。'),
+            {code:'NOTE_WRITE_CONFLICT'});
           await atomicJSON(entry.notePath, document);
           this.fileSnapshots.set(entry.id, fileHash(await readFile(entry.notePath)));
         });
@@ -462,6 +471,14 @@ export class FileLibrary {
       }
       case 'migrate-preferences': return this.preferences(async (_db, values) => { for (const [key, value] of Object.entries(command.values || {})) { keySchema.parse(key); if (!(key in values)) values[key] = value; } return { verified: true }; });
       case 'migration-complete': await this.persist({ ...this.index, migrationComplete: true }); await writeFile(join(this.profile, 'file-storage-migrated'), '1\n'); return {};
+      case 'reading-position': {
+        const id=idSchema.parse(command.position?.id);
+        if(!this.index.entries.some(entry=>entry.id===id))return {};
+        return this.preferences((_db,values)=>{
+          values[positionsKey]=rememberPosition(values[positionsKey],command.position);
+          return {};
+        });
+      }
       case 'preference-get': return this.preferences(db => db.get('preferences', keySchema.parse(command.key)));
       case 'preference-set': return this.preferences(async db => { await db.put('preferences', command.value, keySchema.parse(command.key)); return {}; });
       case 'learner-read': return this.preferences(db => readLearnerSetup(db));

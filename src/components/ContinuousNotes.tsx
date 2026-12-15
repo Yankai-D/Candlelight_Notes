@@ -5,6 +5,7 @@ import type { LearningDocument, SelectionContext } from '../types'
 import { textOf } from '../../shared/document.mjs'
 import { notebookKey, notebookLabel } from '../../shared/notebooks.mjs'
 import { SourceLabels } from './SourceLabels'
+import { useSourceFigures } from '../sourceFigures'
 
 const NoteEditor = lazy(() => import('./NoteEditor').then(module => ({ default: module.NoteEditor })))
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 }
 
 export function ContinuousNotes({ document, fontSize, readOnly, finished, highlight, onChange, onSelection, onReady, onAddNote, onFinish, onSource }: Props) {
+  const figures=useSourceFigures(document)
   return <SourceLabels.Provider value={document.pages}><article className="learning-article continuous-article" style={{ '--prose-size': `${fontSize}px` } as React.CSSProperties}>
     <header className="document-reading-header">
       <div className="article-kicker"><span>READING NOTES</span><i /><span>{document.demo ? '原创示例讲义' : '我的学习笔记'}</span></div>
@@ -36,7 +38,7 @@ export function ContinuousNotes({ document, fontSize, readOnly, finished, highli
         <BookOpen size={24} strokeWidth={1.3} /><h3>这部分笔记还在等待生长</h3><p>首次全文整理会依次填入这里，已完成的内容可以先读。</p>
       </div>}
       <Suspense fallback={<div className="editor-loading">正在打开笔记…</div>}>
-        <NoteEditor identity={notebookKey(document, chapter.id)} content={chapter.content} toolbar={false} readOnly={readOnly}
+        <NoteEditor identity={notebookKey(document, chapter.id)} content={chapter.content} figures={figures.filter(f=>f.chapter===chapter.id)} toolbar={false} readOnly={readOnly}
           highlight={highlight?.chapterId === chapter.id ? highlight : undefined}
           onChange={content => onChange(chapter.id, content)} onSelection={selection => onSelection(chapter.id, selection)}
           onReady={editor => onReady(chapter.id, editor)} onAddNote={() => onAddNote(chapter.id)} />

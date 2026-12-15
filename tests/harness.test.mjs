@@ -4,12 +4,22 @@ import { createDemo } from '../src/demo.ts';
 import { buildMessages, validateResult, runModel } from '../server/harness.mjs';
 import { applyResult, editableBlocks, markdown, textOf } from '../shared/document.mjs';
 import { restoreBackup } from '../shared/backup.mjs';
+import { figureInstruction } from '../shared/source-figures.mjs';
 
 function fixture(action = 'explain', scope = 'selection') {
   const document = createDemo();
   const chapter = document.chapters[1];
   return { document, request: { action, scope, instruction: '用图书馆的比喻解释', revision: document.revision, chapterId: chapter.id, anchorId: chapter.content.content[0].attrs.id, selection: '注意力机制', document } };
 }
+
+test('adaptive writing invites a figure only when its number occurs in the active evidence',()=>{
+  const {request}=fixture('generate','chapter');
+  const messages=(mode,text)=>buildMessages({...request,learning:{mode}}, {evidencePacket:[{number:2,text}]});
+  const caption='Figure 1: Scores for the same query';
+  assert.ok(messages('adaptive',caption)[0].content.includes(figureInstruction));
+  assert.ok(!messages('adaptive','Scores for the same query')[0].content.includes(figureInstruction));
+  assert.ok(!messages('translation',caption)[0].content.includes(figureInstruction));
+});
 
 test('context contains source evidence, intent, selection and surrounding notes, bounded to the chapter', () => {
   const { request } = fixture();

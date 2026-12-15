@@ -74,6 +74,15 @@ SectionEnd`);
   await stop(exactChild); assert.equal(await detect(), 0); await execute(gate);
   checks.push('Closing the target clears the check while unrelated processes remain alive');
   for (const child of [unrelated, siblingChild, otherChild]) await stop(child);
+  // Some Windows exit/failure records remain visible with zero threads. Record
+  // whether this real-machine regression was exercised; do not invent one by
+  // substituting a synthetic JS predicate for the production native guard.
+  const observed = await run('powershell.exe', ['-NoProfile','-NonInteractive','-Command',
+    "$ErrorActionPreference='Stop'; @(Get-CimInstance Win32_Process -Filter \"Name = 'PangzhuNotes.exe'\" | Where-Object { $_.ThreadCount -eq 0 }).Count"], {windowsHide:true,timeout:15000});
+  const zeroThreadRecordsObserved = Number(observed.stdout.trim());
+  assert.ok(Number.isSafeInteger(zeroThreadRecordsObserved) && zeroThreadRecordsObserved >= 0);
+  assert.equal(await detect(),0);
+  if(zeroThreadRecordsObserved) checks.push('Observed zero-thread process records do not block the production installer guard');
   // Compile the real uninstall-side function too, not a JS approximation.
   const unResult = join(scratch, 'un-result.txt'), unExe = join(scratch, 'un-gate.exe');
   const unProducer = await compile('un-producer', `!define BUILD_UNINSTALLER
@@ -120,7 +129,7 @@ SectionEnd`, legacyDir);
   await writeFile(ps, `if ((Get-CimInstance -ClassName Win32_Process | Where-Object { $_.Path -and $_.Path.StartsWith('${legacyDir}', 'CurrentCultureIgnoreCase') }).Count -gt 0) { exit 2 } else { exit 0 }`);
   await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps], { windowsHide: true, timeout: 30000 });
   checks.push('The legacy directory-prefix predicate is clear after handoff');
-  const report = { status: 'pass', createdAt: new Date().toISOString(), checks, modelCalls: 0,
+  const report = { status: 'pass', createdAt: new Date().toISOString(), checks, modelCalls: 0, zeroThreadRecordsObserved,
     scope: 'Compiled production NSIS guard and bootstrap, live fixture processes and unique test registry; no personal installation changed',
     hooks: await Promise.all([hook,handoff].map(async p => ({ file: p, sha256: createHash('sha256').update(await readFile(p)).digest('hex') }))) };
   await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));

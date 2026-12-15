@@ -55,6 +55,17 @@ test('migration refuses populated destinations, overlap, links and changed sourc
   await assert.rejects(f.command({action:'workspace-move-preview',directory:target}),/未知文件/);
 });
 
+test('knowledge atlas state and evidence move with the selected storage directory',async t=>{
+  const f=await fixture(t),relative='ideal-trees/knowledge-atlases',asset='S'+'c'.repeat(22)+'.txt';
+  await mkdir(join(f.system,relative,'assets'),{recursive:true});
+  await writeFile(join(f.system,relative,f.tree),'atlas checkpoint');await writeFile(join(f.system,relative,'assets',asset),'atlas evidence');
+  const preview=await f.command({action:'workspace-move-preview',directory:f.target});
+  await f.command({action:'workspace-move',previewId:preview.id,confirm:true});
+  assert.equal(await readFile(join(f.store.index.systemDirectory,relative,f.tree),'utf8'),'atlas checkpoint');
+  assert.equal(await readFile(join(f.store.index.systemDirectory,relative,'assets',asset),'utf8'),'atlas evidence');
+  await assert.rejects(readFile(join(f.system,relative,f.tree)),{code:'ENOENT'});
+});
+
 test('migration rejects a stale preview after notes or library membership change',async t=>{
   const f=await fixture(t),preview=await f.command({action:'workspace-move-preview',directory:f.target});
   await f.command({action:'save',document:{...f.doc,title:'Updated note'}});

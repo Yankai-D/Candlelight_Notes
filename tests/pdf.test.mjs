@@ -11,6 +11,24 @@ import { paragraph } from '../shared/document.mjs';
 // characters. Normalize those equivalent glyphs for searchable prose checks.
 const prose = text => text.replace(/[\u2F00-\u2FDF]/g, char => char.normalize('NFKC'));
 
+test('oversized atlases stay on one searchable sheet without clipping or duplicating paragraphs',async()=>{
+  const pdfjs=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc=createDemo();
+  doc.entryType='atlas';
+  const markers=Array.from({length:400},(_,i)=>'Boundary-'+String(i).padStart(3,'0'));
+  doc.chapters=[{...doc.chapters[0],content:{type:'doc',content:markers.map(m=>paragraph(m+' 保留完整正文，核对段落位置。'.repeat(5)))}}];
+  const task=pdfjs.getDocument({data:new Uint8Array(await renderLearningPDF(doc)),useSystemFonts:true});
+  try{
+    const pdf=await task.promise;
+    assert.equal(pdf.numPages,1);
+    const page=await pdf.getPage(1);
+    assert.ok(page.view[3]<=14400);
+    const rows=(await page.getTextContent()).items.filter(i=>i.str?.includes('Boundary-'));
+    assert.deepEqual(rows.map(i=>i.str.match(/Boundary-\d+/)[0]),markers);
+    assert.ok(rows.every(r=>r.transform[5]>0&&r.transform[5]<page.view[3]&&r.transform[4]>=0&&r.transform[4]+r.width<=page.view[2]+1));
+  }finally{await task.destroy()}
+});
+
 test('authored sample PDF has six readable pages and matches its source text', async () => {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({ data: new Uint8Array(await readFile('public/attention-field-notes.pdf')), useSystemFonts: true });

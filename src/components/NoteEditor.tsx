@@ -11,6 +11,8 @@ import type { SelectionContext } from '../types'
 import { uid } from '../../shared/document.mjs'
 import { SelectionHighlight, selectionHighlightKey } from './SelectionHighlight'
 import { MathNode } from './MathNode'
+import { FigureDecoration,figureKey } from './FigureDecoration'
+import type { SourceFigure } from '../sourceFigures'
 import { mathText } from '../../shared/math-syntax.mjs'
 
 function PaperNote({ node, updateAttributes, deleteNode, editor, getPos }: NodeViewProps) {
@@ -72,11 +74,11 @@ const BlockIdentity = Extension.create({
 })
 
 type Props = { content: JSONContent; identity: string; onChange: (content: JSONContent) => void; onSelection: (context: SelectionContext) => void; onReady: (editor: Editor) => void; onAddNote: () => void; onFocus?: () => void; readOnly?: boolean; toolbar?: boolean; highlight?: { from: number; to: number } }
-export function NoteEditor({ content, identity, onChange, onSelection, onReady, onAddNote, onFocus, readOnly, toolbar = true, highlight }: Props) {
+export function NoteEditor({ content, identity, onChange, onSelection, onReady, onAddNote, onFocus, readOnly, toolbar = true, highlight, figures }: Props & {figures?:SourceFigure[]}) {
   const callbacks = useRef({ onChange, onSelection, onReady, onFocus })
   callbacks.current = { onChange, onSelection, onReady, onFocus }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [2, 3] }, codeBlock: false, link: { openOnClick: false } }), Explanation, BlockIdentity, SelectionHighlight, MathNode, Placeholder.configure({ placeholder: '在这里写下你的理解，或让 AI 根据原文开始整理…' })],
+    extensions: [StarterKit.configure({ heading: { levels: [2, 3] }, codeBlock: false, link: { openOnClick: false } }), Explanation, BlockIdentity, SelectionHighlight, FigureDecoration, MathNode, Placeholder.configure({ placeholder: '在这里写下你的理解，或让 AI 根据原文开始整理…' })],
     content, editable: !readOnly,
     editorProps: { attributes: { class: 'note-prose', 'aria-label': '学习笔记正文', spellcheck: 'false' } },
     onUpdate: ({ editor, transaction }) => { if (transaction.docChanged) callbacks.current.onChange(editor.getJSON()) },
@@ -103,6 +105,20 @@ export function NoteEditor({ content, identity, onChange, onSelection, onReady, 
     })
     return () => { cancelled = true }
   }, [content, identity, editor])
+  const paintedFigures=useRef<{editor:Editor;doc:unknown;items:SourceFigure[]}|null>(null)
+  useEffect(()=>{
+    let cancelled=false
+    queueMicrotask(()=>{
+      if(cancelled||!editor||editor.isDestroyed)return
+      const previous=paintedFigures.current,items=figures||[]
+      if(previous?.editor===editor&&previous.doc===editor.state.doc&&items.length===previous.items.length&&
+        items.every((item,i)=>item===previous.items[i]))return
+      paintedFigures.current={editor,doc:editor.state.doc,items}
+      if(!items.length&&!figureKey.getState(editor.state)?.find().length)return
+      editor.view.dispatch(editor.state.tr.setMeta(figureKey,figures||[]).setMeta('addToHistory',false))
+    })
+    return()=>{cancelled=true}
+  },[editor,figures,content])
   // Changing interaction mode is not a content edit. Emitting an update here
   // can save the previous editor content over a just-completed generation.
   useEffect(() => { editor?.setEditable(!readOnly, false) }, [editor, readOnly])

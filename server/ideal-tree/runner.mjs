@@ -4,8 +4,12 @@ import { recoveryDecision, recordRecovery } from '../recovery.mjs';
 import { executionScope, runStage } from '../execution.mjs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { digest } from './capability.mjs';
+import { NODE_STUDY_VERSION, nodeStudyInput, publicStudy, runNodeStudy } from './node-study.mjs';
+import { IDEAL_PLANNING_VERSION, idealRouteContext, idealRouteReviewContext, validateIdealRoute, validateRouteAudit } from '../../shared/ideal-route.mjs';
+import { IDEAL_KNOWLEDGE_VERSION, knowledgeBranchContext, knowledgeReviewContext, validateKnowledgeGuide, validateKnowledgeBranch } from '../../shared/ideal-knowledge.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
-const { IDEAL_PROTOCOL, IDEAL_PROMPTS, idealInputSchema, idealCommandSchema, learningPathReport, validateContract, validateSkeleton, validateBranch, validateResearch, validateResearchPlan, salvageResearch, validateCleanup, validateReview } = await import(new URL(`../../shared/ideal-tree.mjs${new URL(import.meta.url).search}`, import.meta.url));
+const { IDEAL_PROTOCOL, IDEAL_PROMPTS, idealInputSchema, idealCommandSchema, learningPathReport, validateContract, validateSkeleton, validateBranch, compileIdealBranch, validateResearch, validateResearchPlan, salvageResearch, validateCleanup, validateReview } = await import(new URL(`../../shared/ideal-tree.mjs${new URL(import.meta.url).search}`, import.meta.url));
 const { idealMessages } = await import(new URL(`./prompts.mjs${new URL(import.meta.url).search}`, import.meta.url));
 const { createResearchTools, localSources, sourceContext, evidenceExcerpts } = await import(new URL(`./research.mjs${new URL(import.meta.url).search}`, import.meta.url));
 const { findNodePapers } = await import(new URL(`./node-papers.mjs${new URL(import.meta.url).search}`, import.meta.url));
@@ -39,8 +43,9 @@ export class IdealStore {
   }
 }
 export function publicJob(job) {
-  const { input, sources, orientation, execution, ...rest } = job;
+  const { input, sources, orientation, execution, studies, ...rest } = job;
   return { ...rest, ...(job.status === 'review' ? { status: 'complete', stage: '学习路径构建完成' } : {}),
+    ...(studies ? { studies: Object.fromEntries(Object.entries(studies).map(([branch, nodes]) => [branch, Object.fromEntries(Object.entries(nodes).map(([id, state]) => [id, publicStudy(state)]))])) } : {}),
     pathReport: job.pathReport || (['complete','review'].includes(job.status) ? learningPathReport(job) : undefined),
     goal: input.goal, profile: input.profile, sources: sources.map(({ text, asset, ...source }) => ({ ...source, ...(arxivId(source.url || '') ? {arxivId:arxivId(source.url)} : {}), importable: !!asset })),
     orientation: (orientation || []).map(({ text, asset, ...source }) => source) };
@@ -53,13 +58,20 @@ const compactBranch = branch => branch ? { branchId: branch.branchId, nodes: bra
 export class IdealRunner {
   constructor({ directory = '.local-ideal-trees', store, tools, maxCalls = Infinity, retryDelay = 1500 } = {}) {
     this.store = store || new IdealStore(directory); this.tools = tools || createResearchTools(this.store.directory);
-    this.active = new Map(); this.paperActive = new Map(); this.control = Promise.resolve(); this.maxCalls = maxCalls; this.retryDelay = retryDelay;
+    this.active = new Map(); this.paperActive = new Map(); this.studyActive = new Map(); this.control = Promise.resolve(); this.maxCalls = maxCalls; this.retryDelay = retryDelay;
   }
   command(request, complete, model) {
     const action = this.control.catch(() => {}).then(() => this.dispatch(request, complete, model));
     this.control = action; return action;
   }
   async recover(job) {
+    if (!this.studyActive.has(job.id)) {
+      let changed = false;
+      for (const branch of Object.values(job.studies || {})) for (const state of Object.values(branch)) if (state.status === 'running') {
+        state.status = 'paused'; state.stage = '服务曾中断，进度已保存'; changed = true;
+      }
+      if (changed) await this.store.save(job);
+    }
     if (job.status === 'running' && !this.active.has(job.id)) {
       job.status = 'paused'; job.error = '服务曾中断，已保存的分支可继续构建。'; await this.store.save(job);
     }
@@ -77,7 +89,7 @@ export class IdealRunner {
       request = idealCommandSchema.parse({ ...request, action: 'ideal-tree' });
       // Stop both writers and wait for their final checkpoint before removal.
       // Research assets are shared; imported documents belong to the library.
-      for (const tasks of [this.active, this.paperActive]) {
+      for (const tasks of [this.active, this.paperActive, this.studyActive]) {
         const task = tasks.get(request.id);
         if (task) { task.controller.abort(); await task.promise; }
       }
@@ -91,8 +103,8 @@ export class IdealRunner {
         if (previous.rebuild || JSON.stringify(previous.input) !== JSON.stringify(idealInputSchema.parse(request.input))) throw new Error('请求编号已用于不同的构建，请重新提交。');
         return { job: publicJob(await this.recover(previous)) };
       }
-      if (this.active.size || this.paperActive.size) throw new Error('已有学习树任务正在进行，请先暂停它或等待完成。');
-      const now = Date.now(), job = { protocol: IDEAL_PROTOCOL, promptVersion: IDEAL_PROMPTS, id: randomUUID(), requestId: request.requestId,
+      if (this.active.size || this.paperActive.size || this.studyActive.size) throw new Error('已有学习树任务正在进行，请先暂停它或等待完成。');
+      const now = Date.now(), job = { protocol: IDEAL_PROTOCOL, promptVersion: IDEAL_PROMPTS, planningVersion: IDEAL_PLANNING_VERSION, knowledgeVersion: IDEAL_KNOWLEDGE_VERSION, id: randomUUID(), requestId: request.requestId,
         input: idealInputSchema.parse(request.input), model, createdAt: now, updatedAt: now, status: 'paused', stage: '准备目标',
         branches: {}, research: {}, sources: [], orientation: [], events: [], metrics: { modelCalls: 0, completionTokens: 0, toolCalls: 0, repairs: 0 },
         reviewRound: 0, repairDone: [], repairDrafts: [], issues: [], revision: 0, edition: 1 };
@@ -107,12 +119,12 @@ export class IdealRunner {
         if (!r || r.sourceId !== id || r.sourceRevision !== revision || r.suggestion !== suggestion || r.reason !== reason || r.includeReview !== includeReview) throw new Error('请求编号已用于不同的重建，请重新提交。');
         return { job: publicJob(await this.recover(previous)) };
       }
-      if (this.active.size || this.paperActive.size) throw new Error('已有学习树任务正在进行，请先暂停它或等待完成。');
+      if (this.active.size || this.paperActive.size || this.studyActive.size) throw new Error('已有学习树任务正在进行，请先暂停它或等待完成。');
       const source = await this.store.read(id);
       if (!['complete','review'].includes(source.status)) throw new Error('请先完成当前构建，再提交重建建议。');
       if (source.revision !== revision) throw new Error('原学习树已更新，请重新打开后再重建。');
       const now = Date.now();
-      const job = { protocol: IDEAL_PROTOCOL, promptVersion: IDEAL_PROMPTS, id: randomUUID(), requestId: request.requestId,
+      const job = { protocol: IDEAL_PROTOCOL, promptVersion: IDEAL_PROMPTS, planningVersion: IDEAL_PLANNING_VERSION, knowledgeVersion: IDEAL_KNOWLEDGE_VERSION, id: randomUUID(), requestId: request.requestId,
         input: structuredClone(source.input), model, createdAt: now, updatedAt: now, status: 'paused', stage: '准备重建',
         edition: (source.edition || 1) + 1, familyId: source.familyId || source.id,
         rebuild: { sourceId: id, sourceRevision: revision, suggestion, reason, includeReview,
@@ -129,6 +141,43 @@ export class IdealRunner {
     try { job = await this.recover(await this.store.read(request.id)); } catch (e) { if (e.code === 'ENOENT') throw new Error('这棵理想学习树不存在'); throw e; }
     if (request.command === 'get') return { job: publicJob(job) };
     if (request.command === 'export') return { artifact: publicJob(job) };
+    if (request.command === 'study') {
+      request = idealCommandSchema.parse({ ...request, action: 'ideal-tree' });
+      const { branchId, nodeId, question, refresh, requestId } = request;
+      if (!['complete', 'review'].includes(job.status)) throw new Error('请先完成学习路径，再整理节点讲解。');
+      const existingBranch = job.studies && Object.hasOwn(job.studies, branchId) ? job.studies[branchId] : undefined;
+      const previous = existingBranch && Object.hasOwn(existingBranch, nodeId) ? existingBranch[nodeId] : undefined;
+      const input = nodeStudyInput(job, branchId, nodeId, question);
+      const binding = digest({ version: NODE_STUDY_VERSION, input, provider: complete.identity || model });
+      const intent = digest({ question, refresh });
+      if (previous?.requestId === requestId) {
+        if (previous.intent !== intent) throw new Error('请求编号已用于不同的整理要求。');
+        return { job: publicJob(job) };
+      }
+      if (previous?.status === 'ready' && !refresh) return { job: publicJob(job) };
+      if (this.active.size || this.paperActive.size || this.studyActive.size) throw new Error('请先等待当前学习树任务完成，或暂停后继续。');
+      if (previous && !refresh && previous.binding !== binding) throw new Error('目标、资料或模型已变化，请选择重新整理；原讲解仍保留。');
+      const state = previous && !refresh ? previous : { binding, input, question, model, status: 'running',
+        stage: '准备短讲解', metrics: { modelCalls: 0, completionTokens: 0 }, ...(previous?.unit ? { unit: previous.unit, sources: previous.sources } : {}) };
+      Object.assign(state, { status: 'running', requestId, intent });
+      job.studies ||= {};
+      if (!Object.hasOwn(job.studies, branchId)) job.studies[branchId] = Object.create(null);
+      job.studies[branchId][nodeId] = state;
+      const controller = new AbortController(), entry = { controller, promise: null }; this.studyActive.set(job.id, entry);
+      try { await this.persist(job); } catch (error) { this.studyActive.delete(job.id); throw error; }
+      const counted = async (messages, action) => {
+        const task = typeof action === 'string' ? { stage: action } : action;
+        let requests = 0; state.metrics.modelCalls++; job.metrics.modelCalls++; await this.persist(job);
+        return complete(messages, { ...task, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300000)]),
+          onRequest: info => { if (++requests > 1) { state.metrics.modelCalls++; job.metrics.modelCalls++; } task.onRequest?.(info); },
+          onCompletion: info => { state.metrics.completionTokens += info.completionTokens || 0; job.metrics.completionTokens += info.completionTokens || 0; task.onCompletion?.(info); } });
+      };
+      counted.identity = complete.identity;
+      entry.promise = runNodeStudy({ state, complete: counted, signal: controller.signal, save: () => this.persist(job) })
+        .catch(async error => { await this.persist(job, { type: 'study-stopped', branchId, nodeId, reason: error.message }).catch(() => {}); })
+        .finally(() => this.studyActive.delete(job.id));
+      return { job: publicJob(job) };
+    }
     if (request.command === 'resource') {
       const source = job.sources.find(s => s.id === request.sourceId);
       if (!source) throw new Error('这份资料不属于当前学习树');
@@ -140,7 +189,7 @@ export class IdealRunner {
       if(this.paperActive.has(job.id)) return {job:publicJob(job)};
       const previous=job.paperResearch?.[request.branchId]?.[request.nodeId];
       if(previous?.status==='complete' && !request.refresh) return {job:publicJob(job)};
-      if(this.active.size || this.paperActive.size) throw new Error('请先等待当前学习树任务完成，或暂停后再查找论文。');
+      if(this.active.size || this.paperActive.size || this.studyActive.size) throw new Error('请先等待当前学习树任务完成，或暂停后再查找论文。');
       job.paperResearch ||= {}; job.paperResearch[request.branchId] ||= {};
       const state={...previous,status:'running',stage:'准备查找论文',error:'',startedAt:Date.now()};
       job.paperResearch[request.branchId][request.nodeId]=state;
@@ -154,6 +203,8 @@ export class IdealRunner {
       return {job:publicJob(job)};
     }
     if (request.command === 'pause') {
+      const study = this.studyActive.get(job.id);
+      if (study) { study.controller.abort(); await study.promise; }
       const active = this.active.get(job.id);
       if (active) { active.controller.abort(); await active.promise; }
       const papers=this.paperActive.get(job.id);
@@ -161,6 +212,7 @@ export class IdealRunner {
       return { job: publicJob(await this.store.read(job.id)) };
     }
     if (request.command === 'resume') {
+      if (this.studyActive.size) throw new Error('请先等待节点讲解完成，或暂停后继续构建。');
       if(this.paperActive.size) throw new Error('请先等待论文查找完成，或暂停查找后继续构建。');
       if (this.active.has(job.id)) return { job: publicJob(job) };
       if (this.active.size) throw new Error('请先暂停正在构建的另一棵树。');
@@ -173,8 +225,8 @@ export class IdealRunner {
         job.model = model; this.start(job, complete); return { job: publicJob(job) };
       }
       if (job.promptVersion !== IDEAL_PROMPTS && !job.supplementOnly) {
-        if (job.protocol !== IDEAL_PROTOCOL || !['2026-10-17.1','2026-10-17.2','2026-10-17.3','2026-10-17.4'].includes(job.promptVersion)) throw new Error('这棵树使用不兼容的构建协议，请保留结果并新建目标。');
-        if (job.promptVersion === '2026-10-17.4') {
+        if (job.protocol !== IDEAL_PROTOCOL || !['2026-10-17.1','2026-10-17.2','2026-10-17.3','2026-10-17.4','2026-10-18.1','2026-12-03.1'].includes(job.promptVersion)) throw new Error('这棵树使用不兼容的构建协议，请保留结果并新建目标。');
+        if (['2026-10-17.4','2026-10-18.1','2026-12-03.1'].includes(job.promptVersion)) {
           job.promptVersion = IDEAL_PROMPTS;
         } else {
           job.previousResults = [...(job.previousResults || []), { at:Date.now(), promptVersion:job.promptVersion, branches:structuredClone(job.branches), research:structuredClone(job.research), review:job.review }].slice(-5);
@@ -217,7 +269,8 @@ export class IdealRunner {
     const until = job.metrics.modelCalls + this.maxCalls;
     await this.persist(job);
     const ask = async (stage, context, validate, recover) => {
-      if (job.rebuild && ['contract','skeleton','branch','review'].includes(stage)) {
+      if (job.knowledgeVersion) context = { ...context, knowledgeVersion: job.knowledgeVersion };
+      if (job.rebuild && ['contract','skeleton','knowledge-guide','branch','route','review'].includes(stage)) {
         const { suggestion, reason, previousContract, previousOutline, review } = job.rebuild;
         context = { ...context, rebuild: { suggestion, reason,
           ...(stage === 'contract' || stage === 'skeleton' ? { previousContract, previousOutline } : {}),
@@ -300,13 +353,31 @@ export class IdealRunner {
       job.skeleton = await ask('skeleton', { contract: job.contract, profile: job.input.profile, orientation: job.orientation.map(s => ({ title: s.title, level: s.level, text: s.text.slice(0,5000) })) }, raw => validateSkeleton(job.contract, raw));
       await this.persist(job);
     }
+    const composeGuide = async issues => {
+      job.stage = issues?.length ? '修订知识体系导读' : '讲清全貌与主干关系'; await this.persist(job);
+      job.knowledgeSources ||= [...new Map(job.orientation.filter(s => s.level !== 'metadata').map(s => [s.id, s])).values()].map(s => ({
+        id: s.id, title: s.title, url: s.url, level: s.level, extent: s.extent,
+        excerpts: evidenceExcerpts(s, job.input.goal).slice(0, 4),
+      }));
+      const guide = await ask('knowledge-guide', { goal: job.input.goal, profile: job.input.profile,
+        contract: job.contract, skeleton: job.skeleton, sources: job.knowledgeSources,
+        ...(issues?.length ? { previous: job.knowledgeGuide, issues } : {}),
+      }, raw => validateKnowledgeGuide(job, job.knowledgeSources, raw));
+      job.knowledgeGuide = guide;
+      // The route is derived from the explanation, never the reverse. A
+      // checkpoint restart reuses this accepted guide rather than redrafting it.
+      if (issues?.length) { job.guideRepairDone = true; delete job.route; }
+      await this.persist(job);
+    };
+    if (job.knowledgeVersion && !job.knowledgeGuide && !job.supplementOnly) await composeGuide();
     const researchBranch = async branch => {
       const description = job.skeleton.branches.find(b => b.id === branch.branchId);
       job.stage = `查证阅读资料 · ${description.title}`; await this.persist(job);
-      const nodes = branch.nodes.filter(n => n.kind === 'reading');
-      if (!nodes.length) return { selections: [], problems: [] };
-      const pool = new Map(), problems = [], queried = new Set(), readURLs = new Set();
       const previous = job.research[branch.branchId];
+      const allNodes = branch.nodes.filter(n => n.kind === 'reading');
+      const nodes = job.supplementOnly && previous ? allNodes.filter(n=>!previous.selections.find(s=>s.nodeId===n.id)?.sourceIds.length) : allNodes;
+      if (!nodes.length) return previous || { selections: [], problems: [] };
+      const pool = new Map(), problems = [], queried = new Set(), readURLs = new Set();
       const priorSourceIds = new Set(previous?.selections.flatMap(s => s.sourceIds) || []);
       job.sources.filter(s => priorSourceIds.has(s.id)).forEach(s => pool.set(s.id,s));
       // Local excerpts are real evidence, but limited in extent. Rank them using
@@ -349,7 +420,9 @@ export class IdealRunner {
         }
         putSources([...pool.values()]); await this.persist(job); selected = await choose();
       }
-      return { ...selected, problems: [...new Set(problems)], checkedAt: Date.now() };
+      return { ...selected,
+        ...(job.supplementOnly && previous ? { selections:allNodes.map(n=>selected.selections.find(s=>s.nodeId===n.id)||previous.selections.find(s=>s.nodeId===n.id)) } : {}),
+        problems: [...new Set(problems)], checkedAt: Date.now() };
     };
     if (job.upgrade && !job.upgrade.done && !job.supplementOnly) {
       job.upgrade.cleanedNodes ||= [];
@@ -374,12 +447,16 @@ export class IdealRunner {
     const expand = async (branch, issues) => {
       job.stage = `${issues ? '修复' : '展开'} · ${branch.title}`; await this.persist(job);
       const result = await ask('branch', { contract: job.contract, profile: job.input.profile, globalSkeleton: job.skeleton, branch,
+        ...knowledgeBranchContext(job, branch.id),
         prerequisiteBranches: branch.dependsOn.map(id => compactBranch(job.branches[id])).filter(Boolean),
         localLibrary: job.input.library.map(d => ({ id: d.id, title: d.title })),
         ...(issues ? { previous: job.branches[branch.id], issues } : {}),
-      }, raw => validateBranch(job.contract, job.skeleton, branch.id, raw));
+      }, raw => {
+        const result = compileIdealBranch(job.contract, job.skeleton, branch.id, job.branches, raw);
+        return job.knowledgeVersion ? validateKnowledgeBranch(result) : result;
+      });
       // A valid branch commits atomically. Research has its own checkpoint.
-      job.branches[branch.id] = result; delete job.research[branch.id]; await this.persist(job);
+      job.branches[branch.id] = result; delete job.research[branch.id]; delete job.route; await this.persist(job);
     };
     // Topological scheduling provides actual accepted prerequisites, not a
     // model-invented memory of work that has not happened yet.
@@ -395,15 +472,50 @@ export class IdealRunner {
         job.pendingResearch = (job.pendingResearch || []).filter(id=>id!==branch.id); await this.persist(job);
       }
     }
+    const planRoute = async issues => {
+      job.stage = issues?.length ? '调整学习主线' : '整理可执行的学习主线'; await this.persist(job);
+      job.route = await ask('route', { ...idealRouteContext(job), ...(job.knowledgeGuide ? { knowledge: job.knowledgeGuide } : {}),
+        ...(issues?.length ? { previous: job.route, issues } : {}) }, raw => validateIdealRoute(job, raw));
+      if (issues?.length) job.routeRepairDone = true;
+      await this.persist(job);
+    };
+    if (job.planningVersion && !job.route && !job.supplementOnly) await planRoute(job.review?.issues);
     const review = () => {
       const pathReport = learningPathReport(job);
       return ask('review', { goal:job.input.goal, profile:job.input.profile, contract: job.contract, skeleton: job.skeleton,
         pathReport: { ...pathReport, requirements: pathReport.requirements.map(r => ({ id:r.id, tasks:r.tasks.map(t => `${t.branchId}/${t.nodeId}`) })) },
-        branches: Object.values(job.branches).map(compactBranch) }, raw => validateReview(job,raw));
+        ...(job.route ? idealRouteReviewContext(job) : { branches: Object.values(job.branches).map(compactBranch) }),
+        ...(job.knowledgeGuide ? { ...knowledgeReviewContext(job), knowledgeSources: job.knowledgeSources } : {}),
+      }, raw => validateReview(job,raw));
     };
-    if (!job.review && !job.supplementOnly) { job.stage = '审查目标覆盖与学习路径'; await this.persist(job); job.review = await review(); job.issues = job.review.issues; job.reviewedRepairCount = job.repairDone.length; await this.persist(job); }
+    const auditRoute = async () => {
+      if(!job.route)return;
+      // After an interrupted rewrite, old criticism belongs to the old route.
+      // Finish the pending independent review before auditing its findings.
+      if(digest(job.route)!==job.reviewedRouteDigest)return;
+      const issues=job.review?.issues.filter(i=>i.severity==='important' && (!job.knowledgeVersion || i.target==='route'))||[];
+      if(!issues.length)return;
+      const binding=digest({route:job.route,issues,goal:job.input.goal,profile:job.input.profile});
+      if(job.routeAudit?.appliedBinding===binding)return;
+      if(job.routeAudit?.binding!==binding){
+        job.stage='核对规划审查的事实依据';await this.persist(job);
+        const result=await ask('route-audit',{goal:job.input.goal,profile:job.input.profile,route:job.route,issues},raw=>validateRouteAudit(job.route,issues,raw));
+        job.routeAudit={binding,result,review:structuredClone(job.review)};await this.persist(job);
+      }
+      const decisions=job.routeAudit.result.decisions;
+      job.review={...job.review,summary:job.routeAudit.result.summary,issues:job.review.issues.flatMap(issue=>{
+        const index=issues.indexOf(issue);if(index<0)return [issue];
+        const decision=decisions.find(d=>d.index===index);
+        return decision.status==='dismissed'?[]:[decision.status==='uncertain'?{...issue,severity:'suggestion',repair:decision.reason}:issue];
+      })};job.issues=job.review.issues;
+      job.routeAudit.appliedBinding=digest({route:job.route,issues:job.review.issues.filter(i=>i.severity==='important' && (!job.knowledgeVersion || i.target==='route')),goal:job.input.goal,profile:job.input.profile});await this.persist(job);
+    };
+    if (!job.review && !job.supplementOnly) { job.stage = '审查知识解释、目标覆盖与衔接'; await this.persist(job); job.review = await review(); job.issues = job.review.issues; job.reviewedRepairCount = job.repairDone.length; job.reviewedRouteDigest = digest(job.route || null); job.reviewedGuideDigest = digest(job.knowledgeGuide || null); await this.persist(job); }
+    if(!job.supplementOnly)await auditRoute();
     if (!job.reviewRound && !job.supplementOnly) {
-      const repairIds = [...new Set(job.review.issues.filter(i => i.severity === 'important').map(i => i.branchId))];
+      const guideIssues = job.review.issues.filter(i => i.severity === 'important' && i.target === 'guide');
+      if (guideIssues.length && !job.guideRepairDone) await composeGuide(guideIssues);
+      const repairIds = [...new Set(job.review.issues.filter(i => i.severity === 'important' && i.target !== 'route' && i.target !== 'guide').map(i => i.branchId))];
       job.repairDrafts ||= [];
       for (const id of repairIds) {
         if (job.repairDone.includes(id)) continue;
@@ -415,11 +527,40 @@ export class IdealRunner {
         if (!job.research[id]) job.research[id] = await researchBranch(job.branches[id]);
         job.repairDone.push(id); await this.persist(job);
       }
+      const routeIssues = job.review.issues.filter(i => i.severity === 'important' && i.target === 'route');
+      if (job.planningVersion && (!job.route || routeIssues.length && !job.routeRepairDone)) await planRoute(routeIssues);
       job.reviewRound = 1; await this.persist(job);
     }
     if (!job.finalReviewDone && !job.supplementOnly) {
-      if (job.repairDone.length > (job.reviewedRepairCount || 0)) { job.stage = '复核修复后的学习树'; await this.persist(job); job.review = await review(); job.issues = job.review.issues; job.reviewedRepairCount = job.repairDone.length; }
+      if (job.repairDone.length > (job.reviewedRepairCount || 0) || job.route && digest(job.route) !== job.reviewedRouteDigest || job.knowledgeGuide && digest(job.knowledgeGuide) !== job.reviewedGuideDigest) { job.stage = '复核修复后的学习树'; await this.persist(job); job.review = await review(); job.issues = job.review.issues; job.reviewedRepairCount = job.repairDone.length; job.reviewedRouteDigest = digest(job.route || null); job.reviewedGuideDigest = digest(job.knowledgeGuide || null); }
       job.finalReviewDone = true; await this.persist(job);
+    }
+    // An accepted branch can expose a new cross-stage planning conflict. Keep
+    // repairing that small plan, not every branch. Exact repeated diagnoses or
+    // previously seen route versions are no progress, including after restart.
+    if(job.route && !job.supplementOnly) {
+      job.routeRecovery ||= { attempts:[], versions:[] };
+      for(;;){
+        if(digest(job.route)!==job.reviewedRouteDigest){
+          job.stage='复核学习主线的衔接';await this.persist(job);
+          job.review=await review();job.issues=job.review.issues;job.reviewedRouteDigest=digest(job.route);await this.persist(job);
+        }
+        await auditRoute();
+        const issues=job.review.issues.filter(i=>i.target==='route'&&i.severity==='important');
+        if(!issues.length)break;
+        const previous=job.route,before=digest(previous),signature=digest({before,issues});
+        if(job.routeRecovery.attempts.includes(signature))break;
+        await planRoute(issues);
+        const after=digest(job.route);
+        job.routeRecovery.attempts.push(signature);job.routeRecovery.versions.push(before);
+        if(job.routeRecovery.versions.includes(after)){
+          // Restore the last reviewed state if a revision would loop backwards.
+          job.route=previous;
+          job.routeRecovery.noProgress=true;
+          await this.persist(job,{type:'route-no-progress',stage:'route',reason:'same-or-previous-route'});break;
+        }
+        await this.persist(job);
+      }
     }
     signal.throwIfAborted();
     job.gaps = Object.entries(job.research).flatMap(([branchId,result]) => result.selections.filter(s => !s.sourceIds.length).map(s => ({ branchId, nodeId: s.nodeId, explanation: s.explanation })));

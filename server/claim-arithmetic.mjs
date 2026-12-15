@@ -10,6 +10,10 @@ const rational=value=>{
 };
 const keys=(value,allowed)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>allowed.includes(k));
 const print=([n,d])=>d===1n?String(n):`${n}/${d}`;
+export function rationalDifference(after,before){
+  const [a,b]=rational(after),[c,d]=rational(before);
+  return print(fraction(a*d-c*b,b*d));
+}
 export function checkArithmetic(witness) {
   if(!keys(witness,['variables','left','right','relation'])||!keys(witness.variables,Object.keys(witness.variables||{}))||!['equal','different'].includes(witness.relation))bad();
   const entries=Object.entries(witness.variables);if(entries.length>12)bad();

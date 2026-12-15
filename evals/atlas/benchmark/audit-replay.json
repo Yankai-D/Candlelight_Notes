@@ -1,0 +1,2636 @@
+{
+  "single": {
+    "model": "qwen3:8b",
+    "rubricId": "d0b60a8f87a858a3c82abdc8f4be2138233257da8c9706d7229b53128b36eb41",
+    "records": {
+      "dfc2944ebd01ccb67271e2e534533ecd60d2eaa3ddc96fe8e3293e7e281dedee": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1142
+      },
+      "bb5307894180ee0f4cb172c3ac15acfa77218a47349f16a1081b3bccec1820dd": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1142
+      },
+      "f403ab1f7cf574dc90cc4171c3a16c88cdb5f4e671d83a2170a2dfc57f594043": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1152
+      },
+      "18031a27a36fb29664ee97693ec72ca38886bb4a4857184140089fee6eef2d3d": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1152
+      },
+      "a798c3f5c4f66e0403329685d43f74c59825607d6ebdf73d18c353678371d045": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1120
+      },
+      "815927db01e6e9c006df8b0805dc2ca11465bb9614736516d584134358c47026": {
+        "raw": {
+          "action": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1126
+      },
+      "9e3768fb83cb39ad40df81a3d8b83bf925846247dffecf7f1b7386946fb58430": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1145
+      },
+      "fac66fc803fab36426640ff3954227780b08bd2da5b9e831e4091c368170f043": {
+        "raw": {
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1142
+      },
+      "16ca6b0cf7260b1e59a1801ba32b0417d1a0161e05b9b5e64e1ccc0622e53ae8": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1160
+      },
+      "05fa8fa5439c53152b428b7a8cad0288cee7304ff16b0eb1c291cb2bc0626f0f": {
+        "raw": {
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1159
+      },
+      "dec3eca2219d10c91be91e7029bf0f25c93b5e642840030839b4a6a1ef791108": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1343
+      },
+      "72d5187f80e982626f3694cadff44582348b454c847c63b53a009075c0da2ffd": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1346
+      },
+      "a79715a07ca63885ef5118c6ffb725bc18ec8a43d728819f5ef39d85d03375e5": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1155
+      },
+      "66c3870e3f1f772405f1aa333f010f9bbd84f612f02015a556a2a575b4b0f316": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              3
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1,
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1158
+      },
+      "1fce648a4fc412f16c0d0826e7439cc57d5bcb19eb6cced1c47e3b512333a81f": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1241
+      },
+      "b79548ed436fb9ee15277c56a23edafcab2fdafaeb8e3a0a587ef428f9f4b931": {
+        "raw": {
+          "action": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1243
+      },
+      "ffd5aacae527137b2ef72cde2e0d7fd941ceb0bf86ee63d3a984b5ec090006db": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1063
+      },
+      "9ff142acfeed384f72c193aacaa6da0129db87b453dd71f2b7936e1b02620713": {
+        "raw": {
+          "action": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1060
+      },
+      "6cce896dd56334e79d3e6c870e19537001fe456425082b04174c3abcc91fb23d": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1124
+      },
+      "9c26895af756354a464ca94d174810a896c47e9d325393ed3ab793924d50acde": {
+        "raw": {
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1124
+      },
+      "0ac54ff8ac537b96acfa9244c45bfcc5e792296407266ff1c341bfe2dfe0af10": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "absent"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1131
+      },
+      "6df1e94b9b11b4c91fd84aecc169a18f89f97a6d939c760c7627102a819745c8": {
+        "raw": {
+          "action": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1128
+      },
+      "622f5b9ebf591a3f57ef86b1923eeb0db9f6f1ee01990b7e9e66603471a69381": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "supported"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1271
+      },
+      "cfac1ff418bdd0cc8aed88c50e1db7b774c840c70266998b409d572cd50d51fa": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1268
+      },
+      "83fe68a96ddfd375356b5c5c4da5014f0de0afd093cfe58946d3806c45b0b146": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1146
+      },
+      "a8a502f9f6915ca96439459f9e080ff3d505d52951bd25e3874573d79c62a7bc": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1145
+      },
+      "04707d80bdaca1d3776b5a1b6b5dd379802aa162f0ad299c4033ae16970b9047": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              4
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1132
+      },
+      "86c030a2e13ca05d4282a0d4a2e1fa3287d29f55b2d3d0a91c098d073ef570e5": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1134
+      },
+      "dc713d1ee43d82cc15c6bdd814aefaa2f9e17cc6127cd83f3235593cf8a9479a": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              3
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              2,
+              4
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1097
+      },
+      "acea4bf22b7f67c84ec80b645d3f7dec64258024f3c161a5e5f78df8d17c48d2": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1097
+      },
+      "3ad8af20f260da736a1c13dd2def07e76286beeae5aaf4e16d87ef5df939a8e7": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1124
+      },
+      "b0fd4fd243b325098a41c5925014a2268ed23ba42e55df777d477752097e297d": {
+        "raw": {
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1124
+      },
+      "73c8f411a0c15326c5d47d5583ecc8e87e42396d47eac13e7fc02a3c4da9e61f": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              4
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1176
+      },
+      "68ef6602fbf7273785206e0609ab3cc86223ba0666ec591e18af2936864832a5": {
+        "raw": {
+          "action": {
+            "passages": [
+              2,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1176
+      },
+      "8ab0ebd7a8a0a072d75b91aee590db54edac1867628db0fa3c025f644436fe75": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1279
+      },
+      "68a49793668e66fc1ab91000e84b4cc1c499edef3ebe56e339af09eb4387d304": {
+        "raw": {
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1279
+      },
+      "a487a694cf6e174801fb13f9a34c78ea7dac4dacd1b9bf25d329f528410e4314": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1009
+      },
+      "8cb34af4f24c0fa29058de352c26e9dbd9965943d6e997de4a3a9af7c371e976": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1009
+      },
+      "89ac4f6b004a0558884715e51500f3fa046ad8c3e114a1b753510279f81ae225": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1010
+      },
+      "1d06769651778f4dd322ba7b3b5c262ae01daa9eef66c58f303a4511af68d64a": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1010
+      },
+      "d8114de3fd21844689f2400eb92430983c592b18e12cffa2920e4fcdc8540ae8": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 988
+      },
+      "a15a24e4c90e226858527a836b171734f8fff138770d2ae0304ba4a03fd5fb2f": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 988
+      },
+      "958f881896094cce02180ca1d84d5512915eac42980041f9d109361b8be87d94": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1004
+      },
+      "29ff748e3466a68b02cd8b6b734ce46ce6f30c95f573472d358b4a3ecec3d4fa": {
+        "raw": {
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1004
+      },
+      "eea34fa5b8eaf2b9ee2056715720a250a72546fbbf7e62f2ac647c91bd3d1f4d": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1004
+      },
+      "ab07ba828472d9fed9437b24a4748ee5ea885a201899b4fa980d23dc824d9098": {
+        "raw": {
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1004
+      },
+      "61f086b7d02c6d6ae1b7f950813b2e866aa943ed624e11e73c0da1b362103f4e": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 974
+      },
+      "3bbd28fb8937fd0b0119135f73f1e0cbd59fb614266720bf8ab1a29b5d940547": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 973
+      },
+      "b5cdd27c6f7684a1ab1c07229c67d6ed73eb6753bf381c9c4b066e85512f334e": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 960
+      },
+      "9b3687a581792f58d7946be931fd4b8ff3fd3b659d1f64b61d03f9425846a525": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 963
+      },
+      "cbff8895bad9d3d163c5185fedfd74efd96059b60bd683fc4e358ab1c8cd6b6d": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 961
+      },
+      "bd518763a11414273333564f51933e6b7c71af77ea81485919a43196bdda6c5a": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "missing"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 973
+      },
+      "f23a217969f4b87bf5315287a70259b8fedec6c3c166285114d15431c26d85a6": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 932
+      },
+      "64e2e6f66bd95a985be9edc3773a6de3c263f027a91ce25717b93e143d285125": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 938
+      },
+      "7e69801348f2134e735175266c5316290f177f125b03e9b06aa24d2135f58c49": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 967
+      },
+      "41f255842bcb7f897cdfd1d63d16bbd394e3c8df7a36bfb284206531833d9c67": {
+        "raw": {
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 967
+      },
+      "565a49c5ed31a077c7e2c9f5cf9d36d87c9837e96520d76ffb64c6398345006d": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 964
+      },
+      "05b5a5c79771a22ff9e1f6c38a0f52561889604e4e3110086bd1244aa99b842f": {
+        "raw": {
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 964
+      },
+      "d260bd75ed8628206f9f8b4da713535c361ab84b940e4eb42bbc8556f3094976": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 941
+      },
+      "c7167ee16a530fbabad895f95a86c55d558f360c928e74ce4dfff6a16e109d21": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 941
+      },
+      "ad1deb7991205b0be959b646221498301c653ddee9033c3614b528cf65ddb290": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "uncertain"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1001
+      },
+      "cf35707c2e6122c3d6db86a0282d26b6761823f3e2a125c2be92d830ec830d5d": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1004
+      },
+      "5603fc038bc00e13fc1cfcc66c4af3abd858debbb76f530bb6f43b3c9b5a1785": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1002
+      },
+      "2bca2ed9da9a155a9124804c08da0d323e6b9efcd7b59bd22b4fc464e2ed2299": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "missing"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1005
+      },
+      "486394bd9ae22ce5145a587e7686f4406ce4cebcf0ab2a11d7af15925eefb210": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          },
+          "action": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 956
+      },
+      "82153985bcc75abd48c12bd9c86a3138c72f272584ddd991874f0095794511e6": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "uncertain"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 959
+      },
+      "c32870fa601f342fed45d2c8a415a0fcd9e0471484f38e9ba0977a3b909c0405": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1040
+      },
+      "dd7001b372566d994044ebac01718a37b49d2946b27118c7589e59923a3b39f2": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              3
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1041
+      },
+      "cbfa9d1c2cac3db989cf1a7c4c98be3d3a8ccdd514ad8ebd2c503ec3e5e0eeff": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "conflict"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              3
+            ],
+            "status": "shown"
+          }
+        },
+        "tokens": 1038
+      },
+      "0a8f3f8c4f877be0fad45a2ed91b9825ca82154019f3aaf59eb6c82692e6865b": {
+        "raw": {
+          "action": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              1,
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              1
+            ],
+            "status": "conflict"
+          },
+          "assignment": {
+            "passages": [
+              3
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1044
+      },
+      "6c2f66cf3143bc5de0fd78a62be20f1556f86f3d657f7bc365083d70af445174": {
+        "raw": {
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "mechanism": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "missing"
+          }
+        },
+        "tokens": 1008
+      },
+      "c5cb7f001684379636523d78cd445980ff36a3e65cf5f14f417ea067696b2da8": {
+        "raw": {
+          "action": {
+            "passages": [
+              1
+            ],
+            "status": "shown"
+          },
+          "mechanism": {
+            "passages": [
+              2
+            ],
+            "status": "shown"
+          },
+          "overlap": {
+            "passages": [
+              2
+            ],
+            "status": "supported"
+          },
+          "assignment": {
+            "passages": [
+              1
+            ],
+            "status": "supported"
+          }
+        },
+        "tokens": 1008
+      }
+    }
+  },
+  "paired": {
+    "model": "qwen3:8b",
+    "pairId": "3a0eb05ef294aeebdfe8d69393c6e0a3689d820634516d3c1958c70b9988f489",
+    "records": {
+      "c4f6a36f98e19919ec151cd1d72128bd62c4b47d01d497fc93d744c59339483e": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 711
+      },
+      "41cba4cc4da24e7132a9758acbe0661fbb923a370edb505fa419a26cda5343fa": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 711
+      },
+      "b61ad68c92b7fe192fc5ff8df5e0155c5d82e5b54dcb03d213572e0dda979a09": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "unknown",
+          "action": "equal"
+        },
+        "tokens": 696
+      },
+      "8b8d78802c1077131db789c24f1f94effb2eeb427f688e57a85f4747b260f894": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "B",
+          "action": "equal"
+        },
+        "tokens": 696
+      },
+      "9c702e029fd0613b73d3c78e1891ebec8b53de5553e7a15e3a1c6a686deaedeb": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "unknown",
+          "action": "equal"
+        },
+        "tokens": 710
+      },
+      "ccdfc5307051c76cb1964740205ab52d9cd02179a1436938fe778c55ee7ab344": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "B",
+          "action": "B"
+        },
+        "tokens": 983
+      },
+      "182255176bbd616b7f9e8af0e989a416f52391e97b09d59376338d88ae5d17d4": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "B",
+          "action": "equal"
+        },
+        "tokens": 983
+      },
+      "90e85f598b4eb334b6909e2f39ca31a6c8c66f5d5729637076893c784f765c57": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "B",
+          "action": "equal"
+        },
+        "tokens": 971
+      },
+      "b7cbe9650f7add25636d3e2b48b968b4acfcd5219f6fe8df466500c0b502dc1b": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "B",
+          "action": "equal"
+        },
+        "tokens": 971
+      },
+      "41247f098cdeef33d5c31818a8f383ad4d899c49d87f44316e5ca75942f1fed9": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 710
+      },
+      "fb3e9cd0cbb0821767af6f2c0dad8488cca9bc0ab9c7d5f7e33d505edf6b0fb7": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 710
+      },
+      "594fa96a913c9623299dc899296bcbb748451ad00d65496019285839f92c3efc": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 687
+      },
+      "761471c929eb8857dafc769e368115188adae6d6f96cf1255e9f2c15f0652e23": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 687
+      },
+      "d5e14e3a80e3dcbefc1fad3db44444d6f45e566d8d9ea5a16e786fd409a9368e": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 710
+      },
+      "f2f7195f180faf55e5864353ccb40f74697e906ad861d773219547d8ad963366": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 1096
+      },
+      "3fe12f90f954029d7934c136a5c9ea9e4c44edd560943d8990472c5509100930": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "equal"
+        },
+        "tokens": 1096
+      },
+      "cdd3276a67fe62bead9d87d0d90e73796b4de64e87457edf0330193d74707cba": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 980
+      },
+      "e0f2aad84ace0a9d8bfd7d16b6656c9a569a4a412f15a5b231bead4cad041c79": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 980
+      },
+      "c32c9eca2ff46afde8950325d3ca22961b6c2d1280c09a9322164c2c41a1eaa7": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 650
+      },
+      "e0fc9980d1102140602ee25e925847e920baeaaaa1b482a02d063034fe50bf1f": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "B",
+          "mechanism": "B",
+          "action": "B"
+        },
+        "tokens": 650
+      },
+      "573377c036f93e9af8eb0b2e99f303bf9b9231c44ed2add19aec1ae2170ecb2d": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 628
+      },
+      "b5b7deff3069b625b36e69eafd36ec30edbdb1f52b66aacdf76a152a65ec033b": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "B",
+          "mechanism": "B",
+          "action": "B"
+        },
+        "tokens": 628
+      },
+      "dba56e2e06bf42c8334951fcb06b700cfb664aa3356dbcff41f0c339ddd4707b": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 646
+      },
+      "c442f35fa3385e34358d2342d08c874bc89d1a0a1b636d9b77862047daf4f16b": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 906
+      },
+      "36be0ff308421af3b04650c8ee0f25b22d161280f691a2bef982a72c0c1384e3": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 906
+      },
+      "c510ab4cdf928c2d501aa831f06652e355f4f65ab36b7d716c28b681de092fbc": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 936
+      },
+      "2952abbe0561525f6b391c17db6ff79356112a875198175ecb4c936b231912c2": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 936
+      },
+      "cc3e61e90a64c62db87bdf20504f06ecafbd995bbcf141e94af4fcd84e7fdd25": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "B",
+          "action": "A"
+        },
+        "tokens": 660
+      },
+      "16bde68277dc99c433273d431edb935006279f363bb5edc94b4dff1ee146ccfc": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "B"
+        },
+        "tokens": 660
+      },
+      "4bf96ab64369283d992c78c224d692bad18b30392fdf404a87394bc91deb3a87": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "A"
+        },
+        "tokens": 644
+      },
+      "43ac9f975f377e7d441624683d686db55a59dd5a153fb513830c0e66783dd694": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "B",
+          "action": "B"
+        },
+        "tokens": 644
+      },
+      "6995325f084f95ab5c9ff3e83611a8aac2ecbbe9b6877e2ceb753e6770f68f3b": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 663
+      },
+      "e10677de2a418bfb1297ff0ce1e673da933f476233630b20d6f70908a741842b": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 995
+      },
+      "62ac773168c727f4b01d4a3dd8da97ddf911a0c85dbadc1e8757e575faf3da41": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 995
+      },
+      "43748505a9f895f01d71c7dfdb565f66d73b4f84e8782ef14c45e2afd1293637": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 995
+      },
+      "6ae10bddfee7c83d38b64018d91df0d16f73c109f0bd02498a425a8956e2082b": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "A",
+          "action": "A"
+        },
+        "tokens": 995
+      },
+      "df654e328a00f65ab19b2e5ea35cdd423909ef117f8cf349bfd57b98b58439f2": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "A",
+          "action": "equal"
+        },
+        "tokens": 712
+      },
+      "882f4ea3996d788bd5443b74689d78b044cd979cd35e1de15b764f35bb4358f0": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "A",
+          "action": "equal"
+        },
+        "tokens": 712
+      },
+      "e263936ef79d276c023682d5d65a0d29e99a1d17abf07ecdcf37eb7b2e0d0ab3": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 673
+      },
+      "bc0082b7b229aef026181af5565fb2f3003ada260b50733edf92abf64b2d1557": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "unknown",
+          "action": "B"
+        },
+        "tokens": 673
+      },
+      "11f51a2534d02dfd703238932802a02b67a8650e2afa9fe64fc4db372a11670c": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "unknown",
+          "mechanism": "unknown",
+          "action": "equal"
+        },
+        "tokens": 711
+      },
+      "8fca90dc1243d2316b174a1bfbf091564ba67effd5797c30f9cae25e66764e9c": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 994
+      },
+      "d9a6bf6e67caac1ad423bcd5684317249ce5d34d3328db59a9db1fbb18e249a2": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "unknown",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 994
+      },
+      "aa7857abf515236ed42f491cedd82da2a2aa8835c11df27e31c401183d797013": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 1035
+      },
+      "9b01d3937c06a26ab16b1e4a6b6f5df4a5c1d94e57bc032f7cf914d1efd5fbd4": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "A"
+        },
+        "tokens": 1035
+      },
+      "2d8ec0c0c58423aad91662410f3847a00c5fe1fc854d45ff29921d41ecdab650": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "B",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 751
+      },
+      "8225068906c6f4b8fc7ecf0b385b23365409106b0c3f58f146396dbc0ce94003": {
+        "raw": {
+          "assignment": "B",
+          "overlap": "B",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 751
+      },
+      "12c4d399d0dc2ae7fd33602ad1202f56bfaa97de60ae7b1d6309241b39f87ade": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "unknown"
+        },
+        "tokens": 729
+      },
+      "35d3ffac2047cba0b5b9795117f1acf7dc3aceac2ba5780562b7f56434d3b837": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 729
+      },
+      "0719602057a14c24fdb3f868362ea4113635f7119be8972f6484b136d19b32e6": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 751
+      },
+      "3ca92ee55ce3f8db276b7ac2a15e0864d83be7b76e8407f46c702de49ab925ba": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 1285
+      },
+      "3f4408ee7c5b057047aceb5dff43bb6b23f7cd669229174516aa2e293e410c1b": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 1285
+      },
+      "3681000ef77c5ce2aa89a75b79fd6a6e56665db6dceb5f95cdc2b020e86062e9": {
+        "raw": {
+          "assignment": "A",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "B"
+        },
+        "tokens": 1299
+      },
+      "b1843eeb94bbc8af7681832a4fff1ea32420d6b34c5f6ae8dab678082ec198cb": {
+        "raw": {
+          "assignment": "equal",
+          "overlap": "equal",
+          "mechanism": "equal",
+          "action": "equal"
+        },
+        "tokens": 1299
+      }
+    }
+  }
+}

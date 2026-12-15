@@ -1,3 +1,7 @@
+.note-prose .source-figure{display:block;box-sizing:border-box;margin:1.5em auto 1.8em;padding:0;max-width:100%;break-inside:avoid;white-space:normal;text-align:center;user-select:none}
+.note-prose .source-figure img{display:block;max-width:100%;max-height:650px;padding:12px;box-sizing:border-box;margin:0 auto;border-radius:8px;background:white;border:1px solid #88937b35;object-fit:contain}
+.note-prose .source-figure figcaption{margin:.8em auto 0;max-width:90%;color:inherit;font:500 .84em/1.7 var(--serif);overflow-wrap:anywhere}
+.note-prose .source-figure figcaption small{display:block;margin-top:.25em;font:400 .9em/1.7 system-ui,sans-serif;opacity:.7}
 .learning-controls{margin-top:13px;border-top:1px solid #dce2d2;padding-top:11px;min-width:0}
 .reader-template-hint{font-size:9px;line-height:1.6;color:var(--muted,#8c997e);margin-top:4px}
 .reader-template-hint button{font:inherit;color:inherit;text-decoration:underline;text-underline-offset:2px;padding:0 3px}
@@ -31,6 +35,17 @@
 .import-initialization{background:#eef3e5;color:#71875c;padding:12px 15px;border-radius:6px;font-size:11px;line-height:1.8}
 .source-context-viewport{overflow-anchor:none;scroll-behavior:auto}
 .source-context-page{overflow-anchor:none}
+.following-source.expanded .source-follow-label>span{min-width:0;display:block;text-overflow:ellipsis}
+.source-zoom{display:inline-flex;align-items:center;gap:2px;flex:none;margin-left:auto;padding:3px;border-radius:9px;background:var(--paper,#fcfcf7);border:1px solid var(--line,#dce2d2);color:var(--ink,#44553d)}
+.source-zoom button{display:grid;place-items:center;color:inherit;min-width:30px;height:28px;border-radius:6px;padding:0 6px}
+.source-zoom .source-scale{width:52px;font:500 12px/1 system-ui;font-variant-numeric:tabular-nums}
+.source-zoom button:hover:enabled,.source-zoom button:focus-visible{background:color-mix(in srgb,currentColor 9%,transparent)}
+.source-modal-content .source-context-viewport{scrollbar-gutter:stable}
+.source-context-viewport[data-pan] .pdf-context-canvas{cursor:grab;user-select:none}
+.source-context-viewport[data-pan]:active .pdf-context-canvas{cursor:grabbing}
+.source-modal-content .source-page-caption{white-space:nowrap;overflow:hidden;gap:6px}
+.source-modal-content .source-page-caption span{flex:none}
+.header-actions .conflict-link{color:var(--ink,#44553d);text-decoration:underline;text-underline-offset:4px}
 .knowledge-space{padding:0 30px 22px}
 .knowledge-toolbar{display:flex;align-items:center;gap:7px;border-bottom:1px solid #e3e8d9;padding-bottom:14px}
 .knowledge-tabs{display:flex;gap:18px;flex:1}

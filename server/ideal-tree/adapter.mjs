@@ -8,7 +8,7 @@ const key = Symbol.for('pangzhu.idealTreeRunner');
 function currentRunner() {
   const previous = globalThis[key];
   const directory = process.env.READING_TREE_IDEAL_DIR || '.local-ideal-trees';
-  if (!previous || (previous.version !== version || previous.directory !== directory) && !previous.runner.active.size && !previous.runner.paperActive?.size) globalThis[key] = { version, directory, runner: new IdealRunner({ directory }) };
+  if (!previous || (previous.version !== version || previous.directory !== directory) && !previous.runner.active.size && !previous.runner.paperActive?.size && !previous.runner.studyActive?.size) globalThis[key] = { version, directory, runner: new IdealRunner({ directory }) };
   return globalThis[key].runner;
 }
 const operations = new WeakMap();
@@ -25,13 +25,13 @@ export const validateIdealOperation = (_request, raw) => JSON.parse(raw);
 
 export function idealTreeActivity() {
   const runner = globalThis[key]?.runner;
-  return (runner?.active.size || 0) + (runner?.paperActive.size || 0);
+  return (runner?.active.size || 0) + (runner?.paperActive.size || 0) + (runner?.studyActive?.size || 0);
 }
 export async function pauseIdealTrees() {
   const runner = globalThis[key]?.runner;
   if (!runner) return;
   await runner.control.catch(() => {});
-  const entries = [...runner.active.values(), ...runner.paperActive.values()];
+  const entries = [...runner.active.values(), ...runner.paperActive.values(), ...(runner.studyActive?.values() || [])];
   for (const entry of entries) entry.controller.abort();
   await Promise.all(entries.map(entry => entry.promise));
 }

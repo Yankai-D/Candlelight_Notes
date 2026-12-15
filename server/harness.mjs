@@ -1,4 +1,5 @@
 import { brand } from '../shared/brand.mjs';
+import { figureInstruction,figureNumbers } from '../shared/source-figures.mjs';
 import { evidenceExchange } from './evidence-exchange.mjs';
 import { sourceKnowledgeCache, prepareSourceKnowledge } from './source-knowledge.mjs';
 import sourceLimits from '../shared/source-limits.json' with { type: 'json' };
@@ -33,6 +34,7 @@ import { lectureEditorial } from '../shared/lecture-editorial.mjs';
 import { teachingRecordSchema, bindTeachingBlocks, currentTeaching } from '../shared/teaching-plan.mjs';
 import { withOutputContract } from './output-contract.mjs';
 const { buildIdealOperation, idealOperationFor, runIdealOperation, validateIdealOperation } = await import(new URL(`./ideal-tree/adapter.mjs${new URL(import.meta.url).search}`, import.meta.url));
+import { buildAtlasOperation, atlasOperationFor, runAtlasOperation } from './knowledge-atlas/adapter.mjs';
 
 const templateActions = new Set(['select-template', 'template-style', 'create-template']);
 const continuous = settings => settings.mode === 'adaptive' && (settings.writingTemplate ? settings.writingTemplate.layout === 'narrative' : isContinuousTemplate(settings));
@@ -98,6 +100,7 @@ export function buildMessages(input, { continuation, chapterAnalysis, evidencePa
     bundlePlans.set(messages, request); return messages;
   }
   if (input.action === 'ideal-tree') return buildIdealOperation(input);
+  if (input.action === 'knowledge-atlas') return buildAtlasOperation(input);
   if (templateActions.has(input.action)) return buildTemplateOperation(input);
   if (input.action === 'course-style') return buildCourseStyleMessages(input);
   const request = requestSchema.parse(input);
@@ -158,6 +161,7 @@ export function buildMessages(input, { continuation, chapterAnalysis, evidencePa
   if (request.workflow) messages[0].content += '\n任务审查记忆：workflow.priorDiagnoses 是此前阶段记录的问题分类。ORIGINAL_PAGE_AS_ID/OUTSIDE_EVIDENCE 表示曾混淆来源编号，本次逐块核对 sourceReferences；GOAL_MISMATCH/COVERAGE_GAP 表示目标交付或内容覆盖曾不足，本次完成当前章节分工；不得把内部诊断或恢复过程写进学习笔记。';
   if (request.action === 'generate') messages[0].content += '\n正文一致性 note-content-v1：公式与相邻解释一起保留适用条件，区分精确等式、上界和近似，不把特殊情形的数值例子当成一般保证；概念定义的方向、符号、分母为零等边界应前后一致。标题准确描述后续段落，不复制已讲过的整段内容。教学补充应自然说明它的依据和假设，不冒充原文陈述；不输出自检报告。';
   if (request.action === 'generate') messages[0].content += '\nsourceQuote 仅用于精确定位：优先复制一段可读的连续原文文字，不选择损坏的 PDF 公式、控制字符或字形碎片，也不重排散落的符号。没有可精确复制的文本时填写空字符串，sourcePages 仍保留真实依据的定位号；不能为凑引文而改写原句。';
+  if(request.action==='generate'&&request.learning.mode==='adaptive'&&source.some(p=>figureNumbers(p.text).length))messages[0].content+='\n'+figureInstruction;
   if (continuation) messages[0].content += '\n分段续写 note-continuation-v1：continuation 是本章此前已经通过校验的写作记录，只用于衔接与避免重复，不是新增的原文证据。不要重新介绍整章或复制已完成段落；将当前 source 的新增事实、条件、例子接到已有讲述中。不同文件重复同一概念时整合重复讲解，但保留新增信息和差异。引用仍只能使用当前 sourceReferences.allowedIds；不能把此前笔记当作来源或照搬此前来源号。';
   if (isLectureSynthesis(request)) messages[0].content += `\n${request.learning.writingTemplate?.layout === 'structured' ? '' : lectureSynthesisPrompt}\nchapterAnalysis.synthesis 若存在，是当前来源提取的知识单元与去重安排。将相关概念、关键原理、操作与例题组织为完整知识主题，不把内部覆盖角色逐一变成标题。其分析不是事实保证，仍须对照 source；不照抄内部 id、合并理由或审核文案到正文。资料中的原题可以准确复述或保留必要条件，答案是本次求解；仅额外编写的例子才标自编。`;
   if (chapterAnalysis?.synthesis) messages[0].content += '\n' + lectureCoveragePrompt;
@@ -177,6 +181,7 @@ export function buildMessages(input, { continuation, chapterAnalysis, evidencePa
 export function validateResult(input, raw, { references = true } = {}) {
   if (input.action === 'bundle-plan') return validateBundlePlan(input, raw);
   if (input.action === 'ideal-tree') return validateIdealOperation(input, raw);
+  if (input.action === 'knowledge-atlas') return JSON.parse(raw);
   if (templateActions.has(input.action)) return validateTemplateOperation(input, raw);
   if (input.action === 'course-style') return validateCourseStyleResult(input, raw);
   const request = requestSchema.parse(input);
@@ -281,7 +286,7 @@ export function validateResult(input, raw, { references = true } = {}) {
 }
 
 export async function runModel(config, messages, signal, fetcher = fetch, options = {}) {
-  if (idealOperationFor(messages)) return recoveryScope(() => runModelOperation(config, messages, signal, fetcher, options));
+  if (idealOperationFor(messages) || atlasOperationFor(messages)) return recoveryScope(() => runModelOperation(config, messages, signal, fetcher, options));
   const request = requests.get(messages) || bundlePlans.get(messages);
   return recoveryScope(() => executionScope({
     binding: { model: config.model, endpoint: config.baseUrl, messages: executionBinding(messages),
@@ -304,6 +309,9 @@ async function runModelOperation(config, messages, signal, fetcher, options) {
       (conversation, action) => runCompletion(config, conversation, signal, fetcher, { ...options, action }), signal));
   }
   const idealRequest = idealOperationFor(messages);
+  const atlasRequest = atlasOperationFor(messages);
+  if (atlasRequest) return runAtlasOperation(atlasRequest, config, (conversation, task) =>
+    runCompletion(config, conversation, task.signal, fetcher, { action: task.stage, onCompletion: task.onCompletion, onRequest: task.onRequest }), signal);
   if (idealRequest) return runIdealOperation(idealRequest, config, (conversation, task) =>
     runCompletion(config, conversation, task.signal, fetcher, { action: task.stage === 'recovery-plan' ? task.stage : `ideal-${task.stage}`, onCompletion: task.onCompletion, onRequest: task.onRequest }));
   const templateRequest = templateOperationFor(messages);
@@ -509,10 +517,17 @@ async function runCompletion(config, messages, signal, fetcher = fetch, options 
     generate: [32768, 65536], 'reference-repair': [8192], 'note-review': [4096], 'note-review-audit': [8192], 'note-review-patch': [16384], style: [32768, 65536], organize: [8192, 16384], 'course-style': [16384, 32768],
     'select-template': [1024, 2048], 'template-style': [16384, 32768], 'create-template': [16384, 32768],
     'ideal-contract': [4096, 8192], 'ideal-skeleton': [8192, 16384], 'ideal-branch': [16384, 32768],
-    'ideal-research': [8192, 16384], 'ideal-review': [8192, 16384], 'ideal-research-plan': [4096,8192], 'ideal-cleanup': [16384,32768],
-    'ideal-paper-plan': [2048,4096], 'ideal-paper-select': [4096,8192],
+    'ideal-knowledge-guide': [16384, 32768],
+    'atlas-plan': [8192,16384], 'atlas-structure': [8192,16384], 'atlas-synthesize': [16384,32768],
+    'atlas-map': [8192,16384], 'atlas-reading': [4096,8192], 'atlas-reading-check': [2048,4096], 'atlas-reading-basis': [2048,4096],
+    'atlas-transfer-diagnose': [2048,4096], 'atlas-transfer-explain': [2048,4096], 'atlas-transfer-verify': [2048,4096],
+    'atlas-transfer-apply': [3072,6144], 'atlas-transfer-assess': [2048,4096],
+    'atlas-review': [8192,16384], 'atlas-revise': [16384,32768],
+    'ideal-research': [8192, 16384], 'ideal-route': [8192, 16384], 'ideal-review': [8192, 16384], 'ideal-research-plan': [4096,8192], 'ideal-cleanup': [16384,32768],
+    'ideal-paper-plan': [2048,4096], 'ideal-paper-select': [4096,8192], 'ideal-route-audit': [4096,8192],
   };
   const action = options.action?.startsWith('bundle-materials-') ? 'bundle-materials' : options.action;
+  if (action?.startsWith('ideal-capability-') || action?.startsWith('capability-')) limits[action] = [8192, 16384];
   const budgets = deepseek ? limits[action] || limits.generate : [action === 'test' ? 256 : 8192];
   for (const [attempt, maxTokens] of budgets.entries()) {
     signal?.throwIfAborted();

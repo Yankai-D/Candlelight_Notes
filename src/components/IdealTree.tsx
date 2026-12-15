@@ -6,18 +6,24 @@ import { getPreference } from '../storage'
 import { CourseSamplePreview } from './CourseSamplePreview'
 import { Modal } from './Modal'
 import { fitIdealCanopy } from '../ideal-tree-layout'
+import { NodeStudy, type NodeStudyState } from './NodeStudy'
+import { IdealRoute, IdealRouteStep, routeMembers, type LearningRoute, type RouteStep } from './IdealRoute'
+import { IdealKnowledge, type KnowledgeGuide, type KnowledgeSource } from './IdealKnowledge'
 
-type Node = { id: string; parentId: string | null; kind: 'knowledge' | 'reading' | 'practice' | 'experience'; title: string; body: string; outcome: string; dependsOn: string[]; priority: string; deliverable: string; feedback: string }
+type Node = { id: string; parentId: string | null; kind: 'knowledge' | 'reading' | 'practice' | 'experience'; title: string; body: string; question?:string; outcome: string; dependsOn: string[]; priority: string; deliverable: string; feedback: string }
 type Branch = { id: string; title: string; purpose: string; dependsOn: string[]; requirementIds: string[] }
 type Source = { id: string; title: string; url?: string; level: string; extent: string; documentId?: string; importable?: boolean; attribution?: string; arxivId?: string }
 type Selection = { nodeId: string; sourceIds: string[]; explanation: string; evidence: { sourceId: string; quote: string }[] }
 type Job = { id: string; revision: number; goal: string; status: string; stage: string; error?: string; createdAt: number; model: string; promptVersion: string;
+  route?: LearningRoute;
+  knowledgeGuide?: KnowledgeGuide; knowledgeSources?: KnowledgeSource[];
   edition?: number; rebuild?: { sourceId:string; suggestion:string; reason:string; includeReview:boolean };
   pathReport?: { status:string; errors:string[]; branchOrder:string[]; requirements:{id:string;label:string;outcome:string;tasks:{branchId:string;branchTitle:string;nodeId:string;title:string;kind:string;outcome:string;deliverable:string;feedback:string}[]}[] };
   contract?: { title: string; summary: string; assumptions: string[]; excluded: string[]; requirements: { id: string; label: string; outcome: string }[] };
   skeleton?: { branches: Branch[] }; branches: Record<string, { branchId: string; nodes: Node[] }>;
   research: Record<string, { selections: Selection[]; problems: string[] }>; sources: Source[];
   paperResearch?: Record<string, Record<string, {status:string;stage:string;error?:string;selection?:Selection}>>;
+  studies?: Record<string, Record<string, NodeStudyState>>;
   issues: { branchId: string; nodeId: string | null; severity: string; problem: string; repair: string }[];
   review?: { summary: string }; metrics: { modelCalls: number; toolCalls: number; completionTokens: number; repairs: number };
   gaps?: {branchId:string;nodeId:string;explanation:string}[];
@@ -32,12 +38,15 @@ const labels: Record<string, string> = { running: '正在生长', paused: '已�
 const kinds = { knowledge: '知识与能力', reading: '阅读资料', practice: '项目实践', experience: '情境经验' }
 const iconFor = { knowledge: GitBranch, reading: BookOpen, practice: Wrench, experience: Compass }
 const findingPapers = (job: Job | null) => !!job && Object.values(job.paperResearch || {}).some(branch => Object.values(branch).some(state => state.status === 'running'))
+const preparingStudy = (job: Job | null) => !!job && Object.values(job.studies || {}).some(branch => Object.values(branch).some(state => state.status === 'running'))
 
 export function IdealTree({ documents, knowledge, configured, onSettings, api, onOpen, onImport }: Props) {
   const [trees, setTrees] = useState<Summary[]>([]), [job, setJob] = useState<Job | null>(null)
   const [goal, setGoal] = useState(''), [creating, setCreating] = useState(false), [busy, setBusy] = useState(''), [error, setError] = useState('')
   const [branchId, setBranchId] = useState(''), [parentId, setParentId] = useState<string | null>(null), [selectedId, setSelectedId] = useState(''), [query, setQuery] = useState('')
   const [diagnostics, setDiagnostics] = useState(false), [imports, setImports] = useState<Record<string,string>>({})
+  const [planning, setPlanning] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(true)
   const [loading, setLoading] = useState(true), [searchBranch, setSearchBranch] = useState('')
   const [rebuilding, setRebuilding] = useState<Job | null>(null), [suggestion, setSuggestion] = useState(''), [reason, setReason] = useState(''), [includeReview, setIncludeReview] = useState(false)
   const [deleting, setDeleting] = useState<{id:string;title:string} | null>(null)
@@ -49,6 +58,7 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
   const [paths, setPaths] = useState<{width:number;height:number;curves:string[]}>({width:0,height:0,curves:[]})
   const apiRef = useRef(api); apiRef.current = api
   const request = useRef({ goal: '', id: '' }), selection = useRef(0), mounted = useRef(true)
+  const studyRequest = useRef({ key: '', id: '' })
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { let active=true; void getPreference('ideal-source-links').then(links=>{if(active) setImports(links || {})}).catch(()=>{}); return ()=>{active=false} }, [])
   const command = async (body: Record<string, unknown>) => (await apiRef.current({ action: 'ideal-tree', ...body })).result
@@ -59,8 +69,9 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
     return () => { active = false }
   }, [configured])
   const paperRunning = findingPapers(job)
+  const studyRunning = preparingStudy(job)
   useEffect(() => {
-    if (!job || deleting || job.status !== 'running' && !paperRunning) return
+    if (!job || deleting || job.status !== 'running' && !paperRunning && !studyRunning) return
     let active = true, timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try { const result = await command({ command: 'get', id: job.id }); if (!active) return; setJob(result.job); setError(''); timer = setTimeout(poll, 1800) }
@@ -68,12 +79,12 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
     }
     timer = setTimeout(poll, 1200)
     return () => { active = false; clearTimeout(timer) }
-  }, [job?.id, job?.status, paperRunning, deleting])
+  }, [job?.id, job?.status, paperRunning, studyRunning, deleting])
   async function perform(label: string, task: () => Promise<void>) {
     setBusy(label); setError('')
     try { await task() } catch (e) { if (mounted.current) setError((e as Error).message) } finally { if (mounted.current) setBusy('') }
   }
-  function resetFocus() { setBranchId(''); setParentId(null); setSelectedId(''); setQuery(''); setSearchBranch(''); setDiagnostics(false) }
+  function resetFocus() { setBranchId(''); setParentId(null); setSelectedId(''); setQuery(''); setSearchBranch(''); setDiagnostics(false); setPlanning(false); setGuideOpen(true) }
   async function open(id: string) {
     const ticket = ++selection.current
     await perform('打开', async () => { const data = await command({ command: 'get', id }); if (ticket !== selection.current || !mounted.current) return; setJob(data.job); setCreating(false); resetFocus() })
@@ -99,7 +110,7 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
         const latest: Job = (await command({ command:'get', id:rebuilding.id })).job
         if (!mounted.current || selection.current !== ticket) return
         setJob(latest)
-        if (findingPapers(latest)) throw new Error('当前正在查找论文。可以等待完成，或先暂停论文查找，再生成新版本。')
+        if (findingPapers(latest) || preparingStudy(latest)) throw new Error('当前正在整理节点内容。可以等待完成，或先暂停，再生成新版本。')
         if (!['complete','review'].includes(latest.status)) throw new Error('当前学习树尚未完成，请先返回继续构建。')
         rebuildRequest.current = { key, id:crypto.randomUUID(), revision:latest.revision }
       }
@@ -137,6 +148,7 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
   const total = job ? Object.values(job.branches).reduce((n,b) => n+b.nodes.length,0) : 0
   const branch = job?.skeleton?.branches.find(b => b.id === branchId), nodes = job?.branches[branchId]?.nodes || []
   const selected = nodes.find(n => n.id === selectedId), parent = nodes.find(n => n.id === parentId)
+  const routeIndex = job?.route?.steps.findIndex(s=>routeMembers(s).some(n=>n.branchId===branchId && n.nodeId===selectedId)) ?? -1
   const results = useMemo(() => job ? Object.values(job.branches).flatMap(b => b.nodes.map(node => ({ branchId: b.branchId, node }))).filter(({ node }) => query.trim() && (node.title + node.body).toLowerCase().includes(query.trim().toLowerCase())) : [], [job,query])
   const currentNodes = nodes.filter(n => n.parentId === parentId)
   const resultBranches = job?.skeleton?.branches.filter(b => results.some(result => result.branchId === b.id)) || []
@@ -170,9 +182,15 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
     const observer = new ResizeObserver(measure); observer.observe(root); root.addEventListener('animationend',measure); measure()
     return () => { observer.disconnect(); root.removeEventListener('animationend',measure) }
   }, [job?.id, job?.revision, branchId, parentId, query, searchBranch, viewport.width, viewport.height, canopy.columns, canopy.rows, canopy.density])
-  const chooseBranch = (id: string) => { setBranchId(id); setParentId(null); setSelectedId(''); setQuery(''); setSearchBranch(''); setDiagnostics(false) }
-  const chooseNode = (id: string) => { setSelectedId(id); setDiagnostics(false) }
-  const selectedResources: {sourceId:string;explanation:string;quote:string;viaTitle:string}[] = job ? idealNodeResources(job,branchId,selectedId) : []
+  const chooseBranch = (id: string) => { setBranchId(id); setParentId(null); setSelectedId(''); setQuery(''); setSearchBranch(''); setDiagnostics(false); setPlanning(false); setGuideOpen(true) }
+  const chooseNode = (id: string) => { setSelectedId(id); setDiagnostics(false); setPlanning(false) }
+  const routeTitle = (step:Pick<RouteStep,'branchId'|'nodeId'|'title'>) => step.title || job?.branches[step.branchId]?.nodes.find(n=>n.id===step.nodeId)?.title || ''
+  const openStep = (step:Pick<RouteStep,'branchId'|'nodeId'>) => {
+    chooseBranch(step.branchId); setParentId(job?.branches[step.branchId]?.nodes.find(n=>n.id===step.nodeId)?.parentId || null); chooseNode(step.nodeId)
+  }
+  const resourceNodes=routeIndex>=0 && job?.route ? routeMembers(job.route.steps[routeIndex]) : [{branchId,nodeId:selectedId}]
+  const resourceRows: {sourceId:string;explanation:string;quote:string;viaTitle:string}[] = job ? resourceNodes.flatMap(n=>idealNodeResources(job,n.branchId,n.nodeId)) : []
+  const selectedResources=[...new Map(resourceRows.map(r=>[r.sourceId,r])).values()]
   const paperState = job?.paperResearch?.[branchId]?.[selectedId]
   const linkedDocument = (source:Source) => source.documentId || imports[source.id] || imports[idealSourceIdentity(source.url)] || documents.find(d=>!!idealSourceIdentity(source.url) && idealSourceIdentity(d.subtitle?.replace(/^来源：/,''))===idealSourceIdentity(source.url))?.id
   const path: Node[] = []
@@ -196,7 +214,18 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
       if(mounted.current && selection.current===ticket) setJob(data.job)
     })
   }
-  return <section className="ideal-tree" aria-label="理想学习树" onKeyDown={event => { if (event.key === 'Escape' && !(event.target as HTMLElement).closest('dialog')) { setSelectedId(''); setDiagnostics(false) } }}>
+  async function study(question: string, refresh: boolean) {
+    if (!configured) { onSettings(); return }
+    const ticket = selection.current, id = job!.id
+    const key = JSON.stringify({ id, branchId, nodeId:selectedId, question, refresh })
+    if (studyRequest.current.key !== key) studyRequest.current = { key, id:crypto.randomUUID() }
+    await perform('整理短讲解', async () => {
+      const data = await command({command:'study', id, branchId, nodeId:selectedId, question, refresh, requestId:studyRequest.current.id})
+      studyRequest.current = { key:'', id:'' }
+      if (mounted.current && selection.current === ticket) setJob(data.job)
+    })
+  }
+  return <section className="ideal-tree" aria-label="理想学习树" onKeyDown={event => { if (event.key === 'Escape' && !(event.target as HTMLElement).closest('dialog')) { setSelectedId(''); setDiagnostics(false); setPlanning(false); setGuideOpen(false) } }}>
     <header className="tree-heading ideal-heading"><div><span className="collection-eyebrow">A MAP OF WHAT YOU COULD BECOME</span><h1>理想学习树<span>让每一条枝干，都通向想学会的事。</span></h1></div>
       <button className="primary" onClick={() => { setCreating(true); setError('') }}><Plus size={15} />新的目标</button>
     </header>
@@ -236,9 +265,10 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
         <button className="icon-button" aria-label="删除理想学习树" title="删除此目标" disabled={!!busy} onClick={() => { setError(''); setDeleting({id:job.id,title:job.contract?.title || job.goal}) }}><Trash2 size={16}/></button>
       </div></div>
       {job.error && <p className="ideal-notice" role="status">{job.error}</p>}
-      <div className="ideal-workspace">
+      <div className={`ideal-workspace ${job.knowledgeGuide && (selected || diagnostics || planning || guideOpen && !query) ? 'knowledge-reading' : ''}`}>
         <div className="ideal-landscape">
           <div className="ideal-map-title"><h2>{job.contract?.title || '正在理解你的目标'}</h2><span>第 {job.edition || 1} 版 · {job.skeleton?.branches.length || 0} 条主干 · {total} 个节点</span></div>
+          {(job.knowledgeGuide || job.route) && <div className="ideal-route-entry">{job.knowledgeGuide ? <button aria-expanded={guideOpen && !selected && !planning && !diagnostics} onClick={()=>{setGuideOpen(true);setSelectedId('');setDiagnostics(false);setPlanning(false);setQuery('')}}><BookOpen size={14}/><span>{branch ? '阅读这条主干' : '读懂知识全景'}</span><ArrowUpRight size={13}/></button> : job.route && <button onClick={()=>openStep(job.route!.steps[0])}><Compass size={14}/><span>从这里开始 · {routeTitle(job.route.steps[0])}</span><ArrowUpRight size={13}/></button>}{job.route && <button aria-expanded={planning} onClick={()=>{setPlanning(!planning);setSelectedId('');setDiagnostics(false)}}>{job.knowledgeGuide ? '建议学习顺序' : `查看主线 · ${job.route.steps.length} 个阶段`}</button>}</div>}
           <div className="ideal-map-controls"><nav className="ideal-trail" aria-label="理想树路径"><button onClick={resetFocus}>全景</button>{query ? <><ChevronRight size={11}/><button onClick={() => setSearchBranch('')}>搜索 · {results.length} 个结果</button>{searchBranch && <span><ChevronRight size={11}/>{job.skeleton?.branches.find(b => b.id === searchBranch)?.title}</span>}</> : <>{branch && <><ChevronRight size={11} /><button onClick={() => chooseBranch(branch.id)}>{branch.title}</button></>}{path.map(n => <span key={n.id}><ChevronRight size={11} /><button onClick={() => { setParentId(n.id); setSelectedId('') }}>{n.title}</button></span>)}</>}</nav>
           {total > 0 && <label className="ideal-search"><Search size={14} /><input aria-label="搜索理想学习树节点" placeholder="在整棵树中寻找…" value={query} onChange={e => { setQuery(e.target.value); setSearchBranch('') }} />{query && <button aria-label="清除节点搜索" onClick={() => { setQuery(''); setSearchBranch('') }}><X size={13}/></button>}</label>}</div>
           <div className={`ideal-organism density-${canopy.density}`} ref={organism}>
@@ -254,15 +284,26 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
           </div>
           {!!branch?.dependsOn.length && <div className="ideal-prerequisites">先修分支 {branch.dependsOn.map(id => <button key={id} onClick={() => chooseBranch(id)}>{job.skeleton!.branches.find(b => b.id === id)?.title}<ChevronRight size={10}/></button>)}</div>}
         </div>
-        {selected && <aside className="ideal-paper" aria-label="学习节点详情"><button className="icon-button ideal-close" aria-label="收起节点详情" onClick={() => setSelectedId('')}><X size={16}/></button><span className="ideal-kicker">{kinds[selected.kind]}</span><h2>{selected.title}</h2><CourseSamplePreview paragraphs={[{ id: selected.id, text: selected.body }]} />
-          {nodes.some(n => n.parentId === selected.id) && <button className="primary" onClick={() => { setParentId(selected.id); setSelectedId('') }}><GitBranch size={14}/>展开这条分支<ArrowUpRight size={14}/></button>}
+        {selected && <aside className="ideal-paper" aria-label="学习节点详情" key={`${branchId}/${selected.id}`}><button className="icon-button ideal-close" aria-label="收起节点详情" onClick={() => setSelectedId('')}><X size={16}/></button><span className="ideal-kicker">{kinds[selected.kind]}</span><h2>{selected.title}</h2>
+          {job.knowledgeGuide && <><p className="ideal-knowledge-question">{selected.question}</p><CourseSamplePreview paragraphs={[{id:selected.id,text:selected.body}]}/></>}
+          {job.route && routeIndex>=0 && (job.knowledgeGuide ? <details className="ideal-node-route"><summary>建议顺序与选读范围</summary><IdealRouteStep route={job.route} index={routeIndex} onOpen={openStep} title={routeTitle}/></details> : <IdealRouteStep route={job.route} index={routeIndex} onOpen={openStep} title={routeTitle}/>)}
+          {['knowledge','reading'].includes(selected.kind) ? <>
+            {job.knowledgeGuide ? <details className="ideal-node-deepen"><summary>{job.studies?.[branchId]?.[selected.id]?.status==='running' ? '正在整理深入讲解…' : job.studies?.[branchId]?.[selected.id]?.unit ? '阅读已保存的深入讲解' : '进一步追问与讲解'}</summary>
+              <NodeStudy key={`${job.id}/${branchId}/${selected.id}`} deepen state={job.studies?.[branchId]?.[selected.id]} disabled={!!busy || paperRunning || job.status==='running' || studyRunning && job.studies?.[branchId]?.[selected.id]?.status!=='running'} onStart={(question, refresh) => void study(question, refresh)} onPause={() => void perform('暂停讲解', async () => { const data=await command({command:'pause',id:job.id}); if(mounted.current)setJob(current=>current?.id===data.job.id?data.job:current) })}/>
+            </details> : <>
+            <NodeStudy key={`${job.id}/${branchId}/${selected.id}`} state={job.studies?.[branchId]?.[selected.id]} disabled={!!busy || paperRunning || job.status==='running' || studyRunning && job.studies?.[branchId]?.[selected.id]?.status!=='running'} onStart={(question, refresh) => void study(question, refresh)} onPause={() => void perform('暂停讲解', async () => { const data=await command({command:'pause',id:job.id}); if(mounted.current)setJob(current=>current?.id===data.job.id?data.job:current) })}/>
+            <details className="node-study-plan"><summary>查看原学习安排</summary><CourseSamplePreview paragraphs={[{ id: selected.id, text: selected.body }]}/></details>
+            </>}
+          </> : !job.knowledgeGuide && <CourseSamplePreview paragraphs={[{ id: selected.id, text: selected.body }]}/>}
+          {nodes.some(n => n.parentId === selected.id) && (job.knowledgeGuide ? <nav className="ideal-knowledge-next" aria-label="接着深入"><h3>接着可以弄懂</h3>{nodes.filter(n=>n.parentId===selected.id).map(n=><button key={n.id} onClick={()=>{setParentId(selected.id);chooseNode(n.id)}}><span><strong>{n.question || n.title}</strong>{n.question && <small>{n.title}</small>}</span><ArrowUpRight size={14}/></button>)}</nav> : <button className="primary" onClick={() => { setParentId(selected.id); setSelectedId('') }}><GitBranch size={14}/>展开这条分支<ArrowUpRight size={14}/></button>)}
           {!!selected.dependsOn.length && <div className="ideal-prerequisites">先掌握 {selected.dependsOn.map(id => <button key={id} onClick={() => chooseNode(id)}>{nodes.find(n => n.id === id)?.title}<ChevronRight size={10}/></button>)}</div>}
           {selected.deliverable && <div className="ideal-practice-proof"><h3>留下什么</h3><p>{selected.deliverable}</p><h3>如何获得反馈</h3><p>{selected.feedback}</p></div>}
           {['knowledge','reading'].includes(selected.kind) && <div className="ideal-reading">
-            <div className="ideal-reading-heading"><h3>从这里开始阅读</h3><button className="secondary" disabled={!!busy || paperRunning || job.status==='running'} onClick={()=>void findPapers()}><Search size={13}/>{paperState ? '重新查找' : '查找 arXiv 论文'}</button></div>
+            <div className="ideal-reading-heading"><h3>继续深入阅读</h3><button className="secondary" disabled={!!busy || paperRunning || studyRunning || job.status==='running'} onClick={()=>void findPapers()}><Search size={13}/>{paperState ? '重新查找' : '查找 arXiv 论文'}</button></div>
             {paperState?.status==='running' ? <p className="ideal-paper-progress" role="status"><LoaderCircle className="spin" size={13}/>{paperState.stage}<button onClick={()=>void perform('暂停查找',async()=>{const data=await command({command:'pause',id:job.id});if(mounted.current)setJob(current=>current?.id===data.job.id?data.job:current)})}>暂停</button></p> : paperState?.error ? <p className="ideal-notice" role="status">{paperState.error}</p> : !selectedResources.length && <p>根据这里的学习目标寻找论文，核实后可直接下载 PDF，导入资料库学习。</p>}
             {selectedResources.map(resource => { const source = job.sources.find(s => s.id === resource.sourceId); if (!source) return null; const local = linkedDocument(source); const available = local && documents.some(d => d.id === local); return <article className="ideal-source" key={source.id}>
               <span className="ideal-kicker">{source.arxivId ? `arXiv · ${source.arxivId}` : source.level === 'abstract' ? '已核实摘要' : source.level === 'local' ? '已有资料 · 页面摘录' : '已读取正文'}</span><h4>{source.title}</h4><small>{source.extent}</small>
+              {job.route && routeIndex>=0 && job.route.steps[routeIndex].materials.find(m=>m.sourceId===source.id) && <p className="ideal-reading-focus">本步阅读范围：{job.route.steps[routeIndex].materials.find(m=>m.sourceId===source.id)!.focus}</p>}
               {resource.viaTitle && <p className="ideal-source-via">关联阅读 · {resource.viaTitle}</p>}
               <div>{available || source.importable || source.arxivId ? <button className="secondary" disabled={!!busy} onClick={() => void importSource(source)}>{available ? <BookOpen size={13}/> : <ArrowDownToLine size={13}/ >}{available ? '打开学习笔记' : source.arxivId ? '下载 PDF 并导入' : '导入正文学习'}</button> : source.documentId ? <small>原资料已从本机移除</small> : null}{source.url && <a href={source.url} target="_blank" rel="noreferrer">来源<ExternalLink size={12}/></a>}</div>
               <details><summary>推荐依据</summary><div className="ideal-source-reason"><CourseSamplePreview paragraphs={[{id:`${source.id}-reason`,text:resource.explanation}]} /></div><div className="ideal-quote"><CourseSamplePreview source paragraphs={[{id:`${source.id}-quote`,text:resource.quote}]} /></div>{source.attribution && <small>{source.attribution}</small>}</details>
@@ -270,6 +311,8 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
           </div>}
           {!!job.issues.filter(i => i.branchId === branchId && (!i.nodeId || i.nodeId === selected.id)).length && <details className="ideal-node-review"><summary>查看审查备注</summary>{job.issues.filter(i => i.branchId === branchId && (!i.nodeId || i.nodeId === selected.id)).map((issue,i) => <p key={i} className="ideal-notice">{issue.problem}<br/>{issue.repair}</p>)}</details>}
         </aside>}
+        {job.knowledgeGuide && guideOpen && !selected && !planning && !diagnostics && !query && <IdealKnowledge guide={job.knowledgeGuide} sources={job.knowledgeSources || []} title={job.contract?.title || job.goal} branches={job.skeleton?.branches || []} branchId={branchId} parent={parent} nodes={nodes} onBranch={chooseBranch} onNode={chooseNode} onClose={()=>setGuideOpen(false)}/>}
+        {planning && !selected && !diagnostics && job.route && <IdealRoute route={job.route} title={routeTitle} onOpen={openStep} onClose={()=>setPlanning(false)}/>}
         {diagnostics && <aside className="ideal-paper ideal-diagnostics" aria-label="构建记录"><button className="icon-button ideal-close" aria-label="收起构建记录" onClick={() => setDiagnostics(false)}><X size={16}/></button><span className="ideal-kicker">构建记录</span><h2>从目标到枝叶</h2><p>{job.contract?.summary || job.goal}</p><dl><dt>模型</dt><dd>{job.model}</dd><dt>协议版本</dt><dd>{job.promptVersion}</dd><dt>模型调用</dt><dd>{job.metrics.modelCalls}</dd><dt>资料工具调用</dt><dd>{job.metrics.toolCalls}</dd><dt>返回 token</dt><dd>{job.metrics.completionTokens}</dd><dt>格式修复</dt><dd>{job.metrics.repairs}</dd></dl>
           <h3>目标约定</h3>{job.contract?.requirements.map(r => <p key={r.id}><strong>{r.label}</strong><br/>{r.outcome}</p>)}
           {job.rebuild && <><h3>本版重建依据</h3><p>{job.rebuild.suggestion}</p><p>原因：{job.rebuild.reason}</p>{trees.some(tree => tree.id === job.rebuild!.sourceId) ? <button className="secondary" disabled={!!busy} onClick={() => void open(job.rebuild!.sourceId)}><ArrowLeft size={13}/>查看原版本</button> : <p>原版本已删除，重建依据仍保留。</p>}</>}

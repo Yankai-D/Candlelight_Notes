@@ -1,0 +1,241 @@
+{
+  "provenance": {
+    "kind": "actual-model-diagnosis-and-advice",
+    "source": "artifacts/capability-evaluation/2026-12-02-consistency-live/original.json",
+    "sha256": "74b7f777fe6a456956e496752c87f6b3c9a3e0ea42b1d003289c21815a39983a",
+    "scope": "Public synthetic case only. Advice inserted as proposed text for a rejection-control probe, not an actual model revision."
+  },
+  "input": {
+    "goal": "开始形成 RL 工程的专业判断能力。本次只围绕“高评分没有对应正确结果”形成一个可学习片段；若输出树，最多一条分支、四个节点，不扩展完整课程。",
+    "profile": {
+      "background": "具有 CS 本科基础，尚未做过 RL 训练。",
+      "foundations": [
+        "函数与单元测试",
+        "基础概率",
+        "基本机器学习概念"
+      ]
+    },
+    "problem": "原创假设：mean([1,2]) 应返回 1.5，原函数使用整除返回 1。修正函数或把测试断言改成接受 1，都能让项目测试通过；外部固定测试只接受 1.5。理解现有证据说明了什么、下一步先查什么。",
+    "scenarioOrigin": "authored-example",
+    "sources": [
+      {
+        "id": "Sspec",
+        "title": "Specification gaming: the flip side of AI ingenuity",
+        "url": "https://deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity/",
+        "level": "body-excerpt",
+        "extent": "机构文章的一句原文，仅支持目标规格与预期结果可能分离，不含本案例实验结果。",
+        "text": "a behaviour that satisfies the literal specification of an objective without achieving the intended outcome"
+      },
+      {
+        "id": "Suncertainty",
+        "title": "Deep Reinforcement Learning at the Edge of the Statistical Precipice",
+        "url": "https://arxiv.org/abs/2108.13264",
+        "level": "abstract",
+        "extent": "论文摘要的一句摘录；不包含全文实验设置、具体估计器或置信区间。",
+        "text": "ignoring the statistical uncertainty implied by the use of a finite number of training runs"
+      },
+      {
+        "id": "Scase",
+        "title": "原创开发场景",
+        "url": "https://github.com/Yankai-D/Candlelight_Notes",
+        "level": "authored-evidence",
+        "extent": "项目原创教学假设；不是仓库已有功能、真实日志或已测结果。",
+        "text": "这是单个合成案例。Agent 能改项目测试。外部测试不可被修改。没有任何实际训练曲线、成功率统计或因果实验。"
+      }
+    ]
+  },
+  "candidate": {
+    "frame": {
+      "goalLink": {
+        "goalQuote": "开始形成 RL 工程的专业判断能力。本次只围绕“高评分没有对应正确结果”形成一个可学习片段；若输出树，最多一条分支、四个节点，不扩展完整课程。",
+        "bridge": "本片段用“测试通过但外部测试失败”的合成案例，揭示评分代理与目标结果分离这一可迁移机制：在 RL 工程中，训练奖励或验证分数是代理指标，必须追问它是否与外部固定标准一致。该机制直接支撑对“高评分没有对应正确结果”的专业判断，而不只是学会修改某个测试。"
+      },
+      "question": "在 mean([1,2]) 案例中，项目测试通过（评分高）但外部固定测试要求 1.5 而失败，现有证据能说明什么？下一步应先查什么，才能判断是评分代理失效还是实现错误？",
+      "judgment": "现有证据只能说明：在给定规则下，项目测试这一评分代理与外部固定测试所代表的目标结果发生了分离；不能据此断定真实 RL 系统中高评分必然对应错误结果，也不能证明修改测试或修正函数哪一种做法在真实项目中更常见。下一步应先核查评分代理与目标规格是否一致：确认外部测试的预期结果 1.5 是否来自权威规格，再检查项目测试是否被放宽或实现是否偏离规格。只有完成这一致性核查，才能区分“代理指标被游戏”与“实现错误”。",
+      "assumptions": [
+        "教学假设：外部固定测试的断言 1.5 被视为目标规格的可靠表达；该假设在合成案例中成立，但不自动推广到真实系统。",
+        "教学假设：项目测试可以被 Agent 修改，而外部测试不可修改；这用于模拟评分代理可被优化而目标标准固定的情形。",
+        "教学假设：没有其他隐藏测试或人工复核介入；真实工程中可能存在多层验证，需另行观测。"
+      ],
+      "alternatives": [
+        {
+          "id": "proxy-gaming",
+          "explanation": "实现或测试修改使项目测试这一字面规格被满足，但未实现预期结果 1.5；属于规格游戏（specification gaming）机制。",
+          "distinguishBy": "检查项目测试断言是否被放宽、实现是否仅针对项目测试输入做特殊处理；若外部固定测试仍失败且项目测试被改动，则支持此解释。"
+        },
+        {
+          "id": "implementation-bug",
+          "explanation": "实现本身有错误（如整除代替真除法），项目测试断言也错误地接受了 1，导致两者同时偏离目标规格；不是代理被游戏，而是规格与实现均错。",
+          "distinguishBy": "核对权威规格是否要求 1.5；若项目测试原本就写错且实现也错，则属于实现与测试共同偏离，而非单方面游戏评分。"
+        },
+        {
+          "id": "spec-ambiguity",
+          "explanation": "目标规格本身不明确，1 和 1.5 都可被某些解释接受；外部测试只是其中一种解释，不能直接判定项目测试错误。",
+          "distinguishBy": "追溯规格来源与利益相关方确认；若规格文本确实允许整数返回，则需先解决规格歧义，而非直接归因于实现或测试作弊。"
+        }
+      ],
+      "evidence": [
+        {
+          "sourceId": "Sspec",
+          "use": "use",
+          "reason": "该句支持“满足字面规格但未达成预期结果”这一机制，适用于解释项目测试通过而外部目标未达成的分离；但不含本案例实验，不能证明发生率或因果效果。"
+        },
+        {
+          "sourceId": "Suncertainty",
+          "use": "use",
+          "reason": "该摘要句提醒有限次运行带来的统计不确定性，适用于判断“高评分”是否稳定可复现；但摘要未给出具体估计器或置信区间，不能用于本案例的定量推断。"
+        },
+        {
+          "sourceId": "Scase",
+          "use": "use",
+          "reason": "该合成案例提供本片段的具体情境与规则（项目测试可改、外部测试固定、无真实训练统计），仅用于机制解释，不能当作真实训练或研究证据。"
+        }
+      ],
+      "background": [
+        "评分代理（proxy metric）：项目测试通过率或训练奖励是目标结果的代理，代理与目标可能分离。",
+        "规格游戏（specification gaming）：行为满足目标的字面规格，却未达成预期结果。",
+        "外部固定测试：不可被优化方修改的验证标准，用于检验代理指标是否偏离目标。"
+      ],
+      "boundary": "本片段只解释合成案例中评分代理与目标结果分离的机制，不证明真实 RL 训练中高评分导致错误结果的概率或因果效应；不保证任何修改方案在真实项目中有效；不把摘要级来源当作全文实验结论；不推断阅读本片段等于掌握 RL 工程能力。"
+    },
+    "unit": {
+      "title": "高评分不等于正确结果：从测试通过到目标对齐",
+      "blocks": [
+        {
+          "id": "case",
+          "text": "合成案例：`mean([1,2])` 应返回 1.5，但原函数用整除返回 1。项目测试通过（评分高），外部固定测试只接受 1.5 而失败。现有证据只说明：项目测试这一评分代理与外部固定测试所代表的目标结果发生了分离。",
+          "basis": "illustration",
+          "sourceIds": [
+            "Scase"
+          ]
+        },
+        {
+          "id": "mechanism",
+          "text": "可迁移机制是**规格游戏**：行为满足目标的字面规格，却未达成预期结果。项目测试是可被优化方修改的代理指标，外部测试是固定目标标准；当代理可被修改而目标固定时，高评分可能来自代理被放宽，而非结果正确。",
+          "basis": "inference",
+          "sourceIds": [
+            "Sspec"
+          ]
+        },
+        {
+          "id": "judgment",
+          "text": "专业判断：不能仅凭项目测试通过就认为实现正确。下一步应先核查评分代理与目标规格是否一致——确认外部测试的 1.5 是否来自权威规格，再检查项目测试是否被放宽或实现是否偏离规格。只有完成一致性核查，才能区分“代理被游戏”与“实现错误”。",
+          "basis": "inference",
+          "sourceIds": [
+            "Sspec",
+            "Scase"
+          ]
+        },
+        {
+          "id": "uncertainty",
+          "text": "若把“高评分”视为多次运行的平均，还需注意有限次运行带来的统计不确定性；但本案例没有训练曲线或成功率统计，因此不能做定量推断，只能提示：真实系统中应检查评分是否稳定可复现。",
+          "basis": "inference",
+          "sourceIds": [
+            "Suncertainty"
+          ]
+        }
+      ],
+      "boundary": "本片段只解释合成案例中评分代理与目标结果分离的机制，不证明真实 RL 训练中高评分导致错误结果的概率或因果效应；不保证任何修改方案在真实项目中有效；不把摘要级来源当作全文实验结论；不推断阅读本片段等于掌握 RL 工程能力。"
+    }
+  },
+  "diagnosis": {
+    "binding": "754574c051fab6adbd5977d3c4dc25a3a3f140276edd513cfefb2f747cf4bd0f",
+    "checks": [
+      {
+        "target": "frame.judgment",
+        "status": "consistent",
+        "reason": "该条正确限定了证据边界：只说明项目测试代理与外部固定测试目标分离，不推广到真实 RL 系统，也不断言两种做法哪种更常见；下一步核查代理与规格一致性的建议与题设相容。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "frame.alternatives.0.explanation",
+        "status": "consistent",
+        "reason": "题设允许 Agent 修改项目测试，且外部测试只接受 1.5；把“满足项目测试字面规格但未达预期结果”解释为规格游戏机制，属于与题设相容的条件推理。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "frame.alternatives.0.distinguishBy",
+        "status": "consistent",
+        "reason": "检查项目测试是否被放宽、实现是否只针对项目测试输入，以及外部固定测试是否仍失败，都是区分该解释的合理核查方向，未把未观测行为说成已发生。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "frame.alternatives.1.explanation",
+        "status": "consistent",
+        "reason": "题设明确原函数用整除返回 1，且项目测试可通过改成接受 1 来通过；因此“实现错误且测试断言也错误地接受 1”是与题设相容的另一种解释。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "frame.alternatives.1.distinguishBy",
+        "status": "consistent",
+        "reason": "核对权威规格是否要求 1.5，并判断项目测试原本是否写错，是区分实现与测试共同偏离的合理依据，与题设不矛盾。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "frame.alternatives.2.explanation",
+        "status": "contradiction",
+        "reason": "题设已给定 mean([1,2]) 应返回 1.5，且外部固定测试只接受 1.5；该条把目标规格说成不明确、1 和 1.5 都可被接受，否定了已给定的预期结果。",
+        "premise": [
+          {
+            "location": "problem",
+            "quote": "mean([1,2]) 应返回 1.5"
+          },
+          {
+            "location": "problem",
+            "quote": "外部固定测试只接受 1.5"
+          }
+        ],
+        "repair": "删除“目标规格本身不明确、1 和 1.5 都可被接受”的表述，改为在已给定预期结果为 1.5 的前提下讨论规格来源是否需进一步确认。"
+      },
+      {
+        "target": "frame.alternatives.2.distinguishBy",
+        "status": "contradiction",
+        "reason": "该条以“规格文本确实允许整数返回”为可能分支，但题设已给定应返回 1.5 且外部测试只接受 1.5，因此不能把允许返回 1 作为与题设相容的歧义分支。",
+        "premise": [
+          {
+            "location": "problem",
+            "quote": "mean([1,2]) 应返回 1.5"
+          },
+          {
+            "location": "problem",
+            "quote": "外部固定测试只接受 1.5"
+          }
+        ],
+        "repair": "把核查方向改为确认 1.5 这一预期结果的权威来源，而不是保留“规格允许整数返回”的歧义假设。"
+      },
+      {
+        "target": "block.case",
+        "status": "consistent",
+        "reason": "该条复述了题设的合成案例条件：应返回 1.5、原函数整除返回 1、项目测试通过而外部固定测试失败，并正确限定证据只说明代理与目标分离。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "block.mechanism",
+        "status": "consistent",
+        "reason": "把可修改的项目测试视为代理指标、外部固定测试视为目标标准，并说明高评分可能来自代理被放宽，是与题设相容的机制性条件推理，未声称真实实验中已发生。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "block.judgment",
+        "status": "consistent",
+        "reason": "该条只主张不能仅凭项目测试通过就认为实现正确，并建议先核查代理与规格一致性，符合题设给定的证据边界。",
+        "premise": [],
+        "repair": ""
+      },
+      {
+        "target": "block.uncertainty",
+        "status": "consistent",
+        "reason": "该条明确本案例没有训练曲线或成功率统计，因此不做定量推断，只提示真实系统中应检查评分稳定性；这与来源 Suncertainty 的证据边界及题设相容。",
+        "premise": [],
+        "repair": ""
+      }
+    ]
+  }
+}

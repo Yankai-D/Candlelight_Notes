@@ -30,6 +30,8 @@
   --shelf-hover: var(--shell-hover);
 }
 :root .application-shell .workspace.focus-mode { grid-template-columns: 0 minmax(0, 1fr); }
+@media(min-width:781px){:root .application-shell .library-home.atlas-folders-hidden{grid-template-columns:0 minmax(0,1fr)}:root .application-shell .atlas-folders-hidden>.collection-sidebar{visibility:hidden;padding:0;border:0;pointer-events:none}}
+@media(max-width:780px){.atlas-folders-toggle{display:none!important}}
 
 /* Navigation keeps its position and labels when a document is opened. */
 :root .application-shell .app-rail {

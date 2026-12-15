@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from 'puppeteer-core';
 import { printHTML } from './print-document.mjs';
-import { freezePrintLayout } from '../shared/print-layout.mjs';
+import { freezePrintLayout,measurePrintLayout } from '../shared/print-layout.mjs';
 
 export function browserPath() {
   const candidates = [
@@ -47,11 +47,10 @@ export async function openPrintPage(document, { fontSize = 17, articleWidth = 92
 export async function renderLearningPDF(document, options = {}) {
   const { browser, page, options: layout } = await openPrintPage(document, options);
   try {
-    const height = await page.evaluate(() => Math.ceil(document.querySelector('article').getBoundingClientRect().height));
+    const paper = await page.evaluate(measurePrintLayout,document.entryType==='atlas',layout.articleWidth);
     // Stay below the portable PDF page limit. Chromium handles overflow at text
     // lines and block boundaries; no image slicing, glyph positioning or scaling.
-    const pageHeight = Math.min(18000, Math.max(400, height + 2));
-    if (height > pageHeight) await page.addStyleTag({ content: '@page{margin:32px 0}' });
-    return Buffer.from(await page.pdf({ width: `${layout.articleWidth}px`, height: `${pageHeight}px`, printBackground: true, displayHeaderFooter: false, scale: 1, preferCSSPageSize: false, timeout: 60000 }));
+    if (paper.multiple) await page.addStyleTag({ content: '@page{margin:32px 0}' });
+    return Buffer.from(await page.pdf({ width: `${paper.width}px`, height: `${paper.height}px`, printBackground: true, displayHeaderFooter: false, scale: 1, preferCSSPageSize: false, timeout: 60000 }));
   } finally { await browser.close(); }
 }

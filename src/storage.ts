@@ -1,4 +1,5 @@
 import { openDB } from 'idb'
+import { positionsKey,rememberPosition,forgetPositions,restorePositions } from '../shared/reading-position.mjs'
 import type { LearningDocument } from './types'
 import type { Collection } from './types'
 import { commitNotebook } from '../shared/notebooks.mjs'
@@ -28,6 +29,9 @@ async function encoded(file: Blob, name?: string) {
 }
 export async function parseRichMaterial(file: File): Promise<{sections: {title: string; text: string}[]; warnings: string[]}> {
   return request(await encoded(file), false, true, '/api/import/material')
+}
+export function exportAtlasPDF(input:object):Promise<Blob>{
+  return request(input,true,true,'/api/export/pdf')
 }
 async function initialize() {
   const config = await readLocalJSON(await localFetch('/api/config')); token = config.token; workspaceToken = config.workspaceToken || ''
@@ -79,7 +83,18 @@ function track<T>(operation: Promise<T>): Promise<T> {
   return operation
 }
 export async function flushWrites() { while (writes.size) await Promise.all([...writes]) }
-export async function readDocuments(): Promise<LearningDocument[]> { return await fileStorage() ? request({ action: 'list' }) : (await database).getAll('documents') }
+export async function readDocuments(): Promise<LearningDocument[]> {
+  const docs = await fileStorage() ? await request({ action: 'list' }) : await (await database).getAll('documents')
+  return restorePositions(docs, await getPreference(positionsKey).catch(() => []))
+}
+export function saveReadingPosition(position: object) { return track((async () => {
+  if (writesSuspended) return
+  if (await fileStorage()) return request({ action: 'reading-position', position })
+  const tx = (await database).transaction('preferences','readwrite')
+  const records = await tx.store.get(positionsKey)
+  await tx.store.put(rememberPosition(records,position),positionsKey)
+  await tx.done
+})()) }
 export function saveDocument(doc: LearningDocument) { return track((async () => {
   if (doc.storageIssue || writesSuspended) return
   return await fileStorage() ? request({ action: 'save', document: commitNotebook(doc) }) : (await database).put('documents', commitNotebook(doc))
@@ -101,6 +116,22 @@ export async function readFile(id: string): Promise<Blob | undefined> { return a
 export function removeDocument(id: string, recordOnly = false) { return track((async () => {
   if (await fileStorage()) return request({ action: 'remove', id, recordOnly })
   const db = await database, tx = db.transaction(['documents', 'files'], 'readwrite'); await Promise.all([tx.objectStore('documents').delete(id), tx.objectStore('files').delete(id)]); await tx.done
+})()) }
+// Commit removal and catalog bookkeeping together. The file-backed command
+// already does this atomically; legacy browser storage needs one transaction.
+export function retireDocument(id: string, mode: 'record' | 'trash') { return track((async () => {
+  if (await fileStorage()) return request({ action: 'retire', id, mode })
+  const db = await database, tx = db.transaction(['documents', 'files', 'preferences'], 'readwrite')
+  const preferences = tx.objectStore('preferences')
+  const removed: string[] = await preferences.get('removed-library-papers') || []
+  const collection = await preferences.get('collection') as Collection | undefined
+  const positions = await preferences.get(positionsKey)
+  if (positions) await preferences.put(forgetPositions(positions,id),positionsKey)
+  await tx.objectStore('documents').delete(id)
+  await tx.objectStore('files').delete(id)
+  await preferences.put([...new Set([...removed, id])], 'removed-library-papers')
+  if (collection?.items) { delete collection.items[id]; await preferences.put(collection, 'collection') }
+  await tx.done
 })()) }
 export async function getPreference(key: string) { return await fileStorage() ? request({ action: 'preference-get', key }) : (await database).get('preferences', key) }
 export function setPreference(key: string, value: unknown) { return track((async () => await fileStorage() ? request({ action: 'preference-set', key, value }) : (await database).put('preferences', value, key))()) }

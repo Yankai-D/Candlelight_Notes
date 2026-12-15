@@ -67,3 +67,5 @@ export type EditRequest = {
   bundleContext?: BundleContext; composition?: boolean; taskPlan?: BundleBlueprint; workflow?: WorkflowReview;
   document: Pick<LearningDocument, 'title' | 'intent' | 'chapters' | 'pages'>;
 }
+export type RemovalMode = 'record' | 'trash'
+export type BulkRemovalResult = { removed: string[]; failed: { id: string; message: string }[] }

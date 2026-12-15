@@ -11,8 +11,9 @@ import { atomicJSON, readJSON, commitWorkspaceState } from './workspace-state.mj
 import { materialFormat, richMaterial } from '../shared/material-formats.mjs';
 
 const manifestName = 'candlelight-workspace.json';
-const preferenceKeys = ['knowledge', 'learner-setup-v1', 'writing-templates-v1', 'course-style-v1', 'collection', 'active-document', 'font-size', 'removed-library-papers', 'ideal-source-links', 'visual-theme'];
-const safePath = value => /^(notes\/\d{1,5}\/(note\.candlelight\.json|source\.(pdf|txt|md|html|docx|pptx|json))|system\/ideal-trees\/[a-f0-9-]{36}\.json|system\/ideal-trees\/assets\/S[a-f0-9]{22}\.(pdf|txt)|system\/generation-records\/[a-zA-Z0-9_-]{1,100}\/[a-f0-9-]{36}\.json|system\/source-knowledge\/[a-f0-9]{64}\.json)$/.test(value);
+import { positionsKey, positionSchema } from '../shared/reading-position.mjs';
+const preferenceKeys = ['knowledge', 'learner-setup-v1', 'writing-templates-v1', 'course-style-v1', 'collection', 'active-document', positionsKey, 'font-size', 'removed-library-papers', 'ideal-source-links', 'visual-theme'];
+const safePath = value => /^(notes\/\d{1,5}\/(note\.candlelight\.json|source\.(pdf|txt|md|html|docx|pptx|json))|system\/ideal-trees\/(knowledge-atlases\/)?([a-f0-9-]{36}\.json|assets\/S[a-f0-9]{22}\.(pdf|txt))|system\/generation-records\/[a-zA-Z0-9_-]{1,100}\/[a-f0-9-]{36}\.json|system\/source-knowledge\/[a-f0-9]{64}\.json)$/.test(value);
 const fileSchema = z.object({ path: z.string().refine(safePath), bytes: z.number().int().nonnegative().max(128 * 1024 * 1024), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const entrySchema = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/), title: z.string().max(400), filename: z.string(), kind: z.enum(['pdf', 'text']), createdAt: z.number(), entryType: z.literal('note').optional(), note: z.string().refine(safePath).optional(), source: z.string().refine(safePath).optional(), sourceType: z.string(), retired: z.object({ mode: z.enum(['record','trash']), time: z.number(), placement: z.unknown().optional() }).optional() }).strict();
 const manifestSchema = z.object({ format: z.literal('candlelight-workspace-v1'), createdAt: z.number(), credentialsIncluded: z.literal(false), preferences: z.record(z.string(), z.unknown()), entries: z.array(entrySchema).max(2000), files: z.array(fileSchema).max(10000), warnings: z.array(z.string()).max(4000) }).strict();
@@ -23,6 +24,7 @@ function preferences(value) {
   const result = Object.fromEntries(preferenceKeys.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
   if (result.knowledge) result.knowledge = knowledgeSchema.parse(result.knowledge);
   if (result.collection) result.collection = collectionSchema.parse(result.collection);
+  if (result[positionsKey]) result[positionsKey] = z.array(positionSchema).parse(result[positionsKey]);
   if (result['writing-templates-v1']) result['writing-templates-v1'] = templateLibrarySchema.parse(result['writing-templates-v1']);
   if (Buffer.byteLength(JSON.stringify(result)) > 16 * 1024 * 1024) throw new Error('偏好数据过大，备份已停止。');
   return result;
@@ -34,7 +36,7 @@ async function walkSystem(directory, prefix, add) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) throw new Error('资料系统目录包含链接，未创建不完整备份。');
     const name = `${prefix}/${entry.name}`, path = join(directory, entry.name);
-    if (entry.isDirectory() && ((prefix === 'system/ideal-trees' && entry.name === 'assets') || (prefix === 'system/generation-records' && /^[a-zA-Z0-9_-]{1,100}$/.test(entry.name)))) await walkSystem(path, name, add);
+    if (entry.isDirectory() && ((prefix === 'system/ideal-trees' && ['assets','knowledge-atlases'].includes(entry.name)) || (prefix === 'system/ideal-trees/knowledge-atlases' && entry.name === 'assets') || (prefix === 'system/generation-records' && /^[a-zA-Z0-9_-]{1,100}$/.test(entry.name)))) await walkSystem(path, name, add);
     else if (entry.isFile() && safePath(name)) await add(path, name);
     else throw new Error(`资料系统目录存在未识别文件，备份已停止：${entry.name}`);
   }

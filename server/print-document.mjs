@@ -25,7 +25,17 @@ export async function printHTML(document, { fontSize = 17, articleWidth = 920, t
       const origin = attrs.origin === 'example' ? '示例讲解' : attrs.origin === 'user' ? '我的补充' : 'AI 讲解 · 可继续编辑';
       return `<aside class="paper-note"><div class="paper-note-top"><span class="note-symbol">${icon(Lightbulb, 15)}</span><span class="paper-note-kind">小纸条</span><span class="note-dot">·</span><input value="${escape(attrs.title || '换个角度理解')}" disabled></div><div class="paper-note-body">${body}</div><div class="paper-note-foot">${icon(GripVertical, 12)}<span>${origin}</span>${attrs.sourcePages?.length ? `<button>${escape(sourceLabel(document.pages, attrs.sourcePages))}</button>` : ''}</div></aside>`;
   } });
-  const chapters = document.chapters.map((chapter, index) => `<section class="flow-chapter" data-note-chapter="${escape(chapter.id)}"><header class="flow-chapter-heading"><span class="flow-chapter-index">${String(index + 1).padStart(2, '0')}</span><div><h2>${escape(chapter.title)}</h2>${chapter.subtitle ? `<p>${escape(chapter.subtitle)}</p>` : ''}</div><span class="chapter-source-link">${icon(FileText, 12)} ${document.entryType === 'note' ? '来源' : `p.${escape(chapter.sourcePages?.[0] || '')}`}</span></header><div class="note-prose">${textOf(chapter.content).trim() ? render(chapter.content) : '<p class="editor-loading">这部分笔记还在等待生长</p>'}</div></section>`).join('');
+  const atlas=document.entryType==='atlas';
+  function body(chapter){
+    if(!textOf(chapter.content).trim())return atlas?'':'<p class="editor-loading">这部分笔记还在等待生长</p>';
+    const figures=document.figures?.filter(f=>f.chapter===chapter.id)||[];
+    if(!figures.length)return render(chapter.content);
+    return chapter.content.content.map((node,i)=>{
+      const images=figures.filter(f=>f.after===i&&(!f.anchor||f.anchor===node.attrs?.id));
+      return render(node)+images.map(f=>`<figure class="source-figure"><img src="${escape(f.image)}" alt="${escape(f.caption)}"><figcaption>${escape(f.caption)}<small>${escape(f.source)} · 第 ${f.page} 页</small></figcaption></figure>`).join('');
+    }).join('');
+  }
+  const chapters = document.chapters.map((chapter, index) => `<section class="flow-chapter" data-note-chapter="${escape(chapter.id)}"><header class="flow-chapter-heading"><span class="flow-chapter-index">${String(index + 1).padStart(2, '0')}</span><div><h2>${escape(chapter.title)}</h2>${chapter.subtitle ? `<p>${escape(chapter.subtitle)}</p>` : ''}</div>${atlas?'':`<span class="chapter-source-link">${icon(FileText, 12)} ${document.entryType === 'note' ? '来源' : `p.${escape(chapter.sourcePages?.[0] || '')}`}</span>`}</header><div class="note-prose">${body(chapter)}</div></section>`).join('');
   return `<!doctype html><html lang="zh-CN" data-theme="${visualTheme}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"><title>${escape(document.title)}</title><meta name="description" content="${escape(document.intent)}"><style>${css}\n${font}
     html:root,body{width:100%;height:auto;min-height:0;margin:0;background:var(--paper);overflow:visible}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important;transition:none!important}
@@ -38,5 +48,5 @@ export async function printHTML(document, { fontSize = 17, articleWidth = 920, t
     .note-prose p{orphans:3;widows:3}.flow-chapter-heading{break-after:avoid}.paper-note,.math-display{break-inside:avoid}
     .math-display{overflow:visible}
     @page{margin:0;background:var(--paper)}
-  </style></head><body><article class="learning-article continuous-article" style="--prose-size:${fontSize}px"><header class="document-reading-header"><div class="article-kicker"><span>READING NOTES</span><i></i><span>${document.demo ? '原创示例讲义' : '我的学习笔记'}</span></div><h1 class="article-title">${escape(document.title)}</h1><p class="article-subtitle">${escape(document.subtitle)}</p><p class="continuous-hint">${escape(document.notebookLabel || '学习笔记')} · 沿着文章读下去，让理解自然生长。</p></header>${chapters}<div class="chapter-end"><span class="end-flourish">✧</span><p>理解不止于读完，也在于用自己的话说一遍。</p></div></article></body></html>`;
+  </style></head><body><article class="learning-article continuous-article" style="--prose-size:${fontSize}px"><header class="document-reading-header"><div class="article-kicker"><span>${atlas?'KNOWLEDGE ATLAS':'READING NOTES'}</span><i></i><span>${atlas?'知识体系':document.demo ? '原创示例讲义' : '我的学习笔记'}</span></div><h1 class="article-title">${escape(document.title)}</h1><p class="article-subtitle">${escape(document.subtitle)}</p>${atlas?'':`<p class="continuous-hint">${escape(document.notebookLabel || '学习笔记')} · 沿着文章读下去，让理解自然生长。</p>`}</header>${chapters}<div class="chapter-end"><span class="end-flourish">✧</span><p>理解不止于读完，也在于用自己的话说一遍。</p></div></article></body></html>`;
 }

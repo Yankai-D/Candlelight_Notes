@@ -1,4 +1,6 @@
 import { RegenerateModal } from './components/RegenerateModal'
+import { readerPersistence } from './readerPersistence'
+import { sourceFigures } from './sourceFigures'
 import { ImportModal } from './components/ImportModal'
 import { hydrateMaterial, placeImportedMaterial } from '../shared/material-ingestion.mjs'
 import { bundleForDocument } from '../shared/folders.mjs'
@@ -75,6 +77,8 @@ export default function App() {
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>({ folder: 'all', status: 'all', query: '' })
   const [importFolderId, setImportFolderId] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const deletionJob = useRef(false)
   const [collection, setCollection] = useState<Collection>({ version: 1, folders: [], items: {} })
   const collectionRef = useRef(collection); collectionRef.current = collection
   const collectionWrites = useRef<Promise<void>>(Promise.resolve())
@@ -84,6 +88,8 @@ export default function App() {
   const [loadError, setLoadError] = useState('')
   const [saved, setSaved] = useState('已保存到本机')
   const [saveError, setSaveError] = useState('')
+  const [conflicts,setConflicts] = useState<string[]>([])
+  const [resolving,setResolving] = useState('')
   const [config, setConfig] = useState<ModelConfig>(initialConfig)
   const [configReady, setConfigReady] = useState(false)
   const [readingChoice, setReadingChoice] = useState<{id:string;chapterId?:string}|null>(null)
@@ -134,11 +140,21 @@ export default function App() {
   const doc = documents.find(d => d.id === activeId)
   const canRegenerate = Boolean(doc?.preparation || doc?.chapters.some(c => c.status === 'ready'))
   const docRef = useRef(doc); docRef.current = doc
-  const desktopBusy = useRef(false); desktopBusy.current = importing || !!busy || preparing || organizing || exporting || !!pending || onboardingBusy
+  const desktopBusy = useRef(false); desktopBusy.current = importing || removing || !!busy || preparing || organizing || exporting || !!pending || onboardingBusy
   const chapter = doc?.chapters.find(c => c.id === doc.currentChapter) || doc?.chapters[0]
   const chapterIndex = doc && chapter ? doc.chapters.findIndex(c => c.id === chapter.id) : 0
 
   const notify = useCallback((message: string) => setToast(message), [])
+  const [readerWrites] = useState(() => readerPersistence({
+    save: storage.saveDocument, remember: storage.saveReadingPosition,
+    onConflicts: setConflicts,
+    status(state, error) {
+      setSaved(state === 'saving' ? '保存中…' : state === 'saved' ? '已保存到本机' :
+        (error as {code?:string})?.code==='NOTE_WRITE_CONFLICT' ? '保存失败，磁盘版本已变化' : '保存失败，请立即导出备份')
+      if (state !== 'saving') setSaveError(error?.message || '')
+    },
+    positionError: () => notify('未能记录阅读位置，笔记正文不受影响。'),
+  }))
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer) }, [toast])
   useEffect(() => {
     void (async () => {
@@ -146,8 +162,14 @@ export default function App() {
         let stored = (await storage.readDocuments()).map(hydrateDemoSources)
         stored = await Promise.all(stored.map(async document => {
           if (document.storageIssue) return document
-          const repaired = ensureNotebooks(upgradeMathDocument(upgradeNoteFormat(repairFormulaDocument(normalizeLearningIntent(document))))) as LearningDocument
-          if (repaired !== document) await storage.saveDocument(repaired)
+          const upgraded = upgradeMathDocument(upgradeNoteFormat(repairFormulaDocument(normalizeLearningIntent(document))))
+          const repaired = ensureNotebooks(upgraded) as LearningDocument
+          // JSON restores the active notebook and its top-level content as
+          // separate objects. Reconnecting them in memory isn't a migration.
+          if (upgraded !== document || repaired.notebookDefaultsVersion !== document.notebookDefaultsVersion ||
+            repaired.activeNotebookId !== document.activeNotebookId || !document.notebooks?.[document.activeNotebookId!]) {
+            await storage.saveDocument(repaired)
+          }
           return repaired
         }))
         const catalog = await localFetch('/api/library').then(readLocalJSON).catch(() => null)
@@ -172,17 +194,15 @@ export default function App() {
     localFetch('/api/config').then(readLocalJSON).then(setConfig).catch(() => notify(window.pangzhuDesktop ? '应用连接暂时不可用，请保存笔记后重新打开。' : '模型服务未连接。阅读与编辑仍可使用，请检查本地服务。')).finally(()=>setConfigReady(true))
   }, [notify])
   useEffect(() => {
-    if (loading || !doc) return
-    setSaved('保存中…')
-    const timer = setTimeout(() => { storage.saveDocument(doc).then(() => { setSaved('已保存到本机'); setSaveError('') }).catch(e => { setSaved('保存失败，请立即导出备份'); setSaveError(e.message) }) }, 400)
-    return () => clearTimeout(timer)
-  }, [doc, loading])
-  useEffect(() => {
-    const flush = () => { if (docRef.current) void storage.saveDocument(docRef.current).catch(e => setSaveError(e.message)) }
+    const flush = () => { if (!deletionJob.current) void readerWrites.flush('navigation').catch(() => {}) }
+    const warn = (event: BeforeUnloadEvent) => {
+      if (readerWrites.unresolved()) { event.preventDefault(); event.returnValue = '' }
+    }
+    window.addEventListener('beforeunload', warn)
     window.addEventListener('pagehide', flush)
     const visibility = () => { if (document.visibilityState === 'hidden') flush() }
     document.addEventListener('visibilitychange', visibility)
-    return () => { window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', visibility) }
+    return () => { window.removeEventListener('beforeunload', warn); window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', visibility) }
   }, [])
   useEffect(() => { if (activeId) void storage.setPreference('active-document', activeId) }, [activeId])
   useEffect(() => {
@@ -197,15 +217,15 @@ export default function App() {
     return () => { window.removeEventListener('pangzhu:help', handler); window.removeEventListener('keydown', shortcut) }
   }, [])
   useEffect(() => window.pangzhuDesktop?.onCloseRequest(async phase => {
-    if (phase === 'status') return { busy: desktopBusy.current }
+    if (phase === 'status') return { busy: desktopBusy.current || deletionJob.current }
     abort.current?.abort(); organizationJob.current?.abort(); importStop.current?.()
     const deadline = Date.now() + 10000
-    while (importStop.current || preparationJob.current || abort.current || organizationJob.current) {
+    while (importStop.current || preparationJob.current || abort.current || organizationJob.current || deletionJob.current) {
       if (Date.now() > deadline) throw new Error('任务仍在保存，请稍后再退出。')
       await new Promise(resolve => setTimeout(resolve, 25))
     }
     await collectionWrites.current
-    if (docRef.current) await storage.saveDocument(docRef.current)
+    await readerWrites.flush()
     await storage.flushWrites()
     return {}
   }), [])
@@ -260,8 +280,16 @@ export default function App() {
     return () => window.removeEventListener('keydown', keyboard)
   }, [modal])
 
-  function mutate(update: (doc: LearningDocument) => LearningDocument) {
-    setDocuments(current => current.map(d => d.id === activeRef.current ? commitNotebook(update(d)) as LearningDocument : d))
+  function mutate(update: (doc: LearningDocument) => LearningDocument, kind: 'edit' | 'position' = 'edit') {
+    const current = docRef.current
+    if (!current || current.id !== activeRef.current || deletionJob.current) return
+    const next = commitNotebook(update(current)) as LearningDocument
+    if (current === next) return
+    docRef.current = next
+    docsRef.current = docsRef.current.map(d => d.id === next.id ? next : d)
+    setDocuments(docsRef.current)
+    if (kind === 'position') readerWrites.move(next)
+    else readerWrites.edit(next)
   }
   function changeContent(chapterId: string, content: JSONContent, identity: string) {
     if (!docRef.current || notebookKey(docRef.current) !== identity) return
@@ -287,7 +315,7 @@ export default function App() {
     setSourceOverride(null)
     if (contextChapter.current && contextChapter.current !== location.chapterId) { setContext(initialContext); contextChapter.current = '' }
     const anchor = { chapterId: location.chapterId, blockId: location.blockId, fraction: Math.round(location.withinBlock * 100) / 100 }
-    mutate(d => d.currentChapter === location.chapterId && d.currentPage === location.source.page && JSON.stringify(d.readingAnchor) === JSON.stringify(anchor) ? d : ({ ...d, currentChapter: location.chapterId, currentPage: location.source.page, readingAnchor: anchor }))
+    mutate(d => d.currentChapter === location.chapterId && d.currentPage === location.source.page && JSON.stringify(d.readingAnchor) === JSON.stringify(anchor) ? d : ({ ...d, currentChapter: location.chapterId, currentPage: location.source.page, readingAnchor: anchor }), 'position')
   }
   function scheduleReading() {
     cancelAnimationFrame(scrollFrame.current)
@@ -307,7 +335,7 @@ export default function App() {
     if (target) {
       const source = sourceAt(target, selection?.anchorId || docRef.current?.readingAnchor?.blockId, 0)
       setSourcePosition(source)
-      mutate(d => ({ ...d, currentChapter: id, currentPage: source.page, readingAnchor: { chapterId: id, blockId: selection?.anchorId || '', fraction: 0 } }))
+      mutate(d => ({ ...d, currentChapter: id, currentPage: source.page, readingAnchor: { chapterId: id, blockId: selection?.anchorId || '', fraction: 0 } }), 'position')
     }
   }
   async function api(path: string, body: unknown, signal?: AbortSignal, observe?: (value: any) => void) {
@@ -349,7 +377,7 @@ export default function App() {
   }
   function showLibrary(next: 'library' | 'tree' = 'library') {
     if (busy) { notify('请先暂停当前 AI 请求，再返回资料库。'); return }
-    if (docRef.current) void storage.saveDocument(docRef.current)
+    void readerWrites.flush('navigation').catch(error => { setView('reader'); notify(error.message) })
     restoredDocument.current = ''; setModal(null); setView(next); setShowSidebar(false)
   }
   async function confirmImportLocation(title: string) {
@@ -361,7 +389,7 @@ export default function App() {
   }
   async function showDiscovery() {
     if (desktopBusy.current) { notify('请先完成或暂停当前任务，再识别已有笔记。'); return }
-    try { if (docRef.current) await storage.saveDocument(docRef.current); await storage.flushWrites(); setModal('discover') }
+    try { await readerWrites.flush(); await storage.flushWrites(); setModal('discover') }
     catch (error) { notify((error as Error).message) }
   }
   async function refreshDiscovered(ids: string[]) {
@@ -375,24 +403,53 @@ export default function App() {
     notify(ids.length ? `已识别并加入 ${ids.length} 份笔记，原有正文与阅读版本已保留` : '识别目录已记住')
   }
   async function removeDocument(id: string, mode: 'record' | 'trash' | boolean = 'record') {
-    if (busy || organizing) throw new Error('请先取消当前整理，再移除资料。')
-    const removed = await storage.getPreference('removed-library-papers') || []
-    if (config.fileStorage) await storage.maintainWorkspace({ action: 'retire', id, mode: mode === 'trash' ? 'trash' : 'record' })
-    else await storage.removeDocument(id, true)
-    await storage.setPreference('removed-library-papers', [...new Set([...removed, id])])
-    const remaining = docsRef.current.filter(document => document.id !== id)
-    await saveCollection(reconcileCollection(collectionRef.current, remaining, knowledge) as Collection)
-    docsRef.current = remaining; setDocuments(remaining)
-    if (id === activeRef.current) { setActiveId(remaining[0]?.id || ''); docRef.current = remaining[0] }
-    notify(!config.fileStorage ? '已从当前浏览器移除资料' : mode === 'trash' ? '已移入回收站 · 可在资料备份与恢复中找回' : '记录已移除，磁盘文件保留 · 可在资料备份与恢复中找回')
+    const result = await removeDocuments([id], mode === 'trash' ? 'trash' : 'record')
+    if (result.failed.length) throw new Error(result.failed[0].message)
+  }
+  async function removeDocuments(ids: string[], mode: 'record' | 'trash', onProgress?: (completed: number) => void) {
+    if (deletionJob.current) throw new Error('正在处理已选项目，请等待完成。')
+    if (busy || organizing || importing || preparationJob.current) throw new Error('请先完成或暂停当前任务，再移除资料。')
+    const targets = [...new Set(ids)].filter(id => docsRef.current.some(document => document.id === id))
+    const result: { removed: string[]; failed: { id: string; message: string }[] } = { removed: [], failed: [] }
+    if (!targets.length) return result
+    deletionJob.current = true; setRemoving(true)
+    try {
+      await collectionWrites.current
+      await readerWrites.flush()
+      await storage.flushWrites()
+      for (const [index, id] of targets.entries()) {
+        try {
+          try { await storage.retireDocument(id, mode) }
+          catch (error) {
+            // A reply can be lost after a durable commit. Confirm the catalog
+            // before offering a retry or retaining a now-removed active note.
+            const stored = await storage.readDocuments().catch(() => null)
+            if (!stored || stored.some(document => document.id === id)) throw error
+          }
+          const remaining = docsRef.current.filter(document => document.id !== id)
+          const items = { ...collectionRef.current.items }; delete items[id]
+          collectionRef.current = { ...collectionRef.current, items }; setCollection(collectionRef.current)
+          docsRef.current = remaining; setDocuments(remaining)
+          if (id === activeRef.current) {
+            const next = remaining.find(document => !targets.includes(document.id)) || remaining[0]
+            activeRef.current = next?.id || ''; docRef.current = next; setActiveId(activeRef.current)
+          }
+          result.removed.push(id)
+        } catch (error) { result.failed.push({ id, message: (error as Error).message || '移除未完成，请重试。' }) }
+        onProgress?.(index + 1)
+      }
+      if (result.removed.length) notify(`已${config.fileStorage && mode === 'trash' ? '移入回收站' : '移除'} ${result.removed.length} 项${result.failed.length ? `，${result.failed.length} 项未完成` : config.fileStorage ? ' · 可在资料备份与恢复中找回' : ''}`)
+      return result
+    } finally { deletionJob.current = false; setRemoving(false) }
   }
   async function showMaintenance() {
     if (desktopBusy.current) { notify('请先完成或暂停当前任务，再备份或恢复。'); return }
-    try { if (docRef.current) await storage.saveDocument(docRef.current); await collectionWrites.current; await storage.setPreference('visual-theme', theme); await storage.flushWrites(); setModal('maintenance') }
+    try { await readerWrites.flush(); await collectionWrites.current; await storage.setPreference('visual-theme', theme); await storage.flushWrites(); setModal('maintenance') }
     catch (e) { notify((e as Error).message) }
   }
   async function renameDocument(id: string, title: string) {
     if (busy || preparationJob.current) throw new Error('请先暂停当前生成，再修改名称。')
+    await readerWrites.flush({id})
     const current = docsRef.current.find(document => document.id === id)
     if (!current) throw new Error('资料或笔记已不存在。')
     if (current.storageIssue) throw new Error('请恢复文件或重新识别资料目录后，再修改名称。')
@@ -462,6 +519,7 @@ export default function App() {
     let target = docsRef.current.find(document => document.id === id)
     if (!target) return
     try {
+      await readerWrites.flush('navigation')
       const status = await storage.inspectDocument(id)
       if (status.missing.length || target.storageIssue) {
         const paths = status.missing.length ? status.missing : target.storageIssue!.missing
@@ -474,11 +532,16 @@ export default function App() {
     finally { setBusy('') }
     // Older running servers have no startupMode field; keep their last edition
     // until upgraded. The current server explicitly defaults to adaptive.
-    const selected = !readSaved && mode && target.entryType !== 'note' ? selectNotebook(target,mode) as LearningDocument : target
+    readerWrites.activate(id)
+    const selected = !readSaved && !readerWrites.hasConflict(id) && mode && target.entryType !== 'note' ? selectNotebook(target,mode) as LearningDocument : target
     const chapter = selected.chapters.find(chapter => chapter.id === chapterId)
     const next = chapter ? commitNotebook({ ...selected, currentChapter: chapter.id, currentPage: chapter.sourcePages[0], readingAnchor: { chapterId: chapter.id, blockId: '', fraction: 0 } }) as LearningDocument : selected
-    if (docRef.current) void storage.saveDocument(docRef.current)
-    if (next !== target) {docsRef.current=docsRef.current.map(document=>document.id===id?next:document);setDocuments(docsRef.current);void storage.saveDocument(next)}
+    if (next !== target) {
+      docsRef.current=docsRef.current.map(document=>document.id===id?next:document)
+      setDocuments(docsRef.current)
+      if (selected !== target) readerWrites.edit(next)
+      else readerWrites.move(next)
+    }
     docRef.current = next; activeRef.current = id; restoredDocument.current = ''
     if (readSaved) { docsRef.current = docsRef.current.map(document => document.id === id ? next : document); setDocuments(docsRef.current) }
     setActiveId(id); setView('reader'); setModal(null); setShowSidebar(false);setReadingChoice(null)
@@ -486,6 +549,7 @@ export default function App() {
   }
   async function switchNotebook(id: string) {
     if (busy || preparationJob.current || !docRef.current) return
+    await readerWrites.flush({id:docRef.current.id})
     const current = docRef.current
     const next = commitNotebook(upgradeMathDocument(upgradeNoteFormat(repairFormulaDocument(selectNotebook(current, id))))) as LearningDocument
     if (next === current) return
@@ -494,12 +558,14 @@ export default function App() {
     restoredDocument.current = ''; setProgress(0); setChapterProgress(0)
     docRef.current = next
     setDocuments(items => items.map(d => d.id === next.id ? next : d))
-    await storage.saveDocument(next)
+    readerWrites.edit(next)
+    await readerWrites.flush({id:next.id})
   }
   async function regenerateCurrentNotebook(intent: string, feedback: string) {
     if (docRef.current?.storageIssue) throw new Error('请恢复原文后重新打开，再重新生成笔记。')
     if (busy || preparationJob.current || !docRef.current) throw new Error('当前笔记正在处理，请完成或暂停后再试。')
     if (!configRef.current.configured) throw new Error('请先在设置中连接模型。')
+    await readerWrites.flush({id:docRef.current.id})
     let next = reviseNotebook(docRef.current, { intent, feedback }) as LearningDocument
     if (next.entryType === 'note') next = { ...next, composition: { version: 1, planned: false } }
     await storage.saveDocument(next)
@@ -518,7 +584,7 @@ export default function App() {
     setContext(initialContext); contextChapter.current = ''; setSourceOverride(null); setChapterProgress(0)
     const chapter = docRef.current!.chapters.find(c => c.id === id)!
     setSourcePosition(sourceAt(chapter, '', 0))
-    mutate(d => ({ ...d, currentChapter: id, currentPage: chapter.sourcePages[0], readingAnchor: { chapterId: id, blockId: '', fraction: 0 } }))
+    mutate(d => ({ ...d, currentChapter: id, currentPage: chapter.sourcePages[0], readingAnchor: { chapterId: id, blockId: '', fraction: 0 } }), 'position')
     root.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
     scheduleReading()
     setShowSidebar(false)
@@ -613,6 +679,7 @@ export default function App() {
     const session = generationSession((value: GenerationProgressValue) => setGenerationProgress({ key: progressKey, value }))
     let outcome = 'failed'
     try {
+      await readerWrites.flush({id:current.id})
       if (current.entryType !== 'note' && !current.preparation) {
         const folder = bundleForDocument(collectionRef.current, current.id)
         if (folder) for (const source of bundleMaterials(docsRef.current, collectionRef.current, folder.id)) {
@@ -691,7 +758,7 @@ export default function App() {
         const currentNotes = { title: doc.title, subtitle: doc.subtitle, notebookLabel: notebookLabel(doc), demo: doc.demo, intent: doc.intent, chapters: doc.chapters, pages: doc.pages, entryType: doc.entryType }
         const articleWidth = Math.max(280, Math.min(1920, article.current?.querySelector('.learning-article')?.getBoundingClientRect().width || 920))
         const viewportWidth = Math.max(320, Math.min(7680, window.innerWidth))
-        const response = await fetch('/api/export/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Reading-Tree-Token': configRef.current.token }, body: JSON.stringify({ document: currentNotes, fontSize, articleWidth, viewportWidth, theme }) })
+        const response = await fetch('/api/export/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Reading-Tree-Token': configRef.current.token }, body: JSON.stringify({ document: currentNotes, figures:await sourceFigures(doc), fontSize, articleWidth, viewportWidth, theme }) })
         if (!response.ok) await readLocalJSON(response)
         const url = URL.createObjectURL(await response.blob())
         const link = document.createElement('a'); link.href = url; link.download = `${name}.pdf`; link.click()
@@ -720,13 +787,36 @@ export default function App() {
   const wordCount = doc?.chapters.reduce((total, c) => total + textOf(c.content).replace(/\s/g, '').length, 0) || 0
   const noteCount = doc?.chapters.reduce((total, c) => total + (c.content.content?.filter(n => n.type === 'explanation').length || 0), 0) || 0
   const contextLabel = context.text ? `已选中 ${context.text.length} 字` : context.label ? `光标所在段落 · ${context.label.slice(0, 18)}…` : '在正文中选择一句话，或将光标放在一个段落'
+  const conflictDocument = documents.find(d=>d.id===resolving)
+  function reviewConflict(id:string) { setResolving(id); setModal('conflict') }
+  async function finishConflict(id:string,copyId?:string) {
+    await readerWrites.flush('navigation')
+    // A full reload would discard other unresolved edits in this window.
+    if (conflicts.some(other=>other!==id)) {
+      const fresh:LearningDocument[]=[]
+      for (const key of copyId?[id,copyId]:[id]) {
+        const result=await storage.maintainWorkspace({action:'conflict-read',id:key,adopt:true})
+        fresh.push(ensureNotebooks(result.document) as LearningDocument)
+      }
+      const next=orderLibraryDocuments([...fresh,...docsRef.current.filter(d=>!fresh.some(f=>f.id===d.id))]) as LearningDocument[]
+      await saveCollection(reconcileCollection(collectionRef.current,next,knowledge) as Collection)
+      docsRef.current=next;setDocuments(next)
+      readerWrites.resolved(id)
+      readerWrites.activate(activeRef.current)
+      setModal(null);setView('library')
+    } else {
+      readerWrites.resolved(id)
+      storage.reloadWorkspace()
+    }
+  }
 
   return <>
     <div className={`application-shell view-${view}`}>
     <AppNavigation view={view} canRead={!!doc} onNavigate={next => { if (next === 'reader') { if (view === 'reader') setModal(null); else if (doc) switchDocument(doc.id) } else showLibrary(next) }} onImport={() => { setImportFolderId(null); setModal('import') }} onProfile={() => setModal('knowledge')} onHelp={() => setModal('help')} onSettings={() => setModal('settings')} />
     {view !== 'reader' && <LibraryHome documents={documents} collection={collection} knowledge={knowledge} activeId={activeId} view={view} onView={showLibrary}
+      conflictCount={conflicts.length} onResolve={()=>reviewConflict(conflicts[0])}
       sidebarOpen={showSidebar} onToggleSidebar={() => setShowSidebar(!showSidebar)} onCloseSidebar={() => setShowSidebar(false)} recoverableRemoval={config.fileStorage} sourceProgress={busy}
-      filter={libraryFilter} onFilter={setLibraryFilter} onSave={saveCollection} onOpen={switchDocument} onImport={folderId => { setImportFolderId(folderId || null); setModal('import') }} onDiscover={config.fileStorage ? () => void showDiscovery() : undefined} onDelete={removeDocument} onRename={renameDocument} onCreateNote={newBundleNote} onProfile={() => setModal('knowledge')}
+      filter={libraryFilter} onFilter={setLibraryFilter} onSave={saveCollection} onOpen={switchDocument} onImport={folderId => { setImportFolderId(folderId || null); setModal('import') }} onDiscover={config.fileStorage ? () => void showDiscovery() : undefined} onDelete={removeDocument} onDeleteMany={removeDocuments} onRename={renameDocument} onCreateNote={newBundleNote} onProfile={() => setModal('knowledge')}
       theme={theme} onTheme={next => { setTheme(next); saveVisualTheme(next); void storage.setPreference('visual-theme', next) }} organizing={organizing} organizeError={organizeError} onOrganize={() => void organizeLibrary()} onCancel={() => organizationJob.current?.abort()}
       configured={config.configured} onSettings={() => setModal('settings')} idealApi={body => api('/api/edit', body)} onIdealImport={importIdealSource} />}
     {view === 'reader' && doc && chapter && <div className={`workspace ${focused ? 'focus-mode' : ''} ${showSidebar ? 'sidebar-open' : ''}`}>
@@ -739,7 +829,7 @@ export default function App() {
     </aside>
     <main className="main-workspace">
       <WorkspaceHeader className="workspace-header" theme={theme} onTheme={next => { setTheme(next); saveVisualTheme(next); void storage.setPreference('visual-theme', next) }} actions={<>
-        <span className={`save-indicator ${saved.includes('失败') ? 'save-error' : ''}`} title={saveError}><span />{saved}</span>{saveError.includes('其他应用修改') && <button className="quiet-button" onClick={() => setModal('conflict')}>处理保存冲突</button>}
+        <span className={`save-indicator ${saved.includes('失败') ? 'save-error' : ''}`} title={saveError}><span />{saved}</span>{conflicts.includes(doc.id) && <button className="quiet-button" onClick={() => reviewConflict(doc.id)}>处理保存冲突</button>}
         <button className="icon-button" title="修改记录" aria-label="修改记录" onClick={() => setModal('history')}><History size={16} /></button>
         <div className="export-wrap"><button className="quiet-button" title="导出笔记" aria-label="导出笔记" disabled={exporting} onClick={() => setShowExport(!showExport)}>{exporting ? <LoaderCircle size={15} className="spin" /> : <ArrowDownToLine size={15} />}<span>{exporting ? '导出中…' : '导出'}</span></button>{showExport && <div className="export-menu"><button onClick={() => void exportNotes()}>长 PDF · 保留排版与色彩</button><button onClick={() => void exportNotes('markdown')}>Markdown · 纯文本笔记</button><button onClick={() => void exportNotes('backup')}>JSON · 全部阅读方式备份</button></div>}</div>
       </>}>
@@ -788,13 +878,13 @@ export default function App() {
     {modal === 'discover' && <DiscoverNotesModal onClose={() => setModal(null)} onAdded={refreshDiscovered} />}
     {modal === 'maintenance' && <MaintenanceModal onClose={() => setModal(null)} />}
     {modal === 'records' && doc && <GenerationRecordsModal id={doc.id} onClose={() => setModal(null)} />}
-    {modal === 'conflict' && doc && <ConflictModal document={doc} onClose={() => setModal(null)} />}
+    {modal === 'conflict' && conflictDocument && <ConflictModal document={conflictDocument} onClose={() => setModal(null)} onResolved={finishConflict} />}
     {modal === 'course-style' && <CourseStyleModal configured={config.configured} api={api} onClose={() => setModal(null)} onModel={() => setModal('settings')} onStartup={()=>setModal('startup-settings')} onStorage={()=>setModal('storage-settings')} />}
     {modal==='choose-reader'&&readingChoice&&<Modal title="选择这次的阅读方式" subtitle={documents.find(d=>d.id===readingChoice.id)?.title} onClose={()=>{setReadingChoice(null);setModal(null)}}><div className="startup-choice">{(['translation','adaptive'] as const).map(mode=><button key={mode} onClick={()=>openDocument(readingChoice.id,readingChoice.chapterId,mode)}><strong>{mode==='translation'?'纯翻译':'适应性讲解'}</strong><span>{notebookStatus(documents.find(d=>d.id===readingChoice.id)?.notebooks?.[mode])} · {mode==='translation'?'忠实保留原文':'按画像与目标展开讲解'}</span></button>)}<p>已有笔记直接打开；未生成的版本会在选定后整理。两份笔记分别保存。</p></div></Modal>}
     {modal === 'import' && <ImportModal onBusy={(value, stop) => { importStop.current=stop||null; setImporting(value) }} onClose={() => setModal(null)} onComplete={count => { setModal(null); setView('library'); notify(`已保存 ${count} 份资料，未调用模型生成笔记`) }} onImport={async (material, file, directory, relativePath) => {
       if (busy || preparationJob.current) throw new Error('请先暂停当前整理，再导入其他资料。')
       material = ensureNotebooks(upgradeMathDocument(upgradeNoteFormat(repairFormulaDocument(normalizeLearningIntent(material))))) as LearningDocument
-      if (docRef.current) await storage.saveDocument(docRef.current)
+      await readerWrites.flush()
       const nextDocuments = orderLibraryDocuments([material, ...docsRef.current.filter(document => document.id !== material.id)]) as LearningDocument[]
       let nextCollection = reconcileCollection(collectionRef.current, nextDocuments, knowledge) as Collection
       const targetFolder = nextCollection.folders.find(folder => folder.id === importFolderId)

@@ -35,8 +35,11 @@ Function ${CANDLELIGHT_PROCESS_FUNCTION}
       Goto candlelight_entries_done
     ${EndIf}
     ; PROCESSENTRY32W: 9 DWORDs/pointers in a 32-bit NSIS process, then name.
-    System::Call '*$1(i, i, i.r3, p, i, i, i, i, i, &w260.r4)'
+    System::Call '*$1(i, i, i.r3, p, i, i.r8, i, i, i, &w260.r4)'
     ${If} $4 == "${CANDLELIGHT_EXECUTABLE_FILENAME}"
+    ; Exited process objects can remain in a snapshot with no execution
+    ; threads and reject image queries. They cannot be active applications.
+    ${AndIf} $8 > 0
       System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i r3) p.r5'
       ${If} $5 != 0
         System::Call 'kernel32::QueryFullProcessImageNameW(p r5, i 0, w .r6, *i ${NSIS_MAX_STRLEN}) i.r7'

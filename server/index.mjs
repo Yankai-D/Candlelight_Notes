@@ -10,6 +10,8 @@ import { requestSchema, runModel, buildMessages, validateResult } from './harnes
 import { readLibrary, readLibrarySource } from './library.mjs';
 import { openSettingsStore, settingsPath, connectionPatchSchema } from './settings-store.mjs';
 import { idealTreeActivity, pauseIdealTrees } from './ideal-tree/adapter.mjs';
+import { atlasActivity, pauseAtlases, atlasForPrint } from './knowledge-atlas/adapter.mjs';
+import { atlasBook } from '../shared/atlas-book.mjs';
 import { FileLibrary } from './file-library.mjs';
 import { createGenerationRecord } from './generation-records.mjs';
 import { generationProgressStore, progressIdSchema } from './generation-progress.mjs';
@@ -20,6 +22,10 @@ try { process.loadEnvFile(envFile); } catch (e) { if (e.code !== 'ENOENT') conso
 const dev = process.argv.includes('--dev');
 let port = Number(process.env.PORT || 5173);
 const token = randomBytes(32).toString('hex');
+// Windows desktop traffic stays on an OS-local pipe, independent of TCP,
+// VPNs and proxy routing. The private transport token never reaches the UI.
+const desktopPipe = process.env.READING_TREE_DESKTOP === '1' && process.platform === 'win32'
+  ? { socketPath: '\\\\.\\pipe\\candlelight-notes-' + randomBytes(24).toString('hex'), token: randomBytes(32).toString('hex') } : null;
 let workspaceToken = randomBytes(16).toString('hex'), maintaining = false;
 const settings=await openSettingsStore({path:envFile});
 const files = new FileLibrary({ profile: process.env.READING_TREE_STORAGE_PROFILE_DIR,
@@ -40,10 +46,11 @@ const controllers = new Set();
 const generationProgress = generationProgressStore();
 let desktopPDFRenderer, closing = false;
 export const setPDFRenderer = renderer => { desktopPDFRenderer = renderer; };
-export const serviceActivity = () => controllers.size + idealTreeActivity();
+export const serviceActivity = () => controllers.size + idealTreeActivity() + atlasActivity();
 export async function pauseServiceWork() {
   for (const controller of controllers) controller.abort();
   await pauseIdealTrees();
+  await pauseAtlases();
 }
 // Keep the schema and its handlers in the same module graph. Query-string hot
 // imports refreshed the harness but reused cached shared dependencies, mixing
@@ -57,6 +64,8 @@ async function body(req, maximum = 16 * 1024 * 1024) {
   return JSON.parse(size ? Buffer.concat(chunks).toString('utf8') : '{}');
 }
 const server = http.createServer(async (req, res) => {
+  if (desktopPipe && (req.headers.host !== 'candlelight.internal' || req.headers['x-candlelight-transport'] !== desktopPipe.token))
+    return send(res, 403, { error: '来源不被允许。' });
   if (closing) return send(res, 503, { error: '应用正在退出，请稍后重新打开。' });
   const path = req.url?.split('?')[0];
   if (path?.startsWith('/api/')) {
@@ -65,7 +74,7 @@ const server = http.createServer(async (req, res) => {
     const localOrigin = `http://127.0.0.1:${port}`;
     const origin = req.headers.origin;
     if (origin && ![localOrigin, `http://localhost:${port}`].includes(origin)) return send(res, 403, { error: '来源不被允许。' });
-    if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(req.headers.host)) return send(res, 403, { error: '主机不被允许。' });
+    if (!(desktopPipe ? ['candlelight.internal'] : [`127.0.0.1:${port}`, `localhost:${port}`]).includes(req.headers.host)) return send(res, 403, { error: '主机不被允许。' });
     if (req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { error: '来源不被允许。' });
     if (req.method !== 'GET' && req.headers['x-reading-tree-token'] !== token) return send(res, 403, { error: '会话已过期，请刷新页面。' });
     try {
@@ -90,6 +99,9 @@ const server = http.createServer(async (req, res) => {
         try {
           if (exclusive) maintaining = true;
           result = await fileCommand(input);
+        } catch (error) {
+          if(error.code==='NOTE_WRITE_CONFLICT')return send(res,409,{error:error.message,code:error.code});
+          throw error;
         } finally {
           // Even an interrupted two-file commit can complete from its journal
           // on the next command. Old windows must not write into that space.
@@ -107,13 +119,22 @@ const server = http.createServer(async (req, res) => {
         res.end(source); return;
       }
       if (path === '/api/export/pdf' && req.method === 'POST') {
-        const input = await body(req);
-        const document = requestSchema.shape.document.extend({
+        const input = await body(req, 32 * 1024 * 1024);
+        if (input.workspaceToken && input.workspaceToken !== workspaceToken) return send(res,409,{error:'学习空间已切换，请重新打开后导出。'});
+        if(input.atlasId!==undefined&&process.env.READING_TREE_FILE_STORAGE!=='0')await fileCommand({action:'status'});
+        const document = input.atlasId!==undefined
+          ? atlasBook(await atlasForPrint(z.string().max(120).parse(input.atlasId),z.number().int().nonnegative().parse(input.revision)))
+          : requestSchema.shape.document.extend({
           entryType: z.literal('note').optional(),
           subtitle: z.string().max(1000).optional(),
           notebookLabel: z.string().max(120).optional(),
           demo: z.boolean().optional(),
         }).parse(input.document);
+        document.figures=z.array(z.object({
+          chapter:z.string().max(200),after:z.number().int().nonnegative(),anchor:z.string().max(240),
+          caption:z.string().max(300),source:z.string().max(450),page:z.number().int().positive(),
+          image:z.string().max(1600000).regex(/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/)
+        }).strict()).max(120).default([]).parse(input.figures);
         const fontSize = z.number().min(12).max(24).default(17).parse(input.fontSize);
         const articleWidth = z.number().min(280).max(1920).default(920).parse(input.articleWidth);
         const viewportWidth = z.number().min(320).max(7680).default(1440).parse(input.viewportWidth);
@@ -156,10 +177,10 @@ const server = http.createServer(async (req, res) => {
         // tree/template commands receive only their domain fields.
         delete input.workspaceToken;
         const progressId = input.progressId; delete input.progressId;
-        if (input?.action === 'ideal-tree' && process.env.READING_TREE_FILE_STORAGE !== '0') await fileCommand({ action: 'status' });
+        if (['ideal-tree','knowledge-atlas'].includes(input?.action) && process.env.READING_TREE_FILE_STORAGE !== '0') await fileCommand({ action: 'status' });
         if (maintaining) return send(res, 409, { error: '资料库正在备份或恢复，请等待完成。' });
         const activeConfig=path==='/api/test'?{...config,...connectionPatchSchema.parse(input)}:{...config};
-        const localIdealCommand = input?.action === 'ideal-tree' && ['list', 'get', 'pause', 'export', 'resource', 'delete'].includes(input.command);
+        const localIdealCommand = ['ideal-tree','knowledge-atlas'].includes(input?.action) && ['list', 'get', 'pause', 'export', 'resource', 'delete'].includes(input.command) || input?.action==='knowledge-atlas' && input.command==='note-save';
         if (!activeConfig.apiKey && !localIdealCommand) return send(res, 400, { error: '请先在模型设置中填写 DeepSeek API Key。' });
         const progress = path === '/api/edit' && progressId !== undefined ? generationProgress.start(progressId, workspaceToken,
           ['generate', 'explain', 'rewrite', 'style', 'bundle-plan', 'select-template'].includes(input.action) ? input.action : 'preparing') : undefined;
@@ -229,7 +250,12 @@ const server = http.createServer(async (req, res) => {
 });
 export const serviceReady = new Promise((resolveReady, reject) => {
   server.once('error', reject);
-  server.listen(port, '127.0.0.1', () => {
+  if (desktopPipe) {
+    server.listen(desktopPipe.socketPath, () => {
+      console.log(`${brand.name}已启动：本机管道`);
+      resolveReady(desktopPipe);
+    });
+  } else server.listen(port, '127.0.0.1', () => {
     port = server.address().port;
     const address = `http://127.0.0.1:${port}`;
     console.log(`${brand.name}已启动：${address}`);
