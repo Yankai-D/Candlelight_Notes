@@ -31,7 +31,7 @@ export function repairJSONSyntax(raw) {
     if(!closing)edit(start+match[0].length,'','"','property-closing-quote');
     return match[0];
   }
-  function value() {
+  function value(arrayItem=false) {
     space();if(++depth>256)stop();
     const char=raw[at];
     if(char==='"')string();
@@ -44,7 +44,14 @@ export function repairJSONSyntax(raw) {
           const name=key();if(keys.has(name))stop();keys.add(name);
           space();if(raw[at]!==':')stop();at++;
         }
-        value();space();
+        value(!object);space();
+        // An object member cannot be a sibling array element. Only remove
+        // this premature brace when the next token is a quoted key + colon
+        // and the remaining input supplies an actual closing brace. The same
+        // key set still checks for duplicates across the repaired boundary.
+        if(object && arrayItem && raw[at]==='}' && /^}\s*,\s*"(?:[^"\\]|\\.)*"\s*:/.test(raw.slice(at))){
+          edit(at,'}','','premature-array-object-close');at++;space();
+        }
         if(raw[at]===end){at++;break;}
         if(raw[at]===','){
           const comma=at++;space();

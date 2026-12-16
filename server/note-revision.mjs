@@ -19,6 +19,7 @@ const flat = z.object({ candidateDigest: z.string().length(64), edits: z.array(z
 export const revisionContextRequestSchema = z.object({ candidateDigest: z.string().length(64),
   needsContext: z.literal(true), reason: z.string().min(1).max(1200) }).strict();
 export const revisionOutputSchema = z.union([flat, revisionContextRequestSchema]);
+export { flat as revisionEditsSchema };
 
 export const revisionTargetSchema = z.object({ type: z.enum(['replace', 'insertAfter', 'delete', 'merge']),
   index: z.number().int().min(-1), indices: z.array(z.number().int().nonnegative()).min(2).max(30).optional(),

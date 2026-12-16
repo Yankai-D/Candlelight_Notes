@@ -18,6 +18,16 @@ test('grammar-based repairs preserve value tokens and formulas across unfamiliar
   assert.equal(repairJSONSyntax(fixed.raw),null);
   assert.deepEqual(JSON.parse(repairJSONSyntax('{arbitrary_key:1}').raw),{arbitrary_key:1});
 });
+test('an early brace before a member inside an array is repaired without touching quoted text',async()=>{
+  const broken='{"findings":[{"id":"f1","problem":"retain } punctuation"},"instruction":"change the units"}],"summary":"done"}';
+  const expected={findings:[{id:'f1',problem:'retain } punctuation',instruction:'change the units'}],summary:'done'};
+  const result=await runStage({stage:'note-review',messages,initialRaw:broken,validate:JSON.parse,
+    complete:async()=>assert.fail('a punctuation repair must not request a diagnosis')});
+  assert.deepEqual(result.value,expected);
+  assert.equal(result.syntaxOnlyRecovered,true);
+  for(const raw of ['[{"a":1},"a":2}]','[{"a":1},"b":2]','[{"a":1},"b"]','{"x":{"a":1},"b":2}}'])
+    assert.equal(repairJSONSyntax(raw),null);
+});
 test('ambiguous values, bad escapes, truncation, extra roots and duplicate repaired keys are never guessed or discarded',()=>{
   for(const raw of [String.raw`{"text":"bad \q"}`,String.raw`{"text":"unclosed}`, '{"values":[1 2]}','{"a":1','{"text":"ok"} extra','{"a":1,a":2}','{"a":undefined}',String.raw`{"text":"say "hello" now"}`,'{"a":01}', '{"a":1,} {"b":2}'])assert.equal(repairJSONSyntax(raw),null,raw);
 });

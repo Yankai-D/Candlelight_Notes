@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { referenceSource, referenceContract } from './source-references.mjs';
 import { workflowFailure } from '../shared/workflow-review.mjs';
 import { reviewEvidence, resolveReviewEvidence, evidenceFailure } from './review-evidence.mjs';
-import { candidateDigest as digest, applyRevision, repeatedReview, revisionOutputSchema, revisionContextRequestSchema, revisionGroups, revisionContract, revisionTargetSchema, validateRevisionTargets } from './note-revision.mjs';
-import { resolutionSchema, validateFollowup, createReviewLedger } from './review-progress.mjs';
+import { candidateDigest as digest, applyRevision, repeatedReview, revisionOutputSchema, revisionEditsSchema, revisionContextRequestSchema, revisionGroups, revisionContract, revisionTargetSchema, validateRevisionTargets } from './note-revision.mjs';
+import { resolutionSchema, validateFollowup, createReviewLedger, linkUnresolvedFindings } from './review-progress.mjs';
 import { revisionContext } from './revision-context.mjs';
 import { reviewContext, scopedReviewRequest, validateReviewScope, checkReviewContextRequest, reviewContextRequestSchema, reviewContextPrompt } from './review-context.mjs';
 import { buildReviewAudit, applyReviewAudit } from './note-review-audit.mjs';
@@ -50,6 +50,14 @@ function withReviewContract(messages, revisionReview) {
   if (revisionReview) messages[0].content += `\n增量复查 review-followup-v2：这是对实际修改的验收。resolutions 对 revisionReview.findings 每项恰好一次返回 {findingId,status:"resolved|unresolved",reason}，说明实际变化是否满足原要求。unresolved 的当前 finding 必须携带 priorFindingId 对应旧编号；已经解决就关闭，不能把同义改写当新问题。修复新引入的回归以 introducedBy:[旧findingId] 指明是哪次修改导致，problem 说明因果；与修改无关、未改段落的新文风意见不进入修订。初审漏掉的实质事实错误仍可提出，必须有来源证据，不能假冒回归。删除后用 changeMap 的空 currentIndices 判断是否已去除冗余，同时检查必要内容是否保留；合并后核验所有原块的独有信息。持续未解的问题要重新判断操作与目标范围，需要合并就明确 merge，不反复换词。全部原问题解决且无真实回归则 accept，不临时加任务。`;
   const wireSchema = reviewSchema.omit({ checks: true });
   messages[0].content += '\n' + reviewContextPrompt;
+  if (revisionReview) {
+    const ids = revisionReview.findings.map(f => f.id);
+    messages[0].content += `\n复查输出须覆盖旧编号 ${JSON.stringify(ids)}。先写顶层 resolutions，再写 findings，不能沿用初审示例省略 resolutions。旧问题仍存在时，resolutions 中写 {"findingId":"${ids[0]}","status":"unresolved","reason":"核对后的具体理由"}，同时在相应 finding 内写 "priorFindingId":"${ids[0]}"。仅填写相同 id 不表示关联。输出前核对 unresolved 编号集合与所有 priorFindingId 的集合完全一致。`;
+    if (!context.contextScope.focused) {
+      messages[0].content += '\n本轮已提供完整上下文，不可再请求 needsContext。缺少必要依据时指出具体缺口，不能编造。';
+      return withOutputContract(messages, wireSchema.required({ resolutions: true }));
+    }
+  }
   return withOutputContract(messages, z.union([revisionReview ? wireSchema.required({ resolutions: true }) : wireSchema, reviewContextRequestSchema]));
 }
 
@@ -139,9 +147,10 @@ export function applyReviewPatch(candidate, review, raw) {
   return applyRevision(candidate, review, raw).candidate;
 }
 
-export function normalizeReviewProtocol(request, raw) {
+export function normalizeReviewProtocol(request, raw, previous) {
   const value = structuredClone(typeof raw === 'string' ? JSON.parse(raw) : raw), normalizations = [];
   if (value?.verdict !== 'revise' || !Array.isArray(value.findings)) return { value, normalizations };
+  linkUnresolvedFindings(value, previous, normalizations);
   const source = reviewEvidence(request).source;
   for (const finding of value.findings) {
     if (Array.isArray(finding?.sourceEvidenceIds)) finding.sourceEvidenceIds = finding.sourceEvidenceIds.map(id => {
@@ -171,7 +180,7 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
         const expansion = checkReviewContextRequest(raw, value, scope);
         if (expansion) return expansion;
         const unresolvedFindings = memory.unresolvedFindings;
-        const normalized = normalizeReviewProtocol(scoped, raw);
+        const normalized = normalizeReviewProtocol(scoped, raw, revisionReview);
         if (normalized.normalizations.length) event({ phase: 'review-protocol-normalized', normalizations: normalized.normalizations });
         // Rejected review drafts are evidence for diagnosis, not authoritative
         // findings. They may contain self-withdrawn or contradictory criticism.
@@ -197,7 +206,7 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
       event({ phase: 'review-context-expanded', reason: result.value.reason });
       return inspect(value, revisionReview, true);
     }
-    if (result.reused) onReusedReview?.();
+    if (result.resumedCandidate) onReusedReview?.();
     return result.value;
   };
   const auditAdvice = async (value, review, allowPartition = true, full = false) => {
@@ -225,14 +234,14 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
       event({ phase: 'audit-context-expanded', reason: result.value.reason });
       return auditAdvice(value, review, false, true);
     }
-    if (result.reused) onReusedReview?.();
+    if (result.resumedCandidate) onReusedReview?.();
     event({ phase: 'review-audit', audit: result.value.audit });
     return result.value;
   };
   const revise = async (value, review, allowPartition = true, focused = true) => {
     const groups = revisionGroups(review);
     const writingContext = revisionContext(request, value, review, focused);
-    const reduced = writingContext.contextScope.omittedPages > 0 || writingContext.blocks.length < value.blocks.length;
+    const reduced = writingContext.contextScope.focused;
     const apply = raw => {
       const applied = applyRevision(value, review, raw), revised = validate(applied.candidate);
       if (digest(revised) === digest(value)) throw executionIssue('修订没有改变待修正内容。根据已确认问题修正指定段落，不返回原候选。');
@@ -258,12 +267,13 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
       })) } }) }];
     messages[0].content += '\n每个 findings 项代表一个写作目标，其 relatedFindings 保留逐条核验后的所有问题。一次修订同时落实这些问题，只输出该项 id 的 edits；不要为同一目标的 relatedFindings 分别输出替换块。程序会把全部原问题映射到同一修订位置，供独立复查。';
     messages[0].content += '\n' + editCapabilities + '\n以上至少一个正文块的要求只适用于写入目标：delete 只输出 {findingId,type:"delete"}，不生成替代句。merge 只输出合并后完整正文，程序原子删除 target.indices 的全部原块并在 index 放入新正文。只能按已确认 target 执行，不自行扩大范围；保留各学习单元真正需要的覆盖。blocks[].index 是原编号，不按缩减后的数组位置猜测。';
-    messages[0].content += '\n若 contextScope 表明当前上下文被缩减，且缺少执行修订所需的资料或邻段，只返回 {candidateDigest:binding,needsContext:true,reason:"具体缺少什么"} 请求完整当前章节；程序会恢复完整上下文后继续本次修订。格式错误或已知无效的引用不是索要更多资料的理由。完整上下文仍无所需事实时不能反复请求或编造事实。';
+    if (reduced) messages[0].content += '\n当前上下文被缩减，缺少执行修订所需的资料或邻段时只返回 {candidateDigest:binding,needsContext:true,reason:"具体缺少什么"} 请求完整当前章节。格式错误或已知无效的引用不是索要更多资料的理由。';
+    messages[0].content += `\n本轮 edits 必须覆盖且只能使用这些 findingId ${JSON.stringify(groups.map(g => g.id))}。`;
     if (request.chapterAnalysis?.synthesis) messages[0].content += '\n' + lectureCoveragePrompt + '\n只修订指定目标，替换块保留其知识单元与实际用途，不能通过删除标签掩盖遗漏。';
     if (isLectureSynthesis(request)) messages[0].content += '\n' + lectureReviewPrompt + '\n修订保持短讲义的最短充分解释，不把一处修改扩成整段背景或追加总结。';
     const patchContext = JSON.parse(messages[1].content);
     messages[1].content = JSON.stringify({ source: patchContext.source, ...patchContext });
-    const result = await runStage({ stage: 'note-review-patch', messages: withOutputContract(messages, revisionOutputSchema), complete, signal,
+    const result = await runStage({ stage: 'note-review-patch', messages: withOutputContract(messages, reduced ? revisionOutputSchema : revisionEditsSchema), complete, signal,
       preferLocalRecovery: true,
       validate: raw => {
         const decoded = typeof raw === 'string' ? JSON.parse(raw) : raw;

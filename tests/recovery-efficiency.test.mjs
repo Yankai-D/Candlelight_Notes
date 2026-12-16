@@ -1,16 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { evidenceExchange } from '../server/evidence-exchange.mjs';
+import { diagnosisCounters } from '../server/recovery.mjs';
 import { recoveryInput, recoveryFailure, recoveryHistory } from '../server/recovery-context.mjs';
 import { runStage, executionIssue, reserveExecutionCall } from '../server/execution.mjs';
 import { inspectRecoveryCandidate } from '../server/recovery-workbench.mjs';
-import { buildNoteReview, validateNoteReview } from '../server/note-review.mjs';
+import { buildNoteReview, validateNoteReview, normalizeReviewProtocol } from '../server/note-review.mjs';
 import { validateFollowup } from '../server/review-progress.mjs';
 import { reviewEvidence } from '../server/review-evidence.mjs';
 import { createDemo } from '../src/demo.ts';
 
 const messagesFor = content => [{ role: 'system', content: 'Return the supported answer, retaining all evidence.' }, { role: 'user', content: JSON.stringify(content) }];
 const sourceId = 'e249-0-c9569c66fee7', noteId = 'n10-c9569c66fee7';
+test('diagnosis counters never log free-form field names, values, prompts or filenames', () => {
+  const issues = [{ path: ['decisions', 1, 'sourceEvidenceIds'], expected: 'secret' },
+    { path: ['decisions', 2, 'sourceEvidenceIds'], message: 'private prompt' },
+    { path: ['document.pdf', 'private user text'] }, { path: ['resolutions', 3] }];
+  assert.deepEqual(diagnosisCounters(issues, 9234), { fields: ['sourceEvidenceIds', 'resolutions'], issueCount: 4, inputCharacters: 9234 });
+});
 test('wire aliases round-trip exact evidence references, never prose, quotes or unbound IDs', () => {
   const input = { source: [{ number: 249, excerpts: [{ id: sourceId, text: `Literal ${sourceId} and S1 remain unchanged.` }] }],
     blocks: [{ evidenceId: noteId, text: 'Do not rewrite B1.' }], analysis: { sourceEvidenceIds: [sourceId, 'unbound'] } };
@@ -98,6 +105,74 @@ test('long investigations keep a bounded active window and the complete saved jo
   assert.equal(Object.values(journal.stages)[0].investigation.length, 22);
   assert.ok(Math.max(...sizes) < 65000, String(Math.max(...sizes)));
   assert.deepEqual(result.value.references, candidate.references);
+});
+
+test('only an explicit unresolved status with a unique surviving target can restore a missing prior link', () => {
+  const document = createDemo(), request = { document, chapterId: document.chapters[0].id };
+  const prior = { findings: [{ id: 'f1', dimension: 'grounding', target: { index: 7 } }],
+    changeMap: [{ findingId: 'f1', currentIndices: [5] }] };
+  const finding = { id: 'f1', dimension: 'grounding', target: { index: 5 } };
+  const resolution = { findingId: 'f1', status: 'unresolved', reason: 'The units still do not match.' };
+  const review = { verdict: 'revise', findings: [finding], resolutions: [resolution] };
+  const fixed = normalizeReviewProtocol(request, review, prior);
+  assert.equal(validateFollowup(fixed.value, prior).findings[0].priorFindingId, 'f1');
+  assert.equal(fixed.normalizations[0].kind, 'unambiguous-prior-reference');
+  assert.equal(finding.priorFindingId, undefined);
+  const renumbered = normalizeReviewProtocol(request, { ...review, findings: [{ ...finding, id: 'f2' }] }, prior);
+  assert.equal(renumbered.value.findings[0].id, 'f2');
+  assert.equal(renumbered.value.findings[0].priorFindingId, 'f1');
+  assert.equal(validateFollowup(renumbered.value, prior).resolutions[0].status, 'unresolved');
+  for (const variant of [
+    { resolutions: undefined }, { resolutions: [{ ...resolution, status: 'resolved' }] },
+    { findings: [{ ...finding, introducedBy: ['f1'] }] }, { findings: [{ ...finding, dimension: 'goal' }] },
+    { findings: [{ ...finding, id: 'f2' }, { ...finding, target: { index: 3 } }] }, { findings: [{ ...finding, target: { index: 7 } }] },
+    { findings: [finding, { ...finding, id: 'f2' }] },
+  ]) assert.deepEqual(normalizeReviewProtocol(request, { ...review, ...variant }, prior).normalizations, []);
+  const multiple = { findings: [...prior.findings, { ...prior.findings[0], id: 'f2' }],
+    changeMap: [...prior.changeMap, { findingId: 'f2', currentIndices: [5] }] };
+  const ambiguous = normalizeReviewProtocol(request, { ...review, resolutions: [resolution, { ...resolution, findingId: 'f2' }] }, multiple);
+  assert.deepEqual(ambiguous.normalizations, []);
+  assert.throws(() => validateFollowup(ambiguous.value, multiple),
+    e => e.code === 'REVIEW_PROGRESS' && e.issues.length === 2 && e.issues[1].path[1] === 1);
+});
+
+test('note diagnostics retain the precise target, fetch original evidence once and expand tool schema only on malformed operations', async () => {
+  const source = [{ number: 91, text: 'x'.repeat(28000) }];
+  const messages = messagesFor({ source, goal: 'Explain units.', blocks: [{ index: 42, text: 'The correct unit is cm.', evidenceId: 'n42' }],
+    revisionReview: { findings: [{ id: 'f2', dimension: 'grounding', target: { index: 41 } }],
+      changeMap: [{ findingId: 'f2', currentIndices: [42] }] } });
+  let calls = 0;
+  const result = await runStage({ stage: 'note-review', messages, initialRaw: '{"unit":"m"}', preferLocalRecovery: true,
+    validate: raw => {
+      const answer = JSON.parse(raw);
+      if (answer.unit !== 'cm') throw executionIssue('Check unit', [{ path: ['unit'] }]);
+      return answer;
+    },
+    complete: async (prompt, action) => {
+      await reserveExecutionCall();
+      const context = JSON.parse(prompt[1].content), failureId = context.failureId;
+      assert.equal(action, 'recovery-plan');
+      assert.equal(context.taskContext[0].fields.goal, 'Explain units.');
+      assert.deepEqual(context.contextIndex[0].blocks, [{ position: 0, index: 42, evidenceId: 'n42' }]);
+      assert.equal(context.contextIndex[0].obligations[0].id, 'f2');
+      calls++;
+      if (calls === 1) {
+        assert.ok(JSON.stringify(prompt).length < 6000);
+        return JSON.stringify({ failureId, strategy: 'inspect', target: 'context', path: [0, 'content', 'blocks', 0, 'text'] });
+      }
+      if (calls === 2) {
+        assert.equal(context.observations.length, 0);
+        assert.match(prompt[3].content, /correct unit is cm/);
+        return JSON.stringify({ failureId, strategy: 'patch' });
+      }
+      assert.equal(calls, 3);
+      assert.match(prompt[0].content, /JSON Schema/);
+      assert.match(JSON.stringify(context.observations), /correct unit is cm/);
+      return JSON.stringify({ failureId, strategy: 'patch', targetDigest: context.toolState.targetDigest,
+        operations: [{ op: 'set', path: ['unit'], expected: 'm', value: 'cm' }] });
+    } });
+  assert.equal(result.value.unit, 'cm');
+  assert.equal(calls, 3);
 });
 
 test('follow-up contradictions identify the precise field and prior obligation before model investigation', () => {

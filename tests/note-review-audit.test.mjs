@@ -124,6 +124,13 @@ test('review audit binds every decision to the snapshot, original finding and cu
   const review = validateNoteReview(request, candidate, criticism(context));
   const valid = decision({ ...context, binding: context.binding.candidateDigest }, 'dismiss');
   assert.equal(applyReviewAudit(request, candidate, review, valid).review.verdict, 'accept');
+  const missing = { ...valid.decisions[0], sourceEvidenceIds: [] };
+  const multiple = { ...review, findings: [...review.findings, { ...review.findings[0], id: 'f2' }] };
+  assert.throws(() => applyReviewAudit(request, candidate, multiple,
+    { ...valid, decisions: [missing, { ...missing, findingId: 'f2' }] }), error => {
+    assert.deepEqual(error.issues.map(issue => issue.path), [['decisions', 0, 'sourceEvidenceIds'], ['decisions', 1, 'sourceEvidenceIds']]);
+    return error.code === 'REVIEW_AUDIT_CONTRACT';
+  });
   for (const change of [
     value => { value.candidateDigest = '0'.repeat(64); },
     value => { value.decisions[0].findingId = 'f2'; },

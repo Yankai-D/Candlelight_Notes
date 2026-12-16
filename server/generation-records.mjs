@@ -64,7 +64,14 @@ export async function createGenerationRecord(system, input, model, fetcher = fet
       if (entry.size > 32 * 1024 * 1024) continue;
       const previous = await readJSON(entry.file);
       if (previous.resumeDigest === resumeDigest) {
-        if (previous.execution && !['accepted', 'success'].includes(previous.status)) {
+        // Server acceptance can precede a failed client receipt check or write.
+        // Replay only a later attempt of the same uncommitted chapter. The
+        // execution binding and each original validator still have to match.
+        const repeat = request.action === 'generate' && request.workflow
+          && previous.request?.workflow?.id === request.workflow.id
+          && previous.request.chapterId === request.chapterId
+          && previous.request.workflow.attempt < request.workflow.attempt;
+        if (previous.execution && (!['accepted', 'success'].includes(previous.status) || repeat)) {
           execution = previous.execution; resumedFrom = previous.id;
         }
         break;

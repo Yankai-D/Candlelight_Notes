@@ -123,6 +123,59 @@ test('review recovery retains rejected drafts for audit without freezing their w
   assert.equal(reviews, 2); assert.equal(audits, 1);
 });
 
+test('a rejected review resumed by patch only has a valid receipt, including a lost client acknowledgement', async () => {
+  const root = await realpath(tmpdir()), directory = await mkdtemp(join(root, 'candlelight-receipt-'));
+  try {
+    const { request, state } = fixture();
+    const candidate = { blocks: [paragraph('比较前要先换成相同单位。')] };
+    const stages = [];
+    let interrupted = true;
+    const fetcher = async (_, options) => {
+      const messages = JSON.parse(options.body).messages, ctx = JSON.parse(messages[1].content);
+      if (messages[0].content.startsWith('note-self-review')) {
+        stages.push('review');
+        return response({ ...pass(ctx), redundantField: 'extra' });
+      }
+      if (messages[0].content.startsWith('execution-recovery-plan')) {
+        stages.push('diagnosis');
+        if (interrupted) return new Response('denied', { status: 401 });
+        return response({ failureId: ctx.failureId, strategy: 'patch', targetDigest: ctx.toolState.targetDigest,
+          operations: [{ op: 'remove', path: ['redundantField'], expected: 'extra' }] });
+      }
+      stages.push('generation'); return response(candidate);
+    };
+    const first = await createGenerationRecord(directory, request, config.model, fetcher);
+    await assert.rejects(runModel(config, buildMessages(request), undefined, first.fetch, { saveCheckpoint: first.saveCheckpoint }), { code: 'MODEL_HTTP' });
+    await first.finish('failed', undefined, { code: 'MODEL_HTTP' });
+    interrupted = false;
+    let current = state;
+    for (const expectedCalls of [1, 0]) {
+      current = startWorkflow(current, 1);
+      request.workflow = workflowRequest(current, 'c1', 1, 0);
+      const record = await createGenerationRecord(directory, request, config.model, fetcher);
+      assert.ok(record.checkpoint);
+      let report;
+      const raw = await runModel(config, buildMessages(request), undefined, record.fetch, {
+        checkpoint: record.checkpoint, saveCheckpoint: record.saveCheckpoint, onWorkflowReport: r => { report = r; },
+      });
+      assert.deepEqual(JSON.parse(raw).blocks, candidate.blocks);
+      assert.equal(report.reviewCalls, 0);
+      assert.equal(report.reusedReviewStages, 1);
+      assert.equal(report.execution.calls, expectedCalls);
+      assert.throws(() => acceptWorkflowReport(current, request.workflow, { ...report, reusedReviewStages: 0 }, 'accepted'), { code: 'WORKFLOW_REVIEW_FAILED' });
+      assert.equal(acceptWorkflowReport(current, request.workflow, report, 'accepted').history.length, 1);
+      await record.finish('accepted', JSON.parse(raw));
+    }
+    assert.deepEqual(stages, ['generation', 'review', 'diagnosis', 'diagnosis']);
+    const fresh = await createGenerationRecord(directory, { ...request, workflow: workflowRequest(startWorkflow(undefined, 1, 'always'), 'c1', 1, 0) }, config.model, fetcher);
+    assert.equal(fresh.checkpoint, undefined);
+    await fresh.finish('cancelled');
+  } finally {
+    assert.equal(dirname(resolve(directory)), root);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('persisted recovery resumes accepted generation and review, with honest cached-review receipt and no secrets', async () => {
   // Windows runners may expose TEMP through an 8.3 alias. Match the canonical
   // workspace paths supplied by the application before testing record safety.

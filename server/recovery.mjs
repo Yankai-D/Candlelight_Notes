@@ -6,11 +6,29 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 const scopes = new AsyncLocalStorage();
 let diagnostics = Promise.resolve();
 const codeOf = error => String(error?.code || error?.name || 'UNKNOWN').replace(/[^A-Z_0-9]/gi, '').slice(0, 64);
+const protocolFields = new Set(['candidateDigest', 'sourceEvidenceIds', 'noteEvidenceId', 'sourceQuote', 'sourcePages',
+  'findings', 'resolutions', 'priorFindingId', 'introducedBy', 'decisions', 'refinement', 'verdict', 'checks',
+  'findingId', 'edits', 'target', 'blocks', 'text', 'instruction', 'needsContext', 'id']);
+
+// Validation paths can contain arbitrary user keys. Retain only known
+// protocol field names, never path segments, values or rejection messages.
+export function diagnosisCounters(issues, inputCharacters) {
+  const fields = new Set();
+  for (const issue of issues) {
+    if (Array.isArray(issue?.path)) {
+      const field = issue.path.findLast(key => protocolFields.has(key));
+      if (field) fields.add(field);
+    }
+  }
+  return { fields: [...fields], issueCount: issues.length, inputCharacters };
+}
 // Only classifications/counters go to this bounded local log, never error
 // messages, filenames, prompts, model responses, URLs or credentials.
 export function recordRecovery(event) {
   const entry = { at: new Date().toISOString(), layer: event.layer, stage: event.stage, code: codeOf(event.error || { code: event.code }),
-    attempt: event.attempt, outcome: event.outcome };
+    attempt: event.attempt, outcome: event.outcome,
+    ...(Array.isArray(event.issues) && Number.isSafeInteger(event.inputCharacters)
+      ? diagnosisCounters(event.issues, event.inputCharacters) : {}) };
   diagnostics = diagnostics.catch(() => {}).then(async () => {
     const directory = process.env.READING_TREE_DIAGNOSTIC_DIR || '.cache';
     await mkdir(directory, { recursive: true });

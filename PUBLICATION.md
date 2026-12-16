@@ -1,39 +1,27 @@
-# 烛光笔记 Candlelight Notes 0.1.47
+# 烛光笔记 Candlelight Notes 0.1.48
 
-本次 Windows x64 预发布汇集了自 0.1.42 以来的更新。已有用户可先备份学习空间，退出应用后运行安装包。安装包未签名，请在下载后核对随附的 SHA-256 校验值。
+本次 Windows x64 预发布修复了原文缩放闪烁、审查记录不完整和部分重复诊断问题。升级前请保存笔记并退出烛光笔记，再运行安装包。安装包未签名，请核对随附的 SHA-256 校验值。
 
-This Windows x64 prerelease includes changes since 0.1.42. If you are upgrading, back up your workspace and close the app before running the installer. The installer is unsigned. Verify the download against the included SHA-256 checksum.
+This Windows x64 prerelease addresses flicker during PDF zoom, incomplete review records, and redundant diagnostics. Save your notes and quit Candlelight before upgrading. The installer is unsigned. Check the download against the included SHA-256 checksum.
 
-## 知识体系与导出 / Knowledge systems and export
+## 原文对照 / Source viewer
 
-在「学习树 → 知识体系」中，可以先读全局脉络，再逐层展开问题。选中段落或放置光标即可编辑、提问或插入小纸条。导出时按阅读顺序展开为长 PDF，保留已保存的修改、公式、小纸条和配图。
+连续缩放时保留当前画面。缩放暂停后，应用在后台绘制高清页面，完成后一次替换。过期的绘制结果不会覆盖当前视图。
 
-Open Knowledge Systems under Learning Tree to read the overview and explore individual questions. Edit a passage, ask a question, or add an inline note from the selection or cursor. Long PDF export expands the system in reading order and includes saved edits, equations, annotations, and figures.
+The current page stays visible as you zoom. Once zooming pauses, the viewer renders a sharper page offscreen and swaps it in when ready. Stale renders cannot overwrite the current view.
 
-## 原文对照与保存 / Source inspection and saving
+## 继续生成 / Resuming a note
 
-「回到原文」支持 50% 到 300% 缩放。可以使用加减按钮或 Ctrl 加滚轮，点击百分比复位。放大后可拖动查看细节。适应学习和知识体系可引用能可靠定位的 PDF 原图，扫描件和缺少可识别图注的页面可能没有配图。
+修复了审查草稿恢复后仍被判为记录不完整的问题。若上次结果已在服务端通过，但客户端没有成功接收，可在原任务中继续生成。保留的检查点与任务、正文和模型匹配时，应用会重新校验并复用结果。主动发起的新任务仍独立生成。
 
-Zoom from 50% to 300% in the source viewer using the buttons or Ctrl and the mouse wheel. Click the percentage to reset, or drag to inspect a magnified page. Adaptive notes and knowledge systems can include figures located in source PDFs. Scans and pages without recognizable captions may lack figures.
+A repaired review draft now counts toward the review record. If the server accepted a result but the client missed it, resume the same task. When a saved checkpoint matches the task, content, and model, Candlelight validates it again and reuses the result. A new generation request still starts independently.
 
-阅读位置与正文修改分开保存，单纯翻页不再触发整篇笔记重存。保存遇到冲突或中断时，可以找回草稿并处理冲突。
+## 减少重复诊断 / Reducing repeated diagnostics
 
-Reading position is tracked separately from edits, so navigating pages no longer resaves the entire note. Draft recovery and conflict handling help preserve edits when saving is interrupted.
+程序会在本地处理能确定的标点错误和缺失关联，一次报告多处复查冲突。模型按需读取原文，减少重复发送工具输出。原有证据检查继续生效。新增的本地诊断统计只记录字段类别、问题数和请求字符数，不包含笔记原文。实际用量取决于资料和模型响应。
 
-## 资料库与桌面版 / Library and desktop app
+Candlelight fixes unambiguous punctuation and missing links locally, reports multiple review conflicts together, and lets the model retrieve evidence as needed. It avoids repeating tool output and keeps the existing evidence checks. New local diagnostic counters record field categories, issue counts, and request lengths without note text. Actual usage depends on the material and model responses.
 
-资料库支持批量移除记录或移入回收站。Windows 桌面版通过本机管道访问本地服务，改善离线启动，并修复安装器误判应用仍在运行的问题。
+公开版只附带三份描述性统计选编及署名，不含个人资料、笔记或 API Key。详见 [致谢与许可](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.48/ACKNOWLEDGEMENTS.md)。
 
-The library can remove multiple records or move them to the trash. The Windows app uses a local pipe for desktop communication, improving offline startup. The installer also handles stale process records more reliably.
-
-公开版只附带三份注明来源的 OpenIntro 描述性统计示例。使用 AI 功能请在设置中配置自己的模型连接。
-
-The public app includes three attributed OpenIntro descriptive statistics samples. Configure your own model connection in Settings to use AI features.
-
-发布包不含个人资料、画像、笔记、API Key、.env、私人运行记录或缓存。仅包含三份附署名许可的 OpenIntro 描述性统计选编，以及原创或注明来源的开发夹具。公开历史 JSON 中的 selfUse 记录被移除，历史模型试验保留事实与局限，不改写成新版本的成功证据。详见 [致谢与材料许可](ACKNOWLEDGEMENTS.md)。
-
-The distribution excludes personal materials, profiles, notes, API keys, .env, private runtime records and caches. It includes three attributed OpenIntro descriptive-statistics selections and authored or attributed development fixtures. Historical selfUse JSON entries are removed. Earlier model trials retain their actual findings and limitations, without being rewritten as evidence of current success. See [acknowledgements and material licensing](ACKNOWLEDGEMENTS.md).
-
-源码入口为 `npm ci`、`npm run dev:public`，完整检查为 `npm run check`。Windows x64 构建先运行 `npm run prepare:materials`，再运行 `npm run package:desktop`。打包要求干净 Git 工作区；从源码 ZIP 开始时先初始化 Git 并提交。源码 ZIP 不含 Git 历史。
-
-Run `npm ci` and `npm run dev:public` from source, and `npm run check` for full verification. Build the Windows x64 installer with `npm run prepare:materials` followed by `npm run package:desktop`. Packaging requires a clean Git worktree; initialize Git and commit first when starting from the source ZIP. The ZIP excludes Git history.
+The public build includes three credited descriptive statistics selections. Personal materials, notes, and API keys are excluded. See [Acknowledgements and licenses](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.48/ACKNOWLEDGEMENTS.md).

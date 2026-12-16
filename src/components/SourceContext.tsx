@@ -223,30 +223,61 @@ function SingleSourceReader({ document, position, expanded = false, onExpand, ch
 
 const PdfCanvas = memo(function PdfCanvas({ pdf, active, page, width, quote, onRendered, onQuote }: { pdf: PDFDocumentProxy | null; active: boolean; page: number; width: number; quote: string; onRendered: () => void; onQuote: (page: number, quote: string, fraction: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const displayed = useRef<{ pdf: PDFDocumentProxy; page: number; width: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [ratio, setRatio] = useState(1.414)
-  useEffect(() => {
-    if (!pdf || !canvas.current || !active) return
+  useLayoutEffect(() => {
+    const target = canvas.current
+    if (!pdf || !target || !active) {
+      displayed.current = null
+      setLoading(true)
+      setError('')
+      return
+    }
+    const last = displayed.current
+    const resizing = last?.pdf === pdf && last.page === page
+    setError('')
+    if (resizing && last.width === width) return
+    if (!resizing) setLoading(true)
     let cancelled = false
     let renderTask: ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['render']> | undefined
-    setLoading(true); setError('')
-    void (async () => {
+    const paint = async () => {
+      // The visible canvas scales with its page slot. PDF.js clears a canvas
+      // before rendering, so it must only receive a detached back buffer.
+      const buffer = target.ownerDocument.createElement('canvas')
       try {
         const p = await pdf.getPage(page)
-        if (cancelled || !canvas.current) return
+        if (cancelled || canvas.current !== target) return
         const view = p.getViewport({ scale: width / p.getViewport({ scale: 1 }).width })
         setRatio(view.height / view.width)
         const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(7000000/(view.width*view.height)),8192/Math.max(view.width,view.height))
-        const el = canvas.current
-        el.width = Math.floor(view.width * ratio); el.height = Math.floor(view.height * ratio)
-        el.style.width = '100%'; el.style.height = '100%'
-        renderTask = p.render({ canvas: el, viewport: view, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined })
+        buffer.width = Math.max(1, Math.floor(view.width * ratio))
+        buffer.height = Math.max(1, Math.floor(view.height * ratio))
+        renderTask = p.render({ canvas: buffer, viewport: view, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined })
         await renderTask.promise
-        if (!cancelled) { setLoading(false); onRendered() }
-      } catch (e) { if (!cancelled && (e as Error).name !== 'RenderingCancelledException') { setLoading(false); setError('页面渲染失败，请查看提取的原文文字。') } }
-    })()
-    return () => { cancelled = true; renderTask?.cancel() }
+        if (cancelled || canvas.current !== target) return
+        const context = target.getContext('2d')
+        if (!context) throw new Error('Canvas unavailable')
+        // Size and copy in the same synchronous task, never across frames.
+        target.width = buffer.width
+        target.height = buffer.height
+        context.drawImage(buffer, 0, 0)
+        displayed.current = { pdf, page, width }
+        setLoading(false)
+        onRendered()
+      } catch (e) {
+        if (!cancelled && (e as Error).name !== 'RenderingCancelledException') {
+          setLoading(false)
+          setError(resizing ? '高清重绘失败，仍显示上一幅原图。' : '页面渲染失败，请查看提取的原文文字。')
+        }
+      } finally {
+        buffer.width = buffer.height = 0
+      }
+    }
+    const timer = resizing ? window.setTimeout(paint, 140) : undefined
+    if (!resizing) void paint()
+    return () => { cancelled = true; window.clearTimeout(timer); renderTask?.cancel() }
   }, [pdf, active, page, width, onRendered])
   useEffect(() => {
     if (!pdf || !quote) return
@@ -271,5 +302,5 @@ const PdfCanvas = memo(function PdfCanvas({ pdf, active, page, width, quote, onR
     })()
     return () => { cancelled = true }
   }, [pdf, page, quote, onQuote])
-  return <div className="pdf-context-canvas" style={{ height: width * ratio }}>{active && <canvas ref={canvas} />}{active && loading && <span className="source-loading"><LoaderCircle className="spin" size={18} /></span>}{error && <p className="inline-error">{error}</p>}</div>
+  return <div className="pdf-context-canvas" style={{ height: width * ratio }}>{active && <canvas ref={canvas} style={{ width: '100%', height: '100%' }} />}{active && loading && <span className="source-loading"><LoaderCircle className="spin" size={18} /></span>}{error && <p className="inline-error">{error}</p>}</div>
 })

@@ -41,7 +41,35 @@ function atPath(value, path) {
   return { exists: true, value };
 }
 
-export function recoveryInput(messages, raw, failure) {
+// A depth-first walk through source[0] rarely reaches the review obligations.
+// Keep locations addressable, including the distinction between a scoped
+// array position and the original document's block number.
+function noteIndex(context, candidate) {
+  const targets = new Set(Array.isArray(candidate?.findings) ? candidate.findings.map(f => f?.target?.index) : []);
+  return context.map(({ role, content }, index) => {
+    const item = { role, path: [index, 'content'] };
+    if (!content || typeof content !== 'object') return { ...item, characters: wire(content)?.length };
+    item.fields = Object.fromEntries(Object.entries(content).slice(0, 48).map(([key, value]) =>
+      [key, Array.isArray(value) ? value.length : typeof value]));
+    if (content.contextScope) item.focused = content.contextScope.focused;
+    const prior = content.revisionReview ?? content.review;
+    if (Array.isArray(prior?.findings)) {
+      item.obligations = prior.findings.slice(0, 8).filter(Boolean).map(({ id, dimension, target, sourceEvidenceIds }) => {
+        const currentIndices = Array.isArray(prior.changeMap) ? prior.changeMap.find(c => c?.findingId === id)?.currentIndices : undefined;
+        for (const i of currentIndices ?? [target?.index]) targets.add(i);
+        return { id, dimension, target, currentIndices, sourceEvidenceIds };
+      });
+    }
+    if (Array.isArray(content.blocks)) {
+      item.blocks = content.blocks.flatMap((block, position) => targets.has(block?.index ?? position)
+        ? [{ position, index: block?.index ?? position, evidenceId: block?.evidenceId }] : []).slice(0, 20);
+    }
+    if (Array.isArray(content.source)) item.pages = content.source.slice(0, 60).map(page => page?.number);
+    return item;
+  });
+}
+
+export function recoveryInput(messages, raw, failure, compact = false) {
   const candidate = decode(wire(raw)), original = messages.slice(1);
   const context = original.map(message => ({ role: message.role, content: decode(message.content) }));
   const focus = [], seen = new Set(); let size = 0;
@@ -64,8 +92,9 @@ export function recoveryInput(messages, raw, failure) {
     taskContext: context.map(({ role, content }) => ({ role, fields: content && typeof content === 'object'
       ? Object.fromEntries(['task', 'goal', 'learningIntent', 'instruction', 'binding', 'chapterId', 'segment']
         .filter(key => Object.hasOwn(content, key)).map(key => [key, content[key]])) : {} })),
-    ...(wire(original).length <= 12000 ? { originalContext: original } : { contextIndex: recoveryIndex(context, 8500) }),
-    ...(wire(raw).length <= 12000 ? { rejectedResult: raw } : { candidateIndex: recoveryIndex(candidate, 6500) }),
+    ...(wire(original).length <= (compact ? 3500 : 12000) ? { originalContext: original }
+      : { contextIndex: compact ? noteIndex(context, candidate) : recoveryIndex(context, 8500) }),
+    ...(wire(raw).length <= 12000 ? { rejectedResult: raw } : { candidateIndex: recoveryIndex(candidate, compact ? 2400 : 6500) }),
     focusedFields: focus,
     contextPolicy: '摘要、preview 和 index 只用于定位，不是完整证据。未发送的原始上下文与返回值完整保留在本地；用 inspect/search 读取精确路径。小字段修复优先利用 failure、focusedFields 和已有观察，信息足够就直接提交 patch，不为确认已知值重复读取。',
   };

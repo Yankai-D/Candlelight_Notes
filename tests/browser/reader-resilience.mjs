@@ -69,8 +69,32 @@ try{
  await delay(400)
  await p.$eval(viewport,el=>{el.scrollTop=80})
  const initial=await center()
+ await p.$eval(viewport,root=>{
+   const canvas=root.querySelector('canvas'), probe=document.createElement('canvas')
+   probe.width=64;probe.height=84
+   const ctx=probe.getContext('2d',{willReadFrequently:true})
+   const stats={frames:0,blank:0,loading:0,commits:0}
+   const observer=new MutationObserver(records=>stats.commits+=records.length)
+   observer.observe(canvas,{attributes:true,attributeFilter:['width']})
+   let id
+   function sample(){
+     stats.frames++
+     ctx.clearRect(0,0,64,84)
+     if(canvas.isConnected&&canvas.width&&canvas.height)ctx.drawImage(canvas,0,0,64,84)
+     const pixels=ctx.getImageData(0,0,64,84).data
+     if(!pixels.some((v,i)=>i%4===0&&v<245&&pixels[i+3]>128))stats.blank++
+     if(root.querySelector('.source-loading'))stats.loading++
+     id=requestAnimationFrame(sample)
+   }
+   sample()
+   root.finishSampling=()=>{cancelAnimationFrame(id);observer.disconnect();return stats}
+ })
  for(let i=0;i<4;i++)await p.click(plus)
  await delay(500)
+ const frames=await p.$eval(viewport,root=>root.finishSampling())
+ console.log('Zoom frames',frames)
+ assert.ok(frames.frames>1&&frames.blank===0&&frames.loading===0,JSON.stringify(frames))
+ assert.ok(frames.commits>0&&frames.commits<4,'Rapid zoom should coalesce paints')
  assert.equal(await zoom(),'175%')
  const after=await center()
  assert.ok(after.every((x,i)=>Math.abs(x-initial[i])<.01),'Zoom drift '+JSON.stringify({initial,after}))
