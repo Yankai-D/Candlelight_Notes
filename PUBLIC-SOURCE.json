@@ -1,14 +1,14 @@
 {
   "schema": "candlelight-public-source-v1",
-  "version": "0.1.47",
-  "sourceRevision": "323729977456765cbe190d7378e92ce205c63aee",
-  "applicationRevision": "323729977456765cbe190d7378e92ce205c63aee",
-  "sourceFingerprint": "a37874cc69956066f1bf9437f3bb17f0b060625bf7b2f2e538ba0585ab3077d1",
+  "version": "0.1.48",
+  "sourceRevision": "2e770090e98f996cd7b1a801070f011793817936",
+  "applicationRevision": "2e770090e98f996cd7b1a801070f011793817936",
+  "sourceFingerprint": "eb1a7d8f8a80e85994a0a3220a36d9c857e531ae88bc250939eee1206b40262b",
   "applicationSourceComparison": "Exact tested bytes except for the release manifest itself.",
   "installer": {
-    "file": "Candlelight-Notes-0.1.47-Setup-x64.exe",
-    "bytes": 138263142,
-    "sha256": "fe22c67bb0131fbb9fc02693126c95e7b34d99289c191cd1d6d052bd9d38ddb2"
+    "file": "Candlelight-Notes-0.1.48-Setup-x64.exe",
+    "bytes": 138265821,
+    "sha256": "ba8bb124eecbf0f943577e4101c187cbac6d1c2523b5905db66f3d3308ea3cf3"
   },
   "gitHistoryIncluded": false,
   "personalDataIncluded": false,
@@ -16,10 +16,9 @@
   "publicMaterialCount": 3,
   "checks": {
     "desktop": 9,
-    "upgrade-42": 10,
-    "upgrade-46": 10,
-    "installer-lifecycle": 6,
+    "upgrade-47": 10,
     "installer-process": 10,
+    "installer-lifecycle": 6,
     "atlas-desktop": 6
   },
   "installerFilesVerified": 36,
@@ -50,11 +49,11 @@
     },
     {
       "path": "PUBLICATION.md",
-      "sha256": "94be8f6ad6ad26d74b25bc6ce176bb2d74cdb2424bf78667d5665dc53674bff9"
+      "sha256": "657acd2399a7e9f4e609dfe4854090a155c56c48a130cc224b7b5aec7c7bf0c5"
     },
     {
       "path": "README.md",
-      "sha256": "dd35da22ff281b8513f8d6b9b704e1bc645a797bc7b4c90c18d5df643eb97e12"
+      "sha256": "67a0e4800823716d8340edcbc5135badfe2ba25c3458afc0cfaf9d78d0fdb1b1"
     },
     {
       "path": "desktop/README.md",
@@ -311,6 +310,10 @@
     {
       "path": "docs/releases/v0.1.47.md",
       "sha256": "d3060683b0e7417fea4ff272009e87337ec4316b99e8455678d1b7deeada6c48"
+    },
+    {
+      "path": "docs/releases/v0.1.48.md",
+      "sha256": "657acd2399a7e9f4e609dfe4854090a155c56c48a130cc224b7b5aec7c7bf0c5"
     },
     {
       "path": "docs/releases/v0.1.5-desktop.json",
@@ -1018,11 +1021,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "cde37088df60ea771ee90722dcc4b1d2f25fb293492898f239021025b6f05224"
+      "sha256": "7b339b46cccbf44e8576d593d8495948691ec4654ab6c81ccec043a0e7a58c80"
     },
     {
       "path": "package.json",
-      "sha256": "09aec9aa252bc061d1841e4ab70f47f538af6bd9560abd7f1093973e7db2885f"
+      "sha256": "6b28278b4008d11673447bfdc5f66c5ac61af6113173fe6a6a2ae51fb4adfb08"
     },
     {
       "path": "packaging/desktop/app-running.nsh",
@@ -1398,7 +1401,7 @@
     },
     {
       "path": "server/execution.mjs",
-      "sha256": "fb41a2ca4007f7e040481016de6d591a4b95e7bd0ebd8e8f17db4c7b1dbf9411"
+      "sha256": "a99f806444aeb557a58dade4704fedc7befbd22fe540719226413ac135f332c0"
     },
     {
       "path": "server/file-discovery.mjs",
@@ -1414,7 +1417,7 @@
     },
     {
       "path": "server/generation-records.mjs",
-      "sha256": "a857d61a9d48d591ef4f2ff1dce585ab01b1dc57f60a9819cc763a377386112c"
+      "sha256": "a0a366c3a36f74b9f70534efe9c7848e60cc0fee9d9158988478826128d77d68"
     },
     {
       "path": "server/harness.mjs",
@@ -1482,7 +1485,7 @@
     },
     {
       "path": "server/json-syntax-repair.mjs",
-      "sha256": "a7166445b2a6c561f1ff11c69c221b257335e4a78b2ff49e500cc745512f1e65"
+      "sha256": "3295a4775fc361d178fdafa951e19e8087974c190a2a7e4cbd84c251c9f20d07"
     },
     {
       "path": "server/knowledge-atlas/adapter.mjs",
@@ -1542,15 +1545,15 @@
     },
     {
       "path": "server/note-review-audit.mjs",
-      "sha256": "964ac8ac2738912d0aefd0dd0b0e751ffbd4875e7ba772cf953fcf018a184d3f"
+      "sha256": "320dd1acadb13a9eb6b6e26f217a2850731ddbb168a5755afce05c967df506b2"
     },
     {
       "path": "server/note-review.mjs",
-      "sha256": "1dc9940a95cbe910847fbf611417d04ad495b7c46abea83e7530fabeee4bdee9"
+      "sha256": "28803236170b006c5199324aad099393bdff9dd3656b5e51c3f318ecf065ff88"
     },
     {
       "path": "server/note-revision.mjs",
-      "sha256": "9949b80965e61f595250ca9da598e8a876a513922e3aa61cd65ccbd19d68763d"
+      "sha256": "17496361522d68d52ee4bfbf1005969f924652505d085004cea886701d4800d2"
     },
     {
       "path": "server/organization-harness.mjs",
@@ -1574,7 +1577,7 @@
     },
     {
       "path": "server/recovery-context.mjs",
-      "sha256": "d6a740b65e911c0334701ed9ccf1e55003088e42d5a1faf7e2335dfddc47b938"
+      "sha256": "b6202a1e05a2425f4858e20bd1d64308f93fc9c610e62ba1b16a8fa1ce9e9260"
     },
     {
       "path": "server/recovery-progress.mjs",
@@ -1582,11 +1585,11 @@
     },
     {
       "path": "server/recovery-workbench.mjs",
-      "sha256": "1ee81b15ecdaab51f8de93bc63919d0277c43c2829a989dfd54db3135e739b7b"
+      "sha256": "389689f61931cdffbf69c34eb06eb878adff899a6a0604969ad4e31d2f402de2"
     },
     {
       "path": "server/recovery.mjs",
-      "sha256": "37feed3d408eadde784cff5ee950fe38a18ff826798dab07d657c6fcbbaae34f"
+      "sha256": "4ea5af4d7447121f85c0e57b35ad3a63ec3c813d5e606e3890d18f74b4c04016"
     },
     {
       "path": "server/review-context.mjs",
@@ -1598,7 +1601,7 @@
     },
     {
       "path": "server/review-progress.mjs",
-      "sha256": "736d1231fba5ec2967b03d31efa17ae65b0fa73a126c3b30a11ec43766b644a6"
+      "sha256": "a828c9be68e80974852f194dcd9901aa9210382143b9b0c70d414c7bcf137d1c"
     },
     {
       "path": "server/reviewed-source.mjs",
@@ -1606,7 +1609,7 @@
     },
     {
       "path": "server/revision-context.mjs",
-      "sha256": "123636ed0cbf81e8a25d770c4802c30e513b6c18db6b92f87fff75488a661e2f"
+      "sha256": "96dfd24fc4c31a5b67b3658b3be4093dd652cf8146bad71c086520f8b48134e4"
     },
     {
       "path": "server/settings-store.mjs",
@@ -2038,7 +2041,7 @@
     },
     {
       "path": "src/components/SourceContext.tsx",
-      "sha256": "864252bdaf91e9f9074f27dc8f7221c1d2b6b822f4b57b0ec81e2872e5c51e77"
+      "sha256": "738e0ed6b5d9c902457707ba04ebb6f8a77e90935bfd3979ba0872c8b66e0ebb"
     },
     {
       "path": "src/components/SourceLabels.tsx",
@@ -2230,7 +2233,7 @@
     },
     {
       "path": "tests/browser/file-storage.mjs",
-      "sha256": "b494fa3e0a7b8f356699d21fc3852171e0e933979f65aea14790c7975635ec08"
+      "sha256": "4a00d5d0db1edba06b3fe25dbc3b145f8b22365ff8b37b356fca464f36486dfa"
     },
     {
       "path": "tests/browser/generation-progress.mjs",
@@ -2262,7 +2265,7 @@
     },
     {
       "path": "tests/browser/reader-resilience.mjs",
-      "sha256": "87c051a56a486c46ddc7e5c9bf8f6782bddae59b3ca6c7e11abfc9086f2e0275"
+      "sha256": "5cb91b3de014981e79adf19d24aff690ba4e4d7a7c4a71deae20abb22e84b4ab"
     },
     {
       "path": "tests/browser/reader-sidebar.mjs",
@@ -2414,7 +2417,7 @@
     },
     {
       "path": "tests/execution-integration.test.mjs",
-      "sha256": "a9c3e89707fd100283646bc0c1e0b98f802bfe32b9b57a84fe3f9ab0bfb1f23f"
+      "sha256": "14cd55b9abfdbf68740a819fa3646c901c78af9a9e60e17f778eae6f3a23348a"
     },
     {
       "path": "tests/execution.test.mjs",
@@ -2546,7 +2549,7 @@
     },
     {
       "path": "tests/json-syntax-repair.test.mjs",
-      "sha256": "372bd288732ddac05fac3b3f531c87c6ccd1bd48450854bdce5d2104dfa88bb6"
+      "sha256": "f2d4e8f82667f4e935bd5c06ad24c3cd4fe64c5de204a552e5d6dcf60b2a8417"
     },
     {
       "path": "tests/knowledge-atlas-api.test.mjs",
@@ -2646,7 +2649,7 @@
     },
     {
       "path": "tests/note-review-audit.test.mjs",
-      "sha256": "63f0c9f2b170c7fbbb697e9a8e7f9730174a2f9d713c896dc0035c2fb96982cf"
+      "sha256": "0c0f0d76060e0210f5dce525bf1ac1935d9e78612c0df8a5e4d170b2a9be4140"
     },
     {
       "path": "tests/note-review-evidence.test.mjs",
@@ -2686,7 +2689,7 @@
     },
     {
       "path": "tests/recovery-efficiency.test.mjs",
-      "sha256": "0283c9935043980271835e7929cfe9993ed6b5a8869b83c5c292e232e12a039c"
+      "sha256": "ccb41b3ea03488add9152bf1b5ff289c46621ca01fee939676d96efe8eeddb7c"
     },
     {
       "path": "tests/recovery-workbench.test.mjs",
