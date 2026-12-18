@@ -28,18 +28,22 @@ export function StudyTree({ documents, collection, knowledge, organizing, error,
     const box = viewport.current
     if (!box) return
     const update = () => setSize(previous => {
-      const next = { width: box.clientWidth, height: Math.max(560, window.innerHeight - 255) }
+      const next = { width: box.clientWidth, height: box.clientHeight }
       return previous.width === next.width && previous.height === next.height ? previous : next
     })
     const observer = new ResizeObserver(update)
-    observer.observe(box); window.addEventListener('resize', update); update()
-    return () => { observer.disconnect(); window.removeEventListener('resize', update) }
+    observer.observe(box); update()
+    return () => observer.disconnect()
   }, [])
   const close = () => { setSelectedId(''); setTopicId(''); setDomainId('') }
   const choose = (id: string) => { close(); setSelectedId(id) }
-  const curve = (x: number, y: number, tx: number, ty: number) => `M${x},${y} C${x},${y - 95} ${tx + (x - tx) * .18},${ty + 105} ${tx},${ty}`
+  const curve = (x: number, y: number, tx: number, ty: number) => {
+    const bend = Math.min(95, (y - ty) * .56)
+    return `M${x},${y} C${x},${y - bend} ${tx + (x - tx) * .18},${ty + bend} ${tx},${ty}`
+  }
   const preview = selectedTopic || selectedFolder
   const rootWidth = Math.min(320, layout.width - 20)
+  const rootY = layout.root.y - layout.crownHeight
   return <section className="study-tree-view knowledge-garden" aria-label="学习树" onKeyDown={event => { if (event.key === 'Escape') close() }}>
     <div className="tree-heading garden-heading"><div><span className="collection-eyebrow">A GROWING BODY OF KNOWLEDGE</span><h1>学习树<span>每一份阅读，都有它的位置。</span></h1></div>
       <button className={organizing ? 'secondary' : 'primary'} onClick={organizing ? onCancel : onOrganize} disabled={!included.length}>{organizing ? <LoaderCircle className="spin" size={15} /> : <Sparkles size={15} />}{organizing ? '整理中 · 取消' : collection.tree ? '重新整理' : '自动整理'}</button>
@@ -47,32 +51,40 @@ export function StudyTree({ documents, collection, knowledge, organizing, error,
     {error && <p className="inline-error tree-error" role="alert">{error}</p>}
     <div className="garden-shell">
       <div className="garden-topline"><span>{included.length} 份资料 <i /> {completed} 份已读</span><div className="garden-legend"><span><i />已导入</span><span><i />正在学习</span><span><i />已完成</span></div></div>
-      <div className="garden-canvas" ref={viewport} aria-label="完整展开的知识树">
+      <div className="garden-canvas" ref={viewport} data-density={layout.density} aria-label="完整展开的知识树">
         <div className="garden-atmosphere" aria-hidden="true" />
-        <div className="reading-tree-map garden-world" style={{ width: layout.width, height: layout.height }}>
-          <svg className="garden-branches" width={layout.width} height={layout.height} aria-hidden="true">
+        <div className="garden-crown">
+        <div className="reading-tree-map garden-world" style={{ height: layout.crownHeight }}>
+          <svg className="garden-branches" width={layout.width} height={layout.crownHeight} aria-hidden="true">
             <defs><linearGradient id={`${uid}-sap`} x1="0" y1="1" x2="0" y2="0"><stop stopColor="var(--garden-root)" /><stop offset="1" stopColor="var(--garden-leaf)" /></linearGradient></defs>
-            {[-1, 1].flatMap(direction => [1, 2, 3].map(index => <path key={`${direction}-${index}`} className="garden-rootlet" d={`M${layout.root.x},${layout.root.y} C${layout.root.x + direction * 20},${layout.root.y + 34} ${layout.root.x + direction * index * 36},${layout.height - 32} ${layout.root.x + direction * index * 63},${layout.height - 12}`} />))}
             {layout.domains.map(domain => <g key={domain.id}>
-              <path className="garden-trunk" d={curve(layout.root.x, layout.root.y, domain.x, domain.y)} stroke={`url(#${uid}-sap)`} />
               {domain.boughs.map(bough => <g key={bough.id} className={selectedId && !bough.leaves.some(leaf => leaf.id === selectedId) ? 'garden-muted' : ''}>
-                <path className={`garden-bough ${topicId === bough.topicId ? 'is-lit' : ''}`} d={curve(domain.x, domain.y - 9, bough.x, bough.y)} pathLength={1} />
-                <path className="garden-twig" d={`M${bough.x},${bough.y} C${bough.x},${bough.y - 8} ${bough.leaves[0].x - 16},${bough.y} ${bough.leaves[0].x - 16},${bough.y - 40} L${bough.leaves[0].x - 16},${bough.leaves[0].y + 18}`} pathLength={1} />
-                {bough.leaves.map(leaf => <path key={leaf.id} className={`garden-twig ${leaf.id === selectedId || leaf.id === hoveredId ? 'is-lit' : ''}`} d={`M${bough.leaves[0].x - 16},${leaf.y + 23} Q${leaf.x - 9},${leaf.y + 17} ${leaf.x + 10},${leaf.y + 12}`} pathLength={1} />)}
+                <path className={`garden-bough ${topicId === bough.topicId ? 'is-lit' : ''}`} d={curve(domain.x, layout.crownHeight, bough.x, bough.y)} pathLength={1} />
+                <path className="garden-twig" d={`M${bough.x},${bough.y} Q${bough.leaves[0].x - 9},${bough.y} ${bough.leaves[0].x - 9},${bough.y - 9} V${bough.leaves[0].y + 12}`} pathLength={1} />
+                {bough.leaves.map(leaf => <path key={leaf.id} className={`garden-twig ${leaf.id === selectedId || leaf.id === hoveredId ? 'is-lit' : ''}`} d={`M${bough.leaves[0].x - 9},${leaf.y + 16} Q${leaf.x - 6},${leaf.y + 11} ${leaf.x + 7},${leaf.y + 11}`} pathLength={1} />)}
               </g>)}
             </g>)}
           </svg>
           {layout.domains.map(domain => <div key={domain.id}>
-            <button className="garden-domain" style={{ left: domain.x, top: domain.y }} onClick={() => { close(); setDomainId(domain.id) }}><Folder size={13} /><strong>{domain.label}</strong></button>
             {domain.boughs.map(bough => <div key={bough.id} className={selectedId && !bough.leaves.some(leaf => leaf.id === selectedId) ? 'garden-muted' : ''}>
-              {bough.label && <button className={`garden-topic ${topicId === bough.topicId ? 'selected' : ''}`} style={{ left: bough.x - bough.labelWidth / 2, top: bough.y + 10, width: bough.labelWidth }} aria-label={`查看分类 ${bough.label}`} onClick={() => { close(); setTopicId(bough.topicId) }}><strong>{bough.label}</strong></button>}
+              {bough.label && <button className={`garden-topic ${topicId === bough.topicId ? 'selected' : ''}`} style={{ left: bough.x - bough.labelWidth / 2, top: bough.y, width: bough.labelWidth }} title={bough.label} aria-label={`查看分类 ${bough.label}`} onClick={() => { close(); setTopicId(bough.topicId) }}><strong>{bough.label}</strong></button>}
               {bough.leaves.map(leaf => { const document = included.find(document => document.id === leaf.id)!; const status = statusOf(document); return <button key={leaf.id} className={`garden-leaf status-${status} ${selectedId === leaf.id ? 'selected' : ''}`} style={{ left: leaf.x, top: leaf.y, width: leaf.width }} aria-label={`展开 ${document.library?.label || document.title} 的知识结构`} onClick={() => choose(leaf.id)} onPointerEnter={() => setHoveredId(leaf.id)} onPointerLeave={() => setHoveredId('')}>
                 <span className="garden-leaf-mark" aria-hidden="true" /><span><strong title={document.title}>{document.library?.label || document.title}</strong><small>{document.kind === 'bundle' ? '联合资料包' : document.library?.year || (document.kind === 'pdf' ? 'PDF' : '讲义')}</small></span><ArrowUpRight className="garden-leaf-arrow" size={12} />
               </button> })}
             </div>)}
           </div>)}
-          <button className="garden-root-anchor" style={{ left: layout.root.x - rootWidth / 2, top: layout.root.y - 14, width: rootWidth }} onClick={onProfile}><span className="garden-root-seal"><Sprout size={23} strokeWidth={1.3} /></span><strong>根系 · 我的学习画像</strong><span>{knowledge.foundations.slice(0, 3).join(' · ') || '学习从已有基础开始'}</span></button>
-          {!included.length && <div className="garden-empty" style={{ left: layout.width / 2 - rootWidth / 2, top: layout.height / 2 - 100, width: rootWidth }}><Sprout size={40} strokeWidth={1} /><h2>等待新的枝叶</h2><p>这里还没有可展示的资料。</p></div>}
+          {!included.length && <div className="garden-empty" style={{ left: layout.width / 2 - rootWidth / 2, top: Math.max(0, layout.crownHeight / 2 - 68), width: rootWidth }}><Sprout size={40} strokeWidth={1} /><h2>等待新的枝叶</h2><p>这里还没有可展示的资料。</p></div>}
+        </div>
+        </div>
+        <div className="garden-base" style={{ height: layout.baseHeight }}>
+          <svg className="garden-branches" width={layout.width} height={layout.baseHeight} aria-hidden="true">
+            {layout.density === 'full' && [-1, 1].flatMap(direction => [1, 2, 3].map(index => <path key={`${direction}-${index}`} className="garden-rootlet" d={`M${layout.root.x},${rootY} C${layout.root.x + direction * 20},${rootY + 34} ${layout.root.x + direction * index * 36},${layout.baseHeight - 32} ${layout.root.x + direction * index * 63},${layout.baseHeight - 12}`} />))}
+            {layout.domains.map(domain => <path key={domain.id} className="garden-trunk" d={curve(layout.root.x, rootY, domain.x, 0)} stroke={`url(#${uid}-sap)`} />)}
+          </svg>
+          <div className="garden-folders" style={{height:layout.folderHeight}}>
+            {layout.domains.map(domain => <button key={domain.id} className="garden-domain" title={domain.label} style={{ left: domain.x, top: domain.y - layout.crownHeight, maxWidth: domain.width }} onClick={() => { close(); setDomainId(domain.id) }}><Folder size={13} /><strong>{domain.label}</strong></button>)}
+          </div>
+          <button className="garden-root-anchor" style={{ left: layout.root.x - rootWidth / 2, top: rootY - 16, width: rootWidth }} onClick={onProfile}><span className="garden-root-seal"><Sprout size={23} strokeWidth={1.3} /></span><strong>根系 · 我的学习画像</strong><span>{knowledge.foundations.slice(0, 3).join(' · ') || '学习从已有基础开始'}</span></button>
         </div>
       </div>
       {(selected || preview) && <aside className="tree-inspector garden-inspector" aria-label="资料快速索引"><div className="garden-inspector-heading"><span>{selectedDomain?.label} <ChevronRight size={10} /> {selected ? '资料' : selectedTopic ? '知识分支' : '文件夹'}</span><button className="icon-button" aria-label="收起资料索引" onClick={close}><X size={15} /></button></div>

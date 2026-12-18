@@ -11,6 +11,56 @@ export function textOf(node) {
   return (node.content || []).map(textOf).join(['doc', 'bulletList', 'orderedList', 'explanation'].includes(node.type) ? '\n' : '');
 }
 
+// Match the whole title only. A subsection such as "2.1 Model" or a sentence
+// starting with "Results" must not consume its parent heading.
+const paperNames = [
+  ['abstract','摘要'], ['introduction','引言','绪论'], ['background','背景','研究背景'],
+  ['relatedwork','相关工作','相关研究'], ['preliminaries','预备知识','预备概念'],
+  ['method','methods','方法','研究方法'], ['experiments','实验'], ['results','结果'],
+  ['experimentalresults','实验结果'], ['discussion','讨论'], ['conclusion','conclusions','结论'],
+  ['references','参考文献'], ['appendix','附录'], ['acknowledgments','acknowledgements','致谢'],
+];
+const literalTitle = value => (value || '').normalize('NFKC').toLowerCase().trim().replace(/[\s:。]+$/u,'').replace(/\s+/gu,' ');
+function titleParts(value) {
+  const title = literalTitle(value);
+  const prefix = /^(?:(?:chapter\s+)?(\d+(?:\.\d+)*)(?:[.、]\s*|\s+)|第\s*(\d+)\s*章\s*)/u.exec(title);
+  const name = title.slice(prefix?.[0].length || 0);
+  const compact = name.replace(/\s+/gu,'');
+  const alias = paperNames.find(group=>group.includes(compact));
+  return {number:prefix?.[1] || prefix?.[2], name:alias?.[0] || name};
+}
+export function sameNoteTitle(left, right) {
+  if (!left || !right) return false;
+  const a=titleParts(left), b=titleParts(right);
+  return !!a.name && a.name===b.name && (!a.number || !b.number || a.number===b.number);
+}
+
+function openingHeading(chapter) {
+  const first = chapter?.content?.content?.[0];
+  if (first?.type==='heading') return textOf(first);
+  // A Markdown title can arrive as a paragraph made entirely of bold text.
+  if (first?.type==='paragraph' && first.content?.length &&
+      first.content.every(n=>n.type==='text' && n.marks?.some(m=>m.type==='bold'))) return textOf(first);
+  return '';
+}
+
+// Prefer an editable heading that already exists. Never remove a block from
+// the editor, renumber source anchors, or rewrite saved notebooks to do this.
+export function chapterHeading(document, chapter, index) {
+  const leading = openingHeading(chapter);
+  const fromBody = sameNoteTitle(chapter.title,leading);
+  const fromCover = index===0 && sameNoteTitle(document.title,chapter.title);
+  return { fromBody, title: fromBody || fromCover ? '' : chapter.title,
+    subtitle: sameNoteTitle(chapter.subtitle,chapter.title) || sameNoteTitle(chapter.subtitle,leading) ? '' : chapter.subtitle };
+}
+
+export function noteCover(document) {
+  const opening = literalTitle(openingHeading(document.chapters?.[0]));
+  const title = literalTitle(document.title), subtitle = literalTitle(document.subtitle);
+  return { title: title && title===opening ? '' : document.title,
+    subtitle: subtitle===title || subtitle===opening ? '' : document.subtitle };
+}
+
 export function withIds(node) {
   const next = { ...node };
   if (['paragraph', 'heading', 'explanation', 'bulletList', 'orderedList', 'blockquote'].includes(node.type)) {
@@ -106,5 +156,13 @@ export function markdown(document) {
     if (n.type === 'blockquote') return `${body.trim().split('\n').map(l => `> ${l}`).join('\n')}\n\n`;
     return body;
   };
-  return `# ${document.title}\n\n学习目标：${document.intent}\n\n${document.chapters.map(c => `## ${c.title}\n\n${render(c.content)}`).join('\n')}`;
+  const cover = noteCover(document);
+  const sections = document.chapters.map((chapter, index) => {
+    const { title, fromBody } = chapterHeading(document, chapter, index);
+    const coverInBody = !cover.title && index===0;
+    const body = render(coverInBody ? { ...chapter.content, content:chapter.content.content.slice(1) } : chapter.content);
+    if (fromBody && !coverInBody) return body.replace(/^(?:#{2,6} )?/u,'## ');
+    return (title ? `## ${title}\n\n` : '') + body;
+  });
+  return `# ${document.title}\n\n学习目标：${document.intent}\n\n${sections.join('\n')}`;
 }

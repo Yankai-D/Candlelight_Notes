@@ -1,10 +1,21 @@
 import { hasPageTitles, pageTitle, pdfSections } from './pdf-outline.mjs';
 import { textOf } from './document.mjs';
 
-// Legacy notes group several pages in a single editable chapter. Reuse
-// existing block anchors for navigation without moving prose or annotations.
+// An older outline parser could break a sentence at an appendix reference.
+// Only join the route if the two original source ranges are contiguous.
+function continuedReference(document, chapter, index) {
+  if (!index || !chapter.sourceSpan?.start || !/^Appendix\s+[A-Z]\.\d+\.\s+\p{Lu}/u.test(chapter.title)) return false;
+  const page = chapter.sourcePages[0], text = document.pages[page-1]?.text;
+  const prior = document.chapters[index-1];
+  if (!text || prior.sourcePages.at(-1)!==page || prior.sourceSpan?.end!==chapter.sourceSpan.start) return false;
+  const offset=chapter.sourceSpan.start;
+  return /\b(?:in|see|of|from|to)\s*$/iu.test(text.slice(Math.max(0,offset-50),offset)) &&
+    text.slice(offset).trimStart().startsWith('Appendix ');
+}
+
+// Reuse existing block anchors without moving prose or annotations.
 export function legacyPaperRoute(document, sections) {
-  if (!sections || !hasPageTitles(document)) return;
+  if (!sections) return;
   const route = [];
   const chapters = document.chapters.map((chapter, chapterIndex) => {
     const starts = sections.filter(s => chapter.sourcePages.includes(s.sourcePages[0]) &&
@@ -15,6 +26,10 @@ export function legacyPaperRoute(document, sections) {
       route.push({ ...chapter, id:`route-${chapterIndex}-${from}`, title, sourcePages:[page],
         chapterIndex, target:chapter.id, blockId, from });
     };
+    if (continuedReference(document,chapter,chapterIndex)) {
+      route.at(-1).through = chapterIndex;
+      return { ...chapter,title:(route.at(-1).title+' · 续').slice(0,400) };
+    }
     if (!pageTitle(chapter)) { add(chapter.title); return chapter; }
     const heading = blocks.find(block => block.type === 'heading' && textOf(block).trim());
     const previous = sections.findLast(s => s.sourcePages.includes(chapter.sourcePages[0]));
@@ -57,7 +72,9 @@ export function legacyPaperRoute(document, sections) {
 }
 
 export function legacySections(document) {
-  return hasPageTitles(document) && document.pages.length ? pdfSections(document.pages) : undefined;
+  if (document?.kind !== 'pdf' || document.entryType || !document.pages.length) return;
+  if (hasPageTitles(document)) return pdfSections(document.pages);
+  if (document.chapters.some((chapter,i)=>continuedReference(document,chapter,i))) return [];
 }
 
 export function routePosition(route, chapterIndex, chapter, anchor, progress) {

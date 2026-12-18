@@ -1,43 +1,76 @@
 export type TreeTopic = { id: string; label: string; description: string; documentIds: string[]; unclassified?: boolean }
 export type TreeDomain = { id: string; label: string; topics: TreeTopic[]; documentIds: string[] }
 
-// Every document owns a visible leaf; extra twigs are geometry only,
-// never invented knowledge categories or hidden files.
+// Space is budgeted from the roots up. Reduce ornament, then metadata and
+// line counts, without scaling the type or discarding documents.
+const densities = [
+  { name: 'full', column: 130, step: 62, label: 54, gap: 12, base: 145, arch: 30 },
+  { name: 'compact', column: 125, step: 44, label: 43, gap: 10, base: 92, arch: 18 },
+  { name: 'short', column: 116, step: 28, label: 39, gap: 7, base: 80, arch: 10 },
+  { name: 'dense', column: 111, step: 23, label: 23, gap: 5, base: 76, arch: 6 },
+  { name: 'tight', column: 100, step: 21, label: 21, gap: 3, base: 68, arch: 0 },
+]
+
 export function layoutTree(domains: TreeDomain[], width: number, availableHeight: number) {
   const groups = domains.flatMap(domain => domain.topics.flatMap(topic => {
     const count = Math.ceil(topic.documentIds.length / 4)
     return Array.from({ length: count }, (_, index) => ({ domain, topic, index,
+      label: index === 0 && !topic.unclassified ? topic.label : '',
       ids: topic.documentIds.slice(index * 4, index * 4 + 4),
     }))
   }))
-  const columns = Math.max(1, Math.min(groups.length || 1, Math.floor((width - 36) / 130)))
-  const rows = Math.max(1, Math.ceil(groups.length / columns))
-  const rowCounts = Array.from({ length: rows }, (_, row) => Math.max(1, ...groups.slice(row * columns, (row + 1) * columns).map(group => group.ids.length)))
-  const rowHeights = rowCounts.map(count => (count - 1) * 58 + 130)
-  const crownHeight = rowHeights.reduce((sum, height) => sum + height, 0)
-  const height = Math.max(600, availableHeight, crownHeight + 290)
-  const slotWidth = (width - 36) / columns
-  const boughs = groups.map((group, index) => {
-    const row = Math.floor(index / columns), column = index % columns
-    const rowSize = Math.min(columns, groups.length - row * columns)
-    const x = 18 + (width - 36 - rowSize * slotWidth) / 2 + (column + .5) * slotWidth
-    const arch = Math.sin((column + .5) / rowSize * Math.PI) * 40
-    const y = height - 250 - crownHeight + rowHeights.slice(0, row).reduce((sum, height) => sum + height, 0) + (rowCounts[row] - 1) * 58 + 104 - arch
-    const leafWidth = Math.min(230, slotWidth - 22)
-    const leaves = group.ids.map((id, leaf) => ({ id,
-      x: x - leafWidth / 2 + (leaf % 2 ? 9 : -3),
-      y: y - 64 - (group.ids.length - 1 - leaf) * 58,
-      width: leafWidth,
-    }))
-    return { id: `${group.topic.id}-${group.index}`, domainId: group.domain.id, topicId: group.topic.id,
-      x, y, leaves, label: group.index === 0 && !group.topic.unclassified ? group.topic.label : '',
-      labelWidth: Math.min(220, slotWidth - 12),
-    }
+  const inner = Math.max(1, width - 30)
+  const folderColumns = Math.max(1, Math.floor(inner / 100))
+  const folderRows = Math.max(1, Math.ceil(domains.length / folderColumns))
+  const folderExtra = Math.min(folderRows - 1, 1) * 31
+  function measure(density: typeof densities[number]) {
+    const columns = Math.max(1, Math.min(groups.length, Math.floor(inner / density.column)))
+    const rows = Array.from({ length: Math.ceil(groups.length / columns) }, (_, index) => {
+      const items = groups.slice(index * columns, (index + 1) * columns)
+      const leaves = Math.max(...items.map(item => item.ids.length)) * density.step
+      const labels = items.some(item => item.label) ? density.label : 0
+      return { items, leaves, height: leaves + labels + density.gap }
+    })
+    const baseHeight = density.base + folderExtra
+    const required = rows.reduce((n, row) => n + row.height, 24 + baseHeight)
+    return { density, columns, rows, baseHeight, required }
+  }
+  const options = densities.map(measure)
+  const { density, columns, rows, baseHeight, required } =
+    options.find(option => option.required <= availableHeight) || options[options.length - 1]
+  const height = Math.max(availableHeight, required)
+  const crownHeight = height - baseHeight
+  const slotWidth = inner / columns
+  const extra = height - required
+  const arch = Math.min(density.arch, extra / Math.max(1, rows.length))
+  const space = Math.min(38, (extra - arch * rows.length) / Math.max(1, rows.length))
+  let top = crownHeight
+  const boughs = rows.slice().reverse().map(row => {
+    top -= row.height + arch + space
+    return row.items.map((group, column) => {
+      const fraction = (column + .5) / row.items.length
+      const x = width / 2 + (fraction - .5) * row.items.length * slotWidth
+      const y = top + row.leaves + space / 2 + arch * (1 - Math.sin(fraction * Math.PI))
+      const leafWidth = Math.min(230, slotWidth - 20)
+      const leaves = group.ids.map((id, leaf) => ({ id,
+        x: x - leafWidth / 2 + (leaf % 2 ? 6 : 0),
+        y: y - (group.ids.length - leaf) * density.step,
+        width: leafWidth,
+      }))
+      return { id: `${group.topic.id}-${group.index}`, domainId: group.domain.id, topicId: group.topic.id,
+        x, y, leaves, label: group.label, labelWidth: Math.min(220, slotWidth - 8) }
+    })
+  }).reverse().flat()
+
+  // Reserve distinct folder positions even when many rows of branches have
+  // nearly identical horizontal centres.
+  const placedDomains = domains.map((domain, index) => {
+    const count = Math.min(folderColumns, domains.length - Math.floor(index / folderColumns) * folderColumns)
+    const slot = Math.min(320, inner / count)
+    const x = width / 2 + (index % folderColumns - (count - 1) / 2) * slot
+    return { ...domain, x, y: crownHeight + 16 + Math.floor(index / folderColumns) * 31, width: slot - 6,
+      boughs: boughs.filter(bough => bough.domainId === domain.id) }
   })
-  const placedDomains = domains.map(domain => {
-    const branches = boughs.filter(bough => bough.domainId === domain.id)
-    return { ...domain, x: branches.reduce((sum, bough) => sum + bough.x, 0) / branches.length,
-      y: height - 153, boughs: branches }
-  })
-  return { width, height, domains: placedDomains, root: { x: width / 2, y: height - 84 } }
+  return { width, height, domains: placedDomains, crownHeight, baseHeight, folderHeight: 32 + folderExtra, density: density.name,
+    root: { x: width / 2, y: height - (density.name === 'full' ? 77 : density.name === 'tight' ? 17 : 21) } }
 }

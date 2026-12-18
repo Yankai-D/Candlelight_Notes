@@ -26,3 +26,18 @@ test('classified branches retain their labels while large topics unfold all thei
   assert.equal(tree.domains[0].boughs.flatMap(bough => bough.leaves).length, 11);
   assert.equal(tree.height, 645, 'The desktop collection fits the available height without scrolling');
 });
+
+test('a very large collection keeps reachable, distinct folder positions and every original leaf',()=>{
+  const domains=Array.from({length:20},(_,i)=>{
+    const id='folder-'+i, documentIds=Array.from({length:9},(_,j)=>id+'-doc-'+j);
+    return {id,label:'A fairly long folder title '+i,documentIds,topics:[{id,label:'Topic '+i,description:'',documentIds}]};
+  });
+  const tree=layoutTree(domains,620,340);
+  assert.ok(tree.crownHeight>340-tree.baseHeight);
+  assert.ok(tree.folderHeight<tree.baseHeight);
+  assert.deepEqual(tree.domains.flatMap(domain=>domain.boughs.flatMap(branch=>branch.leaves.map(l=>l.id))),domains.flatMap(domain=>domain.documentIds));
+  for(const [index,folder] of tree.domains.entries()){
+    assert.ok(folder.x>=folder.width/2 && folder.x+folder.width/2<=tree.width);
+    for(const other of tree.domains.slice(index+1))assert.ok(folder.y!==other.y || Math.abs(folder.x-other.x)>=(folder.width+other.width)/2);
+  }
+});

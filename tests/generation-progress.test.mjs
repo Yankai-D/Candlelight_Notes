@@ -3,6 +3,17 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { generationProgressStore } from '../server/generation-progress.mjs';
 import { generationSession, observedGeneration } from '../shared/generation-progress.mjs';
+import { generationSummary, analyzeGenerationRun } from '../shared/generation-usage.mjs';
+
+test('an export during an unfinished chapter includes the latest call or audit event',()=>{
+  const record={id:'c1',runId:'run',startedAt:100,request:{action:'generate'},
+    calls:[{startedAt:110,elapsedMs:25},{startedAt:150}],events:[{at:140}]};
+  assert.equal(generationSummary(record).latestAt,150);
+  record.events.push({at:170});
+  assert.equal(analyzeGenerationRun([generationSummary(record)]).latestAt,170);
+  record.finishedAt=180;
+  assert.equal(generationSummary(record).latestAt,180);
+});
 
 test('progress retains only counters, includes retries and missing usage, and expires without evicting active work', () => {
   let now = 1; const store = generationProgressStore({ now: () => now, retentionMs: 10, retained: 1 });

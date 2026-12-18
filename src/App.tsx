@@ -141,6 +141,7 @@ export default function App() {
   const configRef = useRef(config); configRef.current = config
   const modalRef = useRef(modal); modalRef.current = modal
   const importStop = useRef<(()=>void)|null>(null)
+  const backgroundImport = useRef(false)
   const doc = documents.find(d => d.id === activeId)
   const canRegenerate = Boolean(doc?.preparation || doc?.chapters.some(c => c.status === 'ready'))
   const docRef = useRef(doc); docRef.current = doc
@@ -265,16 +266,20 @@ export default function App() {
     const block = anchor?.blockId ? Array.from(section.querySelectorAll<HTMLElement>('[data-block-id]')).find(el => el.dataset.blockId === anchor.blockId) : null
     const target = block || section
     const offset = block ? block.getBoundingClientRect().height * (anchor?.fraction || 0) - 86 : -32
-    const top = Math.max(0, target.getBoundingClientRect().top - article.current.getBoundingClientRect().top + article.current.scrollTop + offset)
+    // A new edition has a currentChapter but no explicit reading destination.
+    // Leave the title and generation controls above chapter one in view.
+    const atStart = !anchor && targetId === doc.chapters[0].id
+    const top = atStart ? 0 : Math.max(0, target.getBoundingClientRect().top - article.current.getBoundingClientRect().top + article.current.scrollTop + offset)
     // A chapter index opens at the heading. Keep that explicit choice while
     // the editors finish mounting, just as for a click in the reading route.
     // Wheel, touch and keyboard input release the navigation normally.
     if (!block) chapterNavigation.current = { id: targetId, top }
+    if (atStart) setProgress(0)
     article.current.scrollTo({ top, behavior: 'instant' })
     const current = doc.chapters.find(c => c.id === targetId) || doc.chapters[0]
     setSourcePosition(sourceAt(current, anchor?.blockId, anchor?.fraction || 0))
     setChapterProgress(0)
-  }, [activeId, editorEpoch, doc])
+  }, [activeId, editorEpoch, doc, view])
   useEffect(() => () => { cancelAnimationFrame(scrollFrame.current); organizationJob.current?.abort() }, [])
   useEffect(() => {
     const current = docRef.current
@@ -324,7 +329,8 @@ export default function App() {
     setSourcePosition({ ...location.source, fraction: Math.round(location.source.fraction * 100) / 100, readingOffset: root.scrollTop })
     setSourceOverride(null)
     if (contextChapter.current && contextChapter.current !== location.chapterId) { setContext(initialContext); contextChapter.current = '' }
-    const anchor = { chapterId: location.chapterId, blockId: location.blockId, fraction: Math.round(location.withinBlock * 100) / 100 }
+    const anchor = root.scrollTop <= 1 && location.chapterId === current.chapters[0].id ? undefined :
+      { chapterId: location.chapterId, blockId: location.blockId, fraction: Math.round(location.withinBlock * 100) / 100 }
     mutate(d => d.currentChapter === location.chapterId && d.currentPage === location.source.page && JSON.stringify(d.readingAnchor) === JSON.stringify(anchor) ? d : ({ ...d, currentChapter: location.chapterId, currentPage: location.source.page, readingAnchor: anchor }), 'position')
   }
   function scheduleReading() {
@@ -386,7 +392,7 @@ export default function App() {
     return material.id
   }
   function showLibrary(next: 'library' | 'tree' = 'library') {
-    if (busy) { notify('请先暂停当前 AI 请求，再返回资料库。'); return }
+    if (busy && !(preparationJob.current && next === 'library')) { notify('请先暂停当前 AI 请求，再切换页面。'); return }
     void readerWrites.flush('navigation').catch(error => { setView('reader'); notify(error.message) })
     restoredDocument.current = ''; setModal(null); setView(next); setShowSidebar(false)
   }
@@ -544,6 +550,9 @@ export default function App() {
     finally { organizationJob.current = null; setOrganizing(false) }
   }
   function switchDocument(id: string, chapterId?: string) {
+    if (preparationJob.current && id === activeRef.current && !chapterId) {
+      setView('reader'); setModal(null); setShowSidebar(false); return
+    }
     if (busy) { notify('请先取消当前 AI 请求，再切换资料。'); return }
     if (!configReady) { notify('正在读取阅读设置，请稍后打开资料。'); return }
     if (docsRef.current.find(document => document.id === id)?.entryType === 'note') { openDocument(id, chapterId); return }
@@ -563,6 +572,7 @@ export default function App() {
     return next
   }
   async function openDocument(id: string, chapterId?: string, mode?: string, readSaved = false) {
+    if (preparationJob.current) { notify('请先完成或暂停当前整理，再切换资料。'); return }
     let target = docsRef.current.find(document => document.id === id)
     if (!target) return
     try {
@@ -731,11 +741,18 @@ export default function App() {
     const session = generationSession((value: GenerationProgressValue) => setGenerationProgress({ key: progressKey, value }))
     let outcome = 'failed'
     try {
+      // Snapshot the membership before any asynchronous reads. Imports during
+      // this run belong to the next task, never to this task's evidence.
+      const members = docsRef.current
+      const folders = collectionRef.current
+      let sources = members
       await readerWrites.flush({id:current.id})
       if (current.entryType !== 'note' && !current.preparation) {
-        const folder = bundleForDocument(collectionRef.current, current.id)
-        if (folder) for (const source of bundleMaterials(docsRef.current, collectionRef.current, folder.id)) {
-          signal.throwIfAborted(); await ensureSourceMaterial(source as LearningDocument)
+        const folder = bundleForDocument(folders, current.id)
+        if (folder) for (const source of bundleMaterials(members, folders, folder.id)) {
+          signal.throwIfAborted()
+          const ready = await ensureSourceMaterial(source as LearningDocument)
+          if (ready !== source) sources = sources.map(d => d.id === ready.id ? ready : d)
         }
         signal.throwIfAborted()
       }
@@ -767,7 +784,7 @@ export default function App() {
         }
       }
       const result = await prepareDocument({ document: current, settings: notebookSettings(current), knowledge, reviewPolicy: 'on-anomaly',
-        sourceContext: current.entryType === 'note' ? undefined : current.preparation ? current.preparation.sourceContext : contextForMaterial(current, docsRef.current, collectionRef.current),
+        sourceContext: current.entryType === 'note' ? undefined : current.preparation ? current.preparation.sourceContext : contextForMaterial(current, sources, folders),
         selectTemplate: async (source: LearningDocument, requestSignal: AbortSignal) => {
           setBusy('正在根据资料内容与学习目标选择模板…')
           const library = await storage.readTemplates()
@@ -948,18 +965,31 @@ export default function App() {
     {modal === 'conflict' && conflictDocument && <ConflictModal document={conflictDocument} onClose={() => setModal(null)} onResolved={finishConflict} />}
     {modal === 'course-style' && <CourseStyleModal configured={config.configured} api={api} onClose={() => setModal(null)} onModel={() => setModal('settings')} onStartup={()=>setModal('startup-settings')} onStorage={()=>setModal('storage-settings')} onNaming={()=>setModal('naming-settings')} />}
     {modal==='choose-reader'&&readingChoice&&<Modal title="选择这次的阅读方式" subtitle={documents.find(d=>d.id===readingChoice.id)?.title} onClose={()=>{setReadingChoice(null);setModal(null)}}><div className="startup-choice">{(['translation','adaptive'] as const).map(mode=><button key={mode} onClick={()=>openDocument(readingChoice.id,readingChoice.chapterId,mode)}><strong>{mode==='translation'?'纯翻译':'适应性讲解'}</strong><span>{notebookStatus(documents.find(d=>d.id===readingChoice.id)?.notebooks?.[mode])} · {mode==='translation'?'忠实保留原文':'按画像与目标展开讲解'}</span></button>)}<p>已有笔记直接打开；未生成的版本会在选定后整理。两份笔记分别保存。</p></div></Modal>}
-    {modal === 'import' && <ImportModal onBusy={(value, stop) => { importStop.current=stop||null; setImporting(value) }} onClose={() => setModal(null)} onComplete={count => { setModal(null); setView('library'); notify(`已保存 ${count} 份资料，未调用模型生成笔记`) }} onImport={async (material, file, directory, relativePath) => {
-      if (busy || preparationJob.current) throw new Error('请先暂停当前整理，再导入其他资料。')
+    {modal === 'import' && <ImportModal onBusy={(value, stop) => {
+      if (value) backgroundImport.current = preparationJob.current
+      importStop.current=stop||null; setImporting(value)
+    }} onClose={() => setModal(null)} onComplete={count => {
+      setModal(null)
+      if (!backgroundImport.current) setView('library')
+      notify(`已保存 ${count} 份资料，未调用模型生成笔记`)
+    }} onImport={async (material, file, directory, relativePath) => {
+      const keepReader = backgroundImport.current || preparationJob.current
+      if (busy && !keepReader) throw new Error('请先完成当前编辑，再导入其他资料。')
       material = ensureNotebooks(upgradeMathDocument(upgradeNoteFormat(repairFormulaDocument(normalizeLearningIntent(material))))) as LearningDocument
-      await readerWrites.flush()
-      const nextDocuments = orderLibraryDocuments([material, ...docsRef.current.filter(document => document.id !== material.id)]) as LearningDocument[]
-      let nextCollection = reconcileCollection(collectionRef.current, nextDocuments, knowledge) as Collection
+      if (keepReader && docsRef.current.some(d => d.id === material.id)) throw new Error('同一份资料正在使用，无法在整理期间覆盖。')
+      if (!keepReader) await readerWrites.flush()
+      const merge = () => orderLibraryDocuments([material, ...docsRef.current.filter(document => document.id !== material.id)]) as LearningDocument[]
+      let nextCollection = reconcileCollection(collectionRef.current, merge(), knowledge) as Collection
       const targetFolder = nextCollection.folders.find(folder => folder.id === importFolderId)
       nextCollection = placeImportedMaterial(nextCollection, material.id, relativePath, targetFolder?.id || null) as Collection
       await storage.importDocument(material, file, directory)
       await saveCollection(nextCollection)
       setLibraryFilter({ folder: targetFolder?.id || 'all', status: 'all', query: '' })
-      docsRef.current = nextDocuments; setDocuments(nextDocuments); setActiveId(material.id); setView('library')
+      // A chapter may have committed during either write. Merge into the
+      // latest library and leave the generating notebook mounted.
+      docsRef.current = merge(); setDocuments(docsRef.current)
+      if (keepReader) return
+      setActiveId(material.id); setView('library')
       activeRef.current = material.id; docRef.current = material
     }} />}
     {modal === 'source' && doc && chapter && <Modal title="回到原文" subtitle={doc.filename} onClose={() => setModal(null)} wide><div className="source-modal-content"><SourceReader documents={documents} document={doc} position={sourceOverride === null ? sourcePosition : { page: sourceOverride, fraction: 0, quote: '', approximate: false }} chapterTitle={chapter.title} expanded /></div></Modal>}

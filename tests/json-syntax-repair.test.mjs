@@ -31,6 +31,18 @@ test('an early brace before a member inside an array is repaired without touchin
 test('ambiguous values, bad escapes, truncation, extra roots and duplicate repaired keys are never guessed or discarded',()=>{
   for(const raw of [String.raw`{"text":"bad \q"}`,String.raw`{"text":"unclosed}`, '{"values":[1 2]}','{"a":1','{"text":"ok"} extra','{"a":1,a":2}','{"a":undefined}',String.raw`{"text":"say "hello" now"}`,'{"a":01}', '{"a":1,} {"b":2}'])assert.equal(repairJSONSyntax(raw),null,raw);
 });
+test('only unambiguous field joins and invalid extra closing math escapes in prose are repaired',()=>{
+  const joined='{"a":"one"second":"two"third":"three"}';
+  assert.deepEqual(JSON.parse(repairJSONSyntax(joined).raw),{a:'one',second:'two',third:'three'});
+  assert.equal(repairJSONSyntax('{"a":"one"a":"two"}'),null);
+  const math=String.raw`{"text":"\\[a^2\\\] and \\(b\\\)"}`;
+  assert.equal(repairJSONSyntax(math),null);
+  const result=repairJSONSyntax(math,{noteText:true});
+  assert.equal(result.edits.length,2);
+  assert.equal(JSON.parse(result.raw).text,String.raw`\[a^2\] and \(b\)`);
+  for(const raw of [math.replace('text','sourceQuote'),String.raw`{"text":"bad \\\]"}`,String.raw`{"text":"\\(bad\\\]"}`])
+    assert.equal(repairJSONSyntax(raw,{noteText:true}),null);
+});
 test('actual malformed chapter repairs all nine missing property quotes, preserves every other byte and passes production validation without a model',async()=>{
   const fixture=JSON.parse(await readFile(new URL('./fixtures/course-json-observed-v1.json',import.meta.url),'utf8'));
   const fixed=repairJSONSyntax(fixture.raw);assert.deepEqual(fixed.edits,fixture.expectedEdits);

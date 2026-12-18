@@ -1,31 +1,41 @@
-# 烛光笔记 Candlelight Notes 0.1.51
+# 烛光笔记 Candlelight Notes 0.1.52
 
-本次 Windows x64 预发布汇集了自 0.1.48 以来的更新。升级前请保存笔记并退出应用。安装包未签名，请核对随附的 SHA-256 校验值。
+Windows x64 预发布版。升级前请保存笔记并退出应用。安装包未签名，建议在运行前核对下方的 SHA-256 校验值。
 
-This Windows x64 prerelease includes changes since 0.1.48. Save your notes and quit the app before upgrading. The installer is unsigned. Verify the download against the accompanying SHA-256 checksum.
+Windows x64 prerelease. Save your notes and quit the app before upgrading. The installer is unsigned. Check its SHA-256 digest below before running it.
 
-## 按章节阅读 / Reading by section
+## 学习树与阅读位置 / Tree layout and reading position
 
-新导入的 PDF 会结合书签、标题编号、字号和正文位置识别章节。摘要和引言可以共用一页，跨页的长章节也能保留为一个阅读节点。没有可靠标题时，阅读路线会把相邻内容归入「正文」。
+资料学习树会根据窗口实际可用高度调整间距和标签。空间不足时，枝叶区可以单独滚动，根部的文件夹和学习画像依然可用。新笔记从页首打开，标题和生成按钮直接可见。已有阅读位置会保留。
 
-Candlelight uses bookmarks, heading numbers, type size and text positions to identify PDF sections. An abstract and introduction can share a page, and a long section can remain a single navigation entry. When no heading is reliable, the reader groups adjacent text under a neutral body heading.
+The materials tree adjusts spacing and labels to the available window height. In short windows, the branches scroll independently so folders and the learner profile stay within reach. New notes open at the top with the title and generation controls visible. Existing reading positions are preserved.
 
-已生成的旧笔记保留正文、小纸条、历史版本和阅读位置。阅读路线会尝试用已有引文定位到段落，无法区分的标题会合并显示。打开旧笔记不会因此重新生成内容。
+## 笔记标题与导入 / Headings and imports
 
-Existing notes retain their text, inline notes, history and reading position. The reading route uses saved quotations to find paragraphs and groups headings when the exact boundary is uncertain. Reopening a note does not regenerate it to apply this change.
+阅读器、PDF 和 Markdown 导出会合并重复的章节标题，包括常见的中英文对应标题。原有正文和批注仍可编辑。PDF 章节识别也会排除部分误识别为附录标题的正文引用。
 
-## 论文讲解的上下文 / Context across sections
+The reader, PDF export and Markdown export consolidate repeated chapter titles, including common English and Chinese equivalents. Existing text and annotations remain editable. PDF outline detection also filters out in-text references that could be mistaken for appendix headings.
 
-适应学习的长文模板会参考文章结构、开篇问题、上一章结尾和相关前文。程序在本机选取短片段，随本章的生成请求发送给所选模型。此步骤会增加少量输入，不单独调用模型。引文仍须来自本章原文。纯翻译保持独立。
+生成笔记时可以继续导入单份或多份本地资料。导入本身不会调用模型，新加入的文件也不会改变当前任务引用的资料范围。
 
-The adaptive narrative template can use the outline, opening question, previous section’s ending and relevant earlier passages. The app selects short excerpts locally and sends them to the configured model with the current request. This adds some input tokens without a separate planning call. Quotations still require evidence from the current section. Translation stays independent.
+Import one or more local files while a note is being generated. Importing files makes no model calls and leaves the current task's source selection unchanged.
 
-## 资料命名与生成记录 / Naming and generation records
+## 生成恢复 / Generation recovery
 
-已生成笔记的资料支持自动命名，可在设置中批量处理。阅读器右上角的生成记录可按整次任务导出分析，便于查看各阶段的用量、重试和恢复情况。
+程序会在本机修复可明确判断的格式错误，已通过校验的局部修订可以保留，只请求补齐遗漏的段落。证据编号与手抄引文或页码发生冲突时，系统会单独复核原文。进行中任务的导出记录会显示最近的请求或事件时间。
 
-Materials with generated notes support automatic naming, including a batch action in Settings. From the upper-right corner of the reader, export the full generation run to inspect usage, retries and recovery by stage.
+The app repairs unambiguous formatting errors locally. When a revision omits a paragraph, it can retain validated edits and request only the missing change. Conflicting evidence identifiers, quotations or page numbers trigger an independent source check. Exports of active runs now reflect the latest request or event.
 
-公开版附带三份已署名的 OpenIntro 描述性统计选编，不含个人资料、笔记或 API Key。详见[致谢与许可](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.51/ACKNOWLEDGEMENTS.md)。
+## 验证与致谢 / Verification and credits
 
-The public build includes three credited OpenIntro descriptive statistics selections. It excludes personal materials, notes and API keys. See [Acknowledgements and licenses](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.51/ACKNOWLEDGEMENTS.md).
+本版通过 278 项针对性自动化测试和 9 项桌面检查。从安装包提取的 36 个文件均与测试副本逐字节一致。验证使用了隔离环境，未调用真实模型。
+
+This build passed 278 targeted automated tests and 9 desktop checks. All 36 files extracted from the installer matched the tested application byte for byte. Verification used an isolated environment without live model calls.
+
+公开版仅附带三份已署名的 OpenIntro 描述性统计选编，不含个人资料、笔记或 API Key。详见[致谢与许可](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.52/ACKNOWLEDGEMENTS.md)。
+
+The public build includes three credited OpenIntro descriptive statistics selections. It excludes personal materials, notes and API keys. See [Acknowledgements and licenses](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.52/ACKNOWLEDGEMENTS.md).
+
+**安装包校验值 / Installer SHA-256**
+
+`e9b7b1a466c15352795e400338ebe2061d0dfebb082eed6c5440d0cc242fc235`

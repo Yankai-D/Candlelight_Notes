@@ -357,13 +357,15 @@ export async function runStage(options) {
       // Return control to the owner of the source, never to a verdict editor.
       if (error.code === 'REVIEW_EVIDENCE_GAP') await block('missing-evidence', error);
       const budget = remaining(runtime);
-      const syntax=repairJSONSyntax(raw);
+      const syntax=repairJSONSyntax(raw,{noteText:['generate','note-review-patch','rewrite','explain','style'].includes(stage)});
       if(syntax && budget.recoveries>0 && recoveries<runtime.limits.perStage){
         signal?.throwIfAborted();
         const previousDigest=candidateDigest(raw);
         runtime.journal.recoveries++;recoveries++;
         entry.history.push({signature:hash({raw,failure}),constraint:constraintSignature(failure),candidateDigest:previousDigest,
-          strategy:'syntax-patch',cause:'Only JSON structural punctuation changed; all value tokens remain exact.',failure});
+          strategy:'syntax-patch',cause:syntax.edits.some(e=>e.reason==='extra-math-delimiter-escape')
+            ? 'Corrected an invalid escape on a paired closing math delimiter in note text.'
+            : 'Only JSON structural punctuation changed; all value tokens remain exact.',failure});
         entry.history=entry.history.slice(-12);
         entry.syntaxRepairs=[...(entry.syntaxRepairs||[]),{protocol:syntax.protocol,before:previousDigest,after:candidateDigest(syntax.raw),edits:syntax.edits}].slice(-12);
         raw=syntax.raw;entry.raw=raw;entry.status='produced';await checkpoint(runtime);
@@ -392,7 +394,10 @@ export async function runStage(options) {
     let malformedJSON=false;try{JSON.parse(wire(raw));}catch{malformedJSON=true;}
     const localFirst = options.preferLocalRecovery || malformedJSON && escapeInventory(wire(raw)).sequences.length>0 || failure.issues.some(issue => issue.path?.length)
       && (wire(raw).length > 12000 || messages.reduce((size, message) => size + message.content.length, 0) > 24000);
-    let plan = recoveries === 0 && !entry.history.length && !localFirst
+    // The owner may have a validated partial result and know exactly which
+    // subtask remains. Try it once before asking a planner to rediscover it.
+    const direct = entry.history.every(item=>item.strategy==='syntax-patch') && options.firstRecovery?.(validationError);
+    let plan = direct && strategies.includes(direct.strategy) ? direct : recoveries === 0 && !entry.history.length && !localFirst
       ? { strategy: 'repair', instruction: '定位并修复校验指出的问题，保留其他已经有效的结果。', cause: '首次按当前步骤的完整约束进行定向恢复。' }
       : budget.calls < 2
         ? { strategy: fallback || 'stop', reason: 'no-progress', cause: '剩余调用留给恢复执行，不再单独消耗一次诊断调用。',

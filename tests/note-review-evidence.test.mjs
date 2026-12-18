@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemo } from '../src/demo.ts';
 import { buildMessages, runModel, validateResult } from '../server/harness.mjs';
-import { buildNoteReview, validateNoteReview } from '../server/note-review.mjs';
+import { buildNoteReview, normalizeReviewProtocol, validateNoteReview } from '../server/note-review.mjs';
 import { reviewEvidence, applyReviewEvidenceRepair } from '../server/review-evidence.mjs';
 import { startWorkflow, workflowRequest } from '../shared/workflow-review.mjs';
 import { preparationErrors } from '../shared/note-recovery.mjs';
@@ -33,6 +33,93 @@ function findingReview(context, revise = true) {
 }
 const response = value => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(value) } }] }));
 const config = { baseUrl: 'https://api.deepseek.com', model: 'test-only', apiKey: 'test-only' };
+
+test('broken review separators and redundant glyph transcriptions go directly to an independent evidence check', async()=>{
+  const {request,raw}=fixture(), sequence=[],events=[];
+  const result=JSON.parse(await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body), context=JSON.parse(messages[1].content);
+    const system=messages[0].content;
+    if(system.startsWith('note-self-review-v1')){
+      sequence.push('review');
+      if(context.revisionReview)return response(findingReview(context,false));
+      const review=findingReview(context);
+      Object.assign(review.findings[0],{sourceQuote:'Incorrect hand transcription.',sourcePages:[213]});
+      const content=JSON.stringify(review).replace(',"sourceQuote":','sourceQuote":').replace(',"sourcePages":','sourcePages":');
+      return Response.json({choices:[{finish_reason:'stop',message:{content}}]});
+    }
+    const audit=confirmedAudit(messages);
+    if(audit){
+      sequence.push('audit');
+      assert.deepEqual(context.review.verifyEvidence,['f1']);
+      assert.equal(context.review.findings[0].sourceQuote,sourceText);
+      assert.deepEqual(context.review.findings[0].sourcePages,[31]);
+      const d=audit.decisions[0];
+      d.verdict='refine';d.refinement={problem:'定义颠倒。',instruction:'更正拒绝的方向。',sourceEvidenceIds:d.sourceEvidenceIds};
+      return response(audit);
+    }
+    if(system.startsWith('note-review-patch-v1')){
+      sequence.push('revise');
+      assert.equal(context.review.findings[0].sourceQuote,sourceText);
+      return response({candidateDigest:context.binding,edits:[{...raw.blocks[0],findingId:'f1',text:'第一类错误是拒绝真实的零假设。'}]});
+    }
+    assert.ok(!system.startsWith('execution-recovery-plan-v1'));
+    sequence.push('generate');return response(raw);
+  },{action:'generate',onCompletion:event=>events.push(event)}));
+  assert.deepEqual(sequence,['generate','review','audit','revise','review']);
+  assert.ok(events.some(e=>e.strategy==='syntax-patch'));
+  assert.equal(result.blocks[0].text,'第一类错误是拒绝真实的零假设。');
+});
+
+test('only a unique actual change can tie a new clarity defect to a resolved factual edit',()=>{
+  const {request}=fixture();
+  const prior={findings:[{id:'f1',dimension:'grounding'}],changeMap:[{findingId:'f1',currentIndices:[0]}]};
+  const issue={id:'f2',priorFindingId:'f1',dimension:'clarity',target:{type:'replace',index:0},
+    sourceEvidenceIds:['S1'],noteEvidenceId:'B1',problem:'修订后的定义缺少判断条件。'};
+  const review={verdict:'revise',resolutions:[{findingId:'f1',status:'resolved'}],findings:[issue]};
+  const normalized=normalizeReviewProtocol(request,review,prior).value;
+  assert.deepEqual(normalized.findings[0].introducedBy,['f1']);
+  assert.equal(normalized.findings[0].priorFindingId,undefined);
+  assert.ok(normalized.findings[0].instruction.includes(issue.problem));
+  assert.deepEqual(normalized.resolutions,review.resolutions);
+  for(const changeMap of [[{findingId:'f1',currentIndices:[1]}],[...prior.changeMap,{findingId:'f3',currentIndices:[0]}]]){
+    const finding=normalizeReviewProtocol(request,review,{...prior,changeMap}).value.findings[0];
+    assert.equal(finding.introducedBy,undefined);
+    assert.equal(finding.priorFindingId,'f1');
+  }
+});
+
+test('a partial edit keeps valid work, asks only for the missing target and rechecks the combined result',async()=>{
+  const {request,raw}=fixture(),targets=[];
+  const corrected=['第一类错误是拒绝真实的零假设。','控制错误率需要指定比较范围。'];
+  const result=JSON.parse(await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body),ctx=JSON.parse(messages[1].content),system=messages[0].content;
+    if(system.startsWith('note-self-review-v1')){
+      if(ctx.revisionReview){
+        assert.deepEqual(ctx.blocks.map(b=>b.text),corrected);
+        return response(findingReview(ctx,false));
+      }
+      const review=findingReview(ctx);
+      review.findings.push({...review.findings[0],id:'f2',target:{type:'replace',index:1},
+        noteEvidenceId:ctx.blocks[1].evidenceId,problem:'范围不明确。',instruction:'明确比较范围。'});
+      return response(review);
+    }
+    const audit=confirmedAudit(messages);
+    if(audit){audit.decisions[0].refinement=null;return response(audit);}
+    if(system.startsWith('note-review-patch-v1')){
+      targets.push(ctx.review.findings.map(f=>f.id));
+      const i=targets.length-1;
+      const part={candidateDigest:ctx.binding,invalid:null,edits:[{...raw.blocks[i],findingId:'f'+(i+1),text:corrected[i]}]};
+      if (i) return response(part);
+      // Both a wire typo and an omitted target must be handled in one pass.
+      const content=JSON.stringify(part).replace(',"invalid":','invalid":');
+      return Response.json({choices:[{finish_reason:'stop',message:{content}}]});
+    }
+    assert.ok(!system.startsWith('execution-recovery-plan-v1'));
+    return response(raw);
+  },{action:'generate'}));
+  assert.deepEqual(targets,[['f1','f2'],['f2']]);
+  assert.deepEqual(result.blocks.map(b=>b.text),corrected);
+});
 
 test('review evidence preserves complete PDF text, glyphs and distinct cross-file source IDs', () => {
   const { request } = fixture();

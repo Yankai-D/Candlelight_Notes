@@ -41,6 +41,33 @@ try {
   await page.waitForSelector('.generation-progress');await page.click('.generation-progress summary');
   await page.waitForFunction(()=>document.querySelector('.generation-progress')?.textContent.includes('2 次调用'));
   assert.ok(held);assert.equal(calls.filter(c=>c.path==='/api/edit').length,2);
+  assert.ok(await page.$eval('.article-scroll',root=>{
+    const top=root.getBoundingClientRect().top;
+    return root.scrollTop===0&&['.preparation-banner','.article-title'].every(selector=>root.querySelector(selector).getBoundingClientRect().top>=top);
+  }),'A new notebook opens above the generation banner and title');
+  const addFiles=async names=>{
+    await page.click('[aria-label="导入学习资料"]');
+    await page.waitForSelector('dialog input[type=file][accept]');
+    await page.$eval('dialog input[type=file][accept]',(input,names)=>{
+      const transfer=new DataTransfer();
+      for(const name of names) transfer.items.add(new File(['Added while generating.'],name+'.txt',{type:'text/plain'}));
+      input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+    },names);
+    await page.waitForSelector('dialog .modal-actions button.primary:enabled');
+    await page.click('dialog .modal-actions button.primary');
+    await page.waitForSelector('dialog',{hidden:true,timeout:8000});
+  };
+  await addFiles(['并行导入']);
+  assert.equal(await page.$eval('.article-title',el=>el.textContent),'进度测试');
+  await page.click('[aria-label="资料库"]');
+  await page.waitForSelector('[aria-label="打开 并行导入"]');
+  await addFiles(['批量甲','批量乙']);
+  await page.waitForSelector('[aria-label="打开 批量乙"]');
+  await page.click('[aria-label="学习工作台"]');
+  await page.waitForSelector('.generation-progress');
+  assert.equal(await page.$eval('.article-title',el=>el.textContent),'进度测试');
+  assert.equal(calls.filter(c=>c.path==='/api/edit').length,2);
+  if(!await page.$('.generation-progress[open]'))await page.click('.generation-progress summary');
   pollingFailure=true;
   await page.waitForFunction(()=>document.querySelector('.generation-progress')?.textContent.includes('进度暂不可用'));
   assert.equal(calls.filter(c=>c.path==='/api/edit').length,2,'Status failure cannot replay generation');
@@ -58,8 +85,12 @@ try {
   await page.screenshot({path:`${output}/progress-mobile.png`});
   await page.setViewport({width:1440,height:900});
   const done={...snapshots.get(held.body.progressId),state:'complete',updatedAt:Date.now(),reportedCalls:2,inputTokens:300,outputTokens:120,stages:[{stage:'generate',requests:1,reportedCalls:1,inputTokens:200,outputTokens:80},{stage:'note-review',requests:1,reportedCalls:1,inputTokens:100,outputTokens:40}]};
-  await held.json({result:validateResult(held.body,{summary:'离线生成',blocks:[{type:'paragraph',text:'完整保存的测试笔记。',sourcePages:[1]}]}),workflow:mockWorkflowReceipt(held.body),progress:done});held=null;
+  const title=documents[0].chapters[0].title;
+  await held.json({result:validateResult(held.body,{summary:'离线生成',blocks:[{type:'heading',text:title,sourcePages:[1]},{type:'paragraph',text:'完整保存的测试笔记。',sourcePages:[1]}]}),workflow:mockWorkflowReceipt(held.body),progress:done});held=null;
   await page.waitForFunction(()=>document.querySelector('.generation-progress')?.textContent.includes('本次处理完成'));
+  await page.waitForSelector('.flow-body-heading .note-prose h2[contenteditable], .flow-body-heading .note-prose[contenteditable="true"] h2',{timeout:5000});
+  assert.deepEqual(await page.$$eval('.flow-chapter h2',nodes=>nodes.map(node=>node.textContent)),[title]);
+  assert.ok(await page.$('.flow-chapter .chapter-source-link'));
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/3 次调用/);
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/400/);
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/已完成 1\/1 章/);

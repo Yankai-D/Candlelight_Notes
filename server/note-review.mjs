@@ -48,7 +48,10 @@ function withReviewContract(messages, revisionReview) {
   messages[1].content = JSON.stringify({ source: context.source, ...context });
   messages[0].content += '\n' + editCapabilities + '\nsettledIssues 是本章已核查问题的状态，已解决或已驳回的意见不得仅换措辞再次提出。实际新事实错误仍须给出证据。';
   if (revisionReview) messages[0].content += `\n增量复查 review-followup-v2：这是对实际修改的验收。resolutions 对 revisionReview.findings 每项恰好一次返回 {findingId,status:"resolved|unresolved",reason}，说明实际变化是否满足原要求。unresolved 的当前 finding 必须携带 priorFindingId 对应旧编号；已经解决就关闭，不能把同义改写当新问题。修复新引入的回归以 introducedBy:[旧findingId] 指明是哪次修改导致，problem 说明因果；与修改无关、未改段落的新文风意见不进入修订。初审漏掉的实质事实错误仍可提出，必须有来源证据，不能假冒回归。删除后用 changeMap 的空 currentIndices 判断是否已去除冗余，同时检查必要内容是否保留；合并后核验所有原块的独有信息。持续未解的问题要重新判断操作与目标范围，需要合并就明确 merge，不反复换词。全部原问题解决且无真实回归则 accept，不临时加任务。`;
-  const wireSchema = reviewSchema.omit({ checks: true });
+  // Retain legacy quotes at the decoder, never request two incompatible
+  // representations of the same evidence in the provider's JSON schema.
+  const wireFinding = reviewSchema.shape.findings.element.omit({ sourceQuote:true, sourcePages:true, noteQuote:true });
+  const wireSchema = reviewSchema.omit({ checks: true }).extend({findings:z.array(wireFinding).max(8)});
   messages[0].content += '\n' + reviewContextPrompt;
   if (!context.contextScope.focused) messages[0].content += '\n当前 source 已给出本片段全部证据。只核对本片段，不能以其他片段的写作记录作为来源。缺少必要证据时返回 blocked 并指出具体缺口，不可使用 needsContext 或在无法核实的情况下给出 accept。';
   if (revisionReview) {
@@ -149,10 +152,39 @@ export function applyReviewPatch(candidate, review, raw) {
 
 export function normalizeReviewProtocol(request, raw, previous) {
   const value = structuredClone(typeof raw === 'string' ? JSON.parse(raw) : raw), normalizations = [];
+  if (Array.isArray(value?.resolutions) && typeof value.resolutionsNote === 'string' && value.resolutionsNote.length <= 1200) {
+    if (!value.summary) value.summary = value.resolutionsNote;
+    delete value.resolutionsNote;
+    normalizations.push({kind:'resolution-comment'});
+  }
   if (value?.verdict !== 'revise' || !Array.isArray(value.findings)) return { value, normalizations };
   linkUnresolvedFindings(value, previous, normalizations);
-  const source = reviewEvidence(request).source;
+  const {source,byId} = reviewEvidence(request);
   for (const finding of value.findings) {
+    // A concrete, bounded criticism can be replayed as the writing task.
+    // Never invent a replacement fact or infer that a defect was resolved.
+    if (previous && finding?.instruction === undefined && typeof finding?.problem==='string' &&
+        finding.problem.trim() && finding.noteEvidenceId && finding.sourceEvidenceIds?.length) {
+      finding.instruction = '只修正本段中经复核成立的问题，保留其余论述。' + finding.problem;
+      normalizations.push({kind:'instruction-from-problem',findingId:finding.id});
+    }
+    // A new clarity issue can refer to a rewritten paragraph. Bind it only
+    // to a unique actual change, never to an untouched paragraph or a reused
+    // finding number. Keep the explicit resolution of the old factual issue.
+    if (finding?.dimension==='clarity' && finding.target?.type==='replace' && !finding.introducedBy &&
+        finding.noteEvidenceId && finding.sourceEvidenceIds?.length && Array.isArray(value.resolutions) && previous?.changeMap) {
+      const changes = previous.changeMap.filter(c=>c.currentIndices.includes(finding.target.index));
+      const id = changes.length===1 && changes[0].findingId;
+      const prior = id && previous.findings.find(f=>f.id===id);
+      const resolved = value.resolutions.some(r=>r?.findingId===id && r.status==='resolved');
+      const sibling = value.findings.some(f=>f!==finding && f?.priorFindingId===id && f.target?.index===finding.target.index);
+      if (prior && prior.dimension!=='clarity' && ((!finding.priorFindingId && sibling) ||
+          (finding.priorFindingId===id && resolved))) {
+        delete finding.priorFindingId;
+        finding.introducedBy=[id];
+        normalizations.push({kind:'verify-changed-paragraph',findingId:finding.id});
+      }
+    }
     if (Array.isArray(finding?.sourceEvidenceIds)) finding.sourceEvidenceIds = finding.sourceEvidenceIds.map(id => {
       if (!Number.isInteger(id)) return id;
       const page = source.find(page => page.number === id);
@@ -160,6 +192,20 @@ export function normalizeReviewProtocol(request, raw, previous) {
       normalizations.push({ findingId: finding.id, kind: 'sole-page-excerpt', page: id });
       return page.excerpts[0].id;
     });
+    // Excerpt IDs bind to exact bytes in this request. Legacy models also
+    // copy OCR text and page numbers, sometimes inconsistently. Flag the
+    // conflict for the independent auditor, never silently approve a claim.
+    const ids = finding?.sourceEvidenceIds;
+    if (Array.isArray(ids) && ids.length && ids.length <= 8 && new Set(ids).size === ids.length &&
+        ids.every(id => byId.has(id)) && (finding.sourcePages?.length || finding.sourceQuote) &&
+        Array.isArray(finding.sourcePages ?? []) && typeof (finding.sourceQuote ?? '') === 'string') {
+      try { resolveReviewEvidence({sourcePages:[], ...finding}, {byId}); }
+      catch (error) {
+        if (error.code !== 'REVIEW_EVIDENCE_INVALID') throw error;
+        normalizations.push({kind:'verify-excerpt-binding',findingId:finding.id});
+        delete finding.sourcePages; delete finding.sourceQuote;
+      }
+    }
     const check = Array.isArray(value.checks) && value.checks.find(check => check?.dimension === finding?.dimension);
     if (finding?.id && check?.status === 'pass') {
       check.status = 'issue'; // Escalate an explicit finding; never turn an issue into a pass.
@@ -203,6 +249,8 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
           review = validateReviewScope(validateNoteReview(scoped, value, normalized.value), scope);
           if (review.verdict === 'blocked') return missingEvidence(review.summary);
           review = validateFollowup(review, revisionReview);
+          const conflicts = normalized.normalizations.filter(n=>n.kind==='verify-excerpt-binding').map(n=>n.findingId);
+          if (conflicts.length) review.verifyEvidence = conflicts;
           if (review.findings.length && review.findings.every(f => f.target.type === 'delete'))
             validate(applyRevision(value, review, { candidateDigest: digest(value), edits: revisionGroups(review).map(f => ({ findingId: f.id, type: 'delete' })) }).candidate);
         }
@@ -224,6 +272,7 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
     return result.value;
   };
   const auditAdvice = async (value, review, allowPartition = true, full = false) => {
+    if (review.verifyEvidence?.length) full = true;
     const scope = reviewContext(request, value, { findings: review.findings, full }), scoped = scopedReviewRequest(request, scope);
     const check = raw => {
       const expansion = checkReviewContextRequest(raw, value, scope);
@@ -233,7 +282,9 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
         result.audit.decisions.filter(d => d.verdict === 'uncertain').map(d => ({ path: ['decisions', d.findingId], message: d.reason })));
       return result;
     };
-    const result = await runStage({ stage: 'note-review-audit', messages: buildReviewAudit(request, value, review, { settledIssues: ledger.context(), lastRevision }, scope), complete, signal, validate: check,
+    const auditMessages = buildReviewAudit(request, value, review, { settledIssues: ledger.context(), lastRevision }, scope);
+    if (review.verifyEvidence?.length) auditMessages[0].content += '\nreview.verifyEvidence 中的问题存在冲突的手抄页码或引文。逐项回到 source 独立选取真正支持判断的片段 ID，不能照抄初审的定位。若依据不足须说明缺口。';
+    const result = await runStage({ stage: 'note-review-audit', messages: auditMessages, complete, signal, validate: check,
       ...(allowPartition && review.findings.length > 1 ? { partition: async () => {
         const decisions = [];
         for (const finding of review.findings) {
@@ -254,11 +305,12 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
   };
   const revise = async (value, review, allowPartition = true, focused = true) => {
     const groups = revisionGroups(review);
+    let partial;
     const writingContext = revisionContext(request, value, review, focused);
     const reduced = writingContext.contextScope.focused;
     const apply = raw => {
       const applied = applyRevision(value, review, raw), revised = validate(applied.candidate);
-      if (digest(revised) === digest(value)) throw executionIssue('修订没有改变待修正内容。根据已确认问题修正指定段落，不返回原候选。');
+      if (digest(revised) === digest(value)) throw Object.assign(executionIssue('修订没有改变待修正内容。根据已确认问题修正指定段落，不返回原候选。'), {unchanged:true});
       return { ...applied, candidate: revised };
     };
     if (groups.every(g => g.target.type === 'delete')) {
@@ -289,18 +341,40 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
     messages[1].content = JSON.stringify({ source: patchContext.source, ...patchContext });
     const result = await runStage({ stage: 'note-review-patch', messages: withOutputContract(messages, reduced ? revisionOutputSchema : revisionEditsSchema), complete, signal,
       preferLocalRecovery: true,
+      firstRecovery: error => {
+        if (partial) return {strategy:'partition',cause:'已核对部分修订，仅补齐缺失目标。'};
+        if (error.unchanged) return {strategy:'repair',cause:'修订与原稿一致。',instruction:'逐项对照目标原句和 instruction，直接给出实际修改后的正文，不复制原句。'};
+      },
       validate: raw => {
+        partial = undefined;
         const decoded = typeof raw === 'string' ? JSON.parse(raw) : raw;
         if (decoded?.needsContext) {
           const expansion = revisionContextRequestSchema.parse(decoded);
           if (!reduced || expansion.candidateDigest !== digest(value)) throw executionIssue('完整当前来源已提供，或上下文请求版本不符；不能重复申请同一资料。');
           return expansion;
         }
-        return apply(raw);
+        if (decoded?.invalid === null && Array.isArray(decoded.edits)) delete decoded.invalid;
+        try { return apply(decoded); }
+        catch (error) {
+          if (allowPartition && error.code === 'REVISION_TARGETS' && error.issues.every(i=>i.code==='MISSING_REVISION_TARGET')) {
+            const missing = new Set(error.issues.map(i=>i.expected.findingId));
+            const existing = groups.filter(g=>!missing.has(g.id));
+            if (existing.length) {
+              const subset={ ...review, findings:existing.flatMap(g=>g.relatedFindings) };
+              try {
+                const applied = applyRevision(value,subset,decoded);
+                if (digest(validate(applied.candidate))!==digest(value))
+                  partial = {missing,changes:applied.patch.changes};
+              } catch { /* Invalid partials still need the regular recovery path. */ }
+            }
+          }
+          throw error;
+        }
       },
       ...(allowPartition && groups.length > 1 ? { partition: async () => {
-        const changes = [];
+        const changes = [...(partial?.changes || [])];
         for (const group of groups) {
+          if (partial && !partial.missing.has(group.id)) continue;
           const one = await revise(value, { ...review, findings: group.relatedFindings }, false);
           changes.push(...one.patch.changes);
         }

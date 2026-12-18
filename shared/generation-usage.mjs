@@ -40,6 +40,9 @@ export function generationSummary(record) {
     id: record.id, documentId: record.documentId, runId, action: request.action, notebookId: request.notebookId,
     chapterId: request.chapterId, chapterTitle: request.action === 'bundle-plan' ? '整理规划' : chapter?.title,
     startedAt: record.startedAt, finishedAt: record.finishedAt, status: record.status, model: record.model,
+    latestAt: record.finishedAt || Math.max(
+      calls.reduce((time,c)=>Math.max(time,(c.startedAt || 0)+(c.elapsedMs || 0)),record.startedAt),
+      events.reduce((time,e)=>Math.max(time,e.at || 0),record.startedAt)),
     revision: request.revision, attempt: workflow?.attempt, completedChapters: workflow?.completedChapters,
     totalChapters: workflow?.totalChapters, resumedFrom: record.resumedFrom,
     calls: calls.length, repairs: events.filter(event => event.repair).length,
@@ -80,7 +83,7 @@ export function analyzeGenerationRun(rows) {
   const stageUsage = [...stages.values()].sort((a,b) => b.inputTokens - a.inputTokens);
   for (const stage of stageUsage) stage.inputShare = totals.inputTokens && stage.completions ? stage.inputTokens / totals.inputTokens : null;
   return { ...totals, unreportedCalls: Math.max(0, totals.calls - totals.reportedCalls),
-    startedAt: timeline[0]?.startedAt, latestAt: timeline.reduce((last, row) => Math.max(last, row.finishedAt || row.startedAt), 0),
+    startedAt: timeline[0]?.startedAt, latestAt: timeline.reduce((last, row) => Math.max(last, row.latestAt || row.finishedAt || row.startedAt), 0),
     stageUsage, chapters: [...chapters.values()], warnings: [...gaps], timeline };
 }
 

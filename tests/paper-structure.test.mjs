@@ -36,6 +36,9 @@ test('identify genuine headings, ignore contents, equation numbers, numbered tab
   const styled = pages('A Paper\nLoss Landscapes\nA long section that explains the first topic in detail.\nFigure 1\nA short label',
     'Robust Features\nA second section describing the second topic in detail.');
   assert.deepEqual(titles(pdfSections(styled,[],[[20,14,10,14,10],[14,10]])),['Loss Landscapes','Robust Features']);
+  const withCrossReferences=pages('1   University of Example\nA BSTRACT\nResearch question.\n1   I NTRODUCTION\nOur results follow from',
+    'Appendix A.1. We then apply the construction again and conclude. We\ncompare two cases.\n2   R ESULTS\nAnalysis.');
+  assert.deepEqual(titles(pdfSections(withCrossReferences)),['ABSTRACT','1 INTRODUCTION','2 RESULTS']);
 });
 
 test('bookmark positions on the same page and a long chapter keep all text and one logical chapter',()=>{
@@ -96,6 +99,24 @@ test('long legacy sections retain one stop across editors and preserve individua
   assert.deepEqual(titles(view.route),['1 Introduction','参考文献 · 第 7 页']);
   assert.deepEqual(routePosition(view.route,1,doc.chapters[1],undefined,0.5),{index:0,progress:0.75});
   assert.equal(routePosition(view.route,2,doc.chapters[2],undefined,0.5).index,1);
+});
+
+test('a legacy in-sentence appendix reference shares the preceding route without merging editors',()=>{
+  const doc=book(), text='4 Results\nThe claim is proved in\nAppendix A.1. We then compare the estimators.\nNext paragraph.';
+  const start=text.indexOf('Appendix'), [original]=doc.chapters;
+  doc.pages=pages(text);
+  doc.chapters=[
+    {...original,title:'4 Results',sourcePages:[1],sourceSpan:{start:0,end:start}},
+    {...original,id:'old',title:'Appendix A.1. We then compare the estimators.',sourcePages:[1],sourceSpan:{start,end:text.length}},
+  ];
+  const saved=structuredClone(doc), view=legacyPaperRoute(doc,legacySections(doc));
+  assert.deepEqual(titles(view.route),['4 Results']);
+  assert.equal(view.chapters[1].id,'old');
+  assert.equal(view.chapters[1].title,'4 Results · 续');
+  assert.deepEqual(routePosition(view.route,1,view.chapters[1],null,0.5),{index:0,progress:0.75});
+  assert.deepEqual(doc,saved);
+  doc.pages=pages(text.replace(' in\n','.\n\n\n'));
+  assert.equal(legacySections(doc),undefined);
 });
 
 test('a narrative chapter sees the reason for the work, the prior transition and a related earlier idea in one request',async()=>{

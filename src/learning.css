@@ -1,3 +1,6 @@
+.flow-body-heading .flow-chapter-heading { margin-bottom: 0; align-items: center; }
+.flow-body-heading .flow-chapter-heading > div:empty { border-bottom: 1px solid var(--line); }
+.flow-body-heading .note-prose > :is(h2,h3,p):first-child { margin: 8px 0 24px; font: 600 clamp(22px, 3vw, 25px)/1.6 var(--serif); overflow-wrap: anywhere; }
 .note-prose .source-figure{display:block;box-sizing:border-box;margin:1.5em auto 1.8em;padding:0;max-width:100%;break-inside:avoid;white-space:normal;text-align:center;user-select:none}
 .note-prose .source-figure img{display:block;max-width:100%;max-height:650px;padding:12px;box-sizing:border-box;margin:0 auto;border-radius:8px;background:white;border:1px solid #88937b35;object-fit:contain}
 .note-prose .source-figure figcaption{margin:.8em auto 0;max-width:90%;color:inherit;font:500 .84em/1.7 var(--serif);overflow-wrap:anywhere}

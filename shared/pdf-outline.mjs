@@ -28,7 +28,8 @@ const endMatter = /^(?:references|bibliography|参考文献|appendix|appendices|
 const contents = /^(?:contents|tableofcontents|目录)$/u;
 const notHeading = /(?:[.。…·]{3,}\s*\d*|[。；;!?！？,，]|[a-z]\.)$|https?:|arxiv:|[=≤≥∑∫%]|^\d+\s*[:/]/iu;
 const numeral = /^(?:(\d{1,3})(?:[.、．]\s*|\s+)|([IVX]{1,5})[.、]?\s+|([一二三四五六七八九十百]+)、\s*|((?:第[一二三四五六七八九十百\d]+[章篇])|(?:Chapter\s+\d+))[\s:：.]*)[\p{L}]/u;
-const appendix = /^(?:appendix\s+[A-Z\d]|附录\s*[A-Z\d])(?:[.:：、\s]|$)/iu;
+// A cross-reference ("Appendix A.1. We then ...") isn't an appendix heading.
+const appendix = /^(?:appendix\s+[A-Z\d]|附录\s*[A-Z\d])(?:[.](?!\d)|[:：、\s]|$)/iu;
 
 function clean(line) {
   // Small caps often arrive as "I NTRODUCTION" or "M ODEL   A RCHITECTURE".
@@ -100,6 +101,7 @@ function detect(pages, bookmarks, heights) {
   const used = new Set(), starts = [];
   let lastNumber = 0, inReferences = false, dotted = false, spaced = false, letter = 65;
   const hasHeadingSize = candidates.some(row => row.number === 1 && row.size > bodySize);
+  const abstract = candidates.find(row => row.page === 1 && /^(abstract|摘要)$/u.test(row.k));
   // Unnumbered section titles must share a distinct, recurring display size.
   // Do not promote every bold subheading in an already numbered paper.
   const displaySize = !bookmarks.length && !candidates.some(r => r.numbered && r.size >= bodySize) &&
@@ -108,6 +110,9 @@ function detect(pages, bookmarks, heights) {
   for (const row of candidates) {
     const { title, page, k, number } = row;
     if (paired?.page === page && paired.pairedOffset === row.offset) continue;
+    // Numbered author affiliations above an abstract must not consume the
+    // introduction's section number, even in stored text without font sizes.
+    if (page===1 && abstract && row.offset < abstract.offset && number) continue;
     if (used.has(k) || row.edge && repeats.get(k) >= 3) continue;
     const larger = row.size > bodySize;
     const explicit = named.test(k) || appendix.test(title) || /^(?:第.+[章篇]|Chapter\s+\d+)/u.test(title) ||
