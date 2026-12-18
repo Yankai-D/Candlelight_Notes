@@ -144,11 +144,35 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(document.title.toWellFormed() + '.pdf'), 'Cache-Control': 'no-store' });
         res.end(buffer); return;
       }
-      if (path === '/api/config' && req.method === 'GET') return send(res, 200, { ...settings.publicConfig(), token, workspaceToken, generationProgressVersion: 1, fileStorage: process.env.READING_TREE_FILE_STORAGE !== '0' });
+      if (path === '/api/config' && req.method === 'GET') return send(res, 200, { ...settings.publicConfig(), token, workspaceToken, generationProgressVersion: 1, noteNamingVersion: 1, fileStorage: process.env.READING_TREE_FILE_STORAGE !== '0' });
       if (path === '/api/generation-progress' && req.method === 'POST') {
         const input = z.object({ id: progressIdSchema, workspaceToken: z.string().optional() }).strict().parse(await body(req, 2048));
         if (input.workspaceToken && input.workspaceToken !== workspaceToken) return send(res, 409, { error: '学习空间已切换，请刷新窗口。' });
         return send(res, 200, generationProgress.get(input.id, workspaceToken));
+      }
+      if (path === '/api/note-name' && req.method === 'POST') {
+        if (!config.apiKey) return send(res, 400, { error: '请先连接模型，再为笔记命名。' });
+        const { workspaceToken: scope, generationTrace, ...input } = await body(req, 32 * 1024);
+        if (scope !== workspaceToken) return send(res, 409, { error: '学习空间已切换，请刷新窗口。' });
+        const controller = new AbortController(), active = { ...config };
+        controllers.add(controller);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]);
+        res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+        let record;
+        try {
+          const { nameNote } = await import('./note-naming.mjs');
+          if (generationTrace && process.env.READING_TREE_FILE_STORAGE !== '0') record = await optionalRecord(async () => {
+            await fileCommand({ action: 'status' });
+            return createGenerationRecord(files.index.systemDirectory, { ...input, action: 'note-name' }, active.model, fetch, generationTrace);
+          }, 'generation-record-create');
+          const result = await nameNote(input, messages => runModel(active, messages, signal, record?.fetch || fetch,
+            { action: 'note-name', retryDelays: [], onRequest: record?.request, onCompletion: record?.event, onResponse: record?.response }), signal);
+          await record?.finish('accepted', result);
+          return send(res, 200, { result });
+        } catch (error) {
+          await record?.finish(signal.aborted ? 'cancelled' : 'failed', undefined, error);
+          throw error;
+        } finally { controllers.delete(controller); }
       }
       if (path === '/api/organize' && req.method === 'POST') {
         if (!config.apiKey) return send(res, 400, { error: '请先连接模型，再自动整理学习树。' });
@@ -177,6 +201,7 @@ const server = http.createServer(async (req, res) => {
         // tree/template commands receive only their domain fields.
         delete input.workspaceToken;
         const progressId = input.progressId; delete input.progressId;
+        const generationTrace = input.generationTrace; delete input.generationTrace;
         if (['ideal-tree','knowledge-atlas'].includes(input?.action) && process.env.READING_TREE_FILE_STORAGE !== '0') await fileCommand({ action: 'status' });
         if (maintaining) return send(res, 409, { error: '资料库正在备份或恢复，请等待完成。' });
         const activeConfig=path==='/api/test'?{...config,...connectionPatchSchema.parse(input)}:{...config};
@@ -199,14 +224,14 @@ const server = http.createServer(async (req, res) => {
           const generation = [];
           const messages = buildMessages(input);
           let record, workflow;
-          if (process.env.READING_TREE_FILE_STORAGE !== '0' && input.documentId && ['generate', 'explain', 'rewrite', 'style', 'bundle-plan'].includes(input.action)) {
-            await fileCommand({ action: 'status' }); record = await optionalRecord(() => createGenerationRecord(files.index.systemDirectory, input, activeConfig.model), 'generation-record-create');
+          if (process.env.READING_TREE_FILE_STORAGE !== '0' && ((input.documentId && ['generate', 'explain', 'rewrite', 'style', 'bundle-plan'].includes(input.action)) || (generationTrace && input.action === 'select-template'))) {
+            await fileCommand({ action: 'status' }); record = await optionalRecord(() => createGenerationRecord(files.index.systemDirectory, input, activeConfig.model, fetch, generationTrace), 'generation-record-create');
           }
           try {
             const raw = await runModel(activeConfig, messages, controller.signal, record?.fetch || fetch, { action: input.action,
               knowledgeDirectory: process.env.READING_TREE_FILE_STORAGE !== '0' && input.action === 'generate' && input.documentId ? files.index.systemDirectory : undefined,
               checkpoint: record?.checkpoint, saveCheckpoint: record?.saveCheckpoint,
-              onRequest: info => progress?.request(info),
+              onRequest: info => { record?.request(info); progress?.request(info); }, onResponse: record?.response,
               onCompletion: info => { generation.push(info); record?.event(info); progress?.event(info); }, onWorkflowReport: value => { workflow = value; if (value) record?.event({ phase: 'workflow-summary', workflow: value }); } });
             const result = validateResult(input, raw);
             await record?.finish('accepted', result);

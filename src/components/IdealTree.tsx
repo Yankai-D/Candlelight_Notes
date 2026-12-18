@@ -192,7 +192,7 @@ export function IdealTree({ documents, knowledge, configured, onSettings, api, o
   const resourceRows: {sourceId:string;explanation:string;quote:string;viaTitle:string}[] = job ? resourceNodes.flatMap(n=>idealNodeResources(job,n.branchId,n.nodeId)) : []
   const selectedResources=[...new Map(resourceRows.map(r=>[r.sourceId,r])).values()]
   const paperState = job?.paperResearch?.[branchId]?.[selectedId]
-  const linkedDocument = (source:Source) => source.documentId || imports[source.id] || imports[idealSourceIdentity(source.url)] || documents.find(d=>!!idealSourceIdentity(source.url) && idealSourceIdentity(d.subtitle?.replace(/^来源：/,''))===idealSourceIdentity(source.url))?.id
+  const linkedDocument = (source:Source) => source.documentId || imports[source.id] || imports[idealSourceIdentity(source.url)] || documents.find(d=>!!idealSourceIdentity(source.url) && idealSourceIdentity((d.naming?.base.subtitle || d.subtitle)?.replace(/^来源：/,''))===idealSourceIdentity(source.url))?.id
   const path: Node[] = []
   let cursor = parent
   while (cursor && path.length < 40) { path.unshift(cursor); cursor = nodes.find(n => n.id === cursor!.parentId) }

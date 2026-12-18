@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, LoaderCircle, LockKeyhole, Pencil, RotateCcw, Sparkles } from 'lucide-react'
 import { Modal } from './Modal'
+import { NoteNamingPanel, type NamingOptions } from './NoteNamingPanel'
 import { SettingsSections } from './TemplateStyleModal'
 import { defaultModelConnection, defaultStartupMode, startupModes } from '../../shared/app-settings.mjs'
 import type { ModelConfig, ReaderStartupMode } from '../types'
@@ -8,8 +9,8 @@ import '../settings.css'
 import { StorageLocation } from './StorageLocation'
 import { storageSettings, setStorageDirectory, maintainWorkspace, flushWrites, reloadWorkspace, type StorageSettings } from '../storage'
 
-type Props = { config: ModelConfig; onClose: () => void; onCourseStyle: () => void; onDiscover?: () => void; onMaintenance?: () => void; api: (path: string, body: unknown) => Promise<any>; onSave: (data: Partial<ModelConfig>) => void; initialSection?: 'model' | 'startup' | 'storage' }
-export function SettingsModal({config,onClose,onCourseStyle,onDiscover,onMaintenance,api,onSave,initialSection='model'}: Props) {
+type Props = { naming: NamingOptions; config: ModelConfig; onClose: () => void; onCourseStyle: () => void; onDiscover?: () => void; onMaintenance?: () => void; api: (path: string, body: unknown) => Promise<any>; onSave: (data: Partial<ModelConfig>) => void; initialSection?: 'model' | 'startup' | 'storage' | 'naming' }
+export function SettingsModal({naming,config,onClose,onCourseStyle,onDiscover,onMaintenance,api,onSave,initialSection='model'}: Props) {
   const [section,setSection]=useState(initialSection)
   const [baseUrl,setBaseUrl]=useState(config.baseUrl||defaultModelConnection.baseUrl),[model,setModel]=useState(config.model||defaultModelConnection.model),[key,setKey]=useState('')
   const [editing,setEditing]=useState(!config.configured),[confirmation,setConfirmation]=useState<'reset'|'clear'|null>(null)
@@ -22,7 +23,7 @@ export function SettingsModal({config,onClose,onCourseStyle,onDiscover,onMainten
   useEffect(()=>{if(section==='storage')void storageSettings().then(value=>{setLocation(value);setDirectory(value.directory||'')}).catch(error=>setError(error.message))},[section])
   const draft=()=>({baseUrl:baseUrl.trim(),model:model.trim(),...(key.trim()?{apiKey:key.trim()}: {})})
   function discard() {setBaseUrl(config.baseUrl);setModel(config.model);setKey('');setEditing(false);setConfirmation(null);setError('');setMessage('')}
-  function navigate(next:'model'|'startup'|'storage') {if(working.current)return;if(moveResult){reloadWorkspace();return}discard();setStartup(config.startupMode||defaultStartupMode);setSection(next)}
+  function navigate(next:'model'|'startup'|'storage'|'naming') {if(working.current)return;if(moveResult){reloadWorkspace();return}discard();setStartup(config.startupMode||defaultStartupMode);setSection(next)}
   async function saveLocation() {
     if(working.current)return;working.current=true;setBusy('storage');setError('');setMessage('')
     try {const value=await setStorageDirectory(directory);setDirectory(value.directory);setLocation(previous=>({...previous,enabled:true,...value}));setMessage('保存位置已更新，下次导入时使用。已有资料和笔记保持原位置。')}
@@ -52,10 +53,10 @@ export function SettingsModal({config,onClose,onCourseStyle,onDiscover,onMainten
     } catch(e){setError((e as Error).message)}finally{working.current=false;setBusy('')}
   }
   const leave=(callback:()=>void)=>{if(!working.current)callback()}
-  return <Modal title="设置" subtitle={section==='storage'?'管理资料与笔记的保存位置。':section==='model'?'管理保存在本机的模型连接。':'选择进入资料时的阅读方式。'} onClose={()=>moveResult?reloadWorkspace():leave(onClose)}>
-    <SettingsSections current={section} onModel={()=>navigate('model')} onCourse={()=>leave(onCourseStyle)} onStartup={()=>navigate('startup')} onStorage={()=>navigate('storage')} />
+  return <Modal title="设置" subtitle={section==='naming'?'为资料起一个易于辨认的名字。':section==='storage'?'管理资料与笔记的保存位置。':section==='model'?'管理保存在本机的模型连接。':'选择进入资料时的阅读方式。'} onClose={()=>moveResult?reloadWorkspace():leave(onClose)}>
+    <SettingsSections current={section} onModel={()=>navigate('model')} onCourse={()=>leave(onCourseStyle)} onStartup={()=>navigate('startup')} onStorage={()=>navigate('storage')} onNaming={()=>navigate('naming')} />
     <div className="settings-form settings-panel">
-      {section==='model'?<>
+      {section==='naming'?<NoteNamingPanel options={naming} configured={config.configured} lock={value=>{working.current=value}}/>:section==='model'?<>
         <div className="provider-card"><span className="provider-icon"><Sparkles size={24}/></span><div><b>模型连接</b><span>兼容 Chat Completions</span></div><span className={config.configured?'provider-status on':'provider-status'}>{config.configured?'已配置':'未配置'}</span></div>
         {!editing?<>
           <dl className="connection-summary"><dt>API 地址</dt><dd>{config.baseUrl}</dd><dt>模型</dt><dd>{config.model}</dd><dt>API Key</dt><dd>{config.configured?'已保存 · 不显示密钥':'未设置'}</dd></dl>

@@ -47,14 +47,19 @@ const entryFolder = (entry, collection) => entry.kind === 'bundle' ? null : coll
 export function organizationInput(documents, collection = { folders: [], items: {} }) {
   const included = treeEntries(documents, collection);
   const usedFolders = new Set(included.map(document => entryFolder(document, collection)));
-  return { folders: collection.folders.filter(folder => usedFolders.has(folder.id)).map(({ id, name }) => ({ id, name })), documents: included.map(document => ({ id: document.id, folderId: entryFolder(document, collection), title: document.library?.label ? `${document.library.label} · ${document.title}`.slice(0, 400) : document.title,
+  return { folders: collection.folders.filter(folder => usedFolders.has(folder.id)).map(({ id, name }) => ({ id, name })), documents: included.map(document => ({ id: document.id, folderId: entryFolder(document, collection), title: document.library?.label && document.library.label !== document.title ? `${document.library.label} · ${document.title}`.slice(0, 400) : document.title,
     description: [document.subtitle, document.library?.group, document.pages.slice(0, 2).map(page => page.text).join('\n').slice(0, 1100)].filter(Boolean).join('\n').slice(0, 1400),
     chapters: document.chapters.map(({ id, title, sourcePages }) => ({ id, title, sourcePages })),
   })) };
 }
 
 export function treeFingerprint(documents, collection) {
-  const prepared = organizationInput(documents, collection);
+  // Changing a display title alone does not invalidate saved classifications.
+  const prepared = organizationInput(documents.map(document => {
+    const base = document.naming?.mode === 'auto' && document.naming.base;
+    return base ? { ...document, title: base.title, subtitle: base.subtitle,
+      library: document.library && { ...document.library, label: base.label } } : document;
+  }), collection);
   const input = JSON.stringify({ folders: prepared.folders.sort((a, b) => a.id.localeCompare(b.id)), documents: prepared.documents.sort((a, b) => a.id.localeCompare(b.id)) });
   let hash = 2166136261;
   for (let index = 0; index < input.length; index++) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619);

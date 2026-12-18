@@ -1,5 +1,6 @@
 import { defaultNotebookId, templateSettings, noteTemplates } from './learning-templates.mjs';
 import { textOf } from './document.mjs';
+import { hasPageTitles, pageTitle, pdfSections } from './pdf-outline.mjs';
 
 const fields = ['chapters','revision','updatedAt','currentChapter','currentPage','readingAnchor','versions','preparation','formulaLayoutVersion','mathTypesetVersion','noteFormatVersion'];
 function stateOf(document) { return Object.fromEntries(fields.map(field => [field, document[field]])); }
@@ -18,6 +19,22 @@ export function commitNotebook(document) {
 }
 export function ensureNotebooks(document, now = Date.now()) {
   const hasWork = state => Boolean(state.preparation || state.versions?.length || state.chapters.some(chapter => chapter.status === 'ready' || textOf(chapter.content).trim() || chapter.content.content?.some(node => node.type === 'explanation')));
+  // All editions and undo snapshots share the same chapter identities. Only
+  // rebuild an untouched document. Edited books use a read-only projection.
+  const untouched = state => state.chapters.every(pageTitle) && !hasWork(state);
+  if (hasPageTitles(document) && document.pages?.length && document.sourceState !== 'deferred' && untouched(document) &&
+      Object.values(document.notebooks || {}).every(untouched)) {
+    const sections = pdfSections(document.pages).map((section, i) => ({
+      ...section, id: document.chapters[i]?.id || crypto.randomUUID(),
+    }));
+    const reset = state => {
+      const chapters = sections.map(section => ({ ...section, status:'empty', content:{ type:'doc', content:[] } }));
+      const current = chapters.find(c => c.sourcePages.includes(state.currentPage)) || chapters[0];
+      return { ...state, chapters, currentChapter:current.id, readingAnchor:undefined };
+    };
+    document = reset(document);
+    if (document.notebooks) document.notebooks = Object.fromEntries(Object.entries(document.notebooks).map(([id,state])=>[id,reset(state)]));
+  }
   if (document.notebooks && document.activeNotebookId && document.notebooks[document.activeNotebookId]) {
     const current = commitNotebook(document);
     if (current.notebookDefaultsVersion === 1) return current;

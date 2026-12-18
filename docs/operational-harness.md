@@ -53,9 +53,9 @@ Independent evaluations may explicitly supply limits to respect their separately
 
 Accepted chapters are committed and saved individually. Within a chapter, generation, citation, review and revision checkpoints survive interruptions, but only an accepted chapter enters the notebook. Explicit continuation of the same task reuses checkpoints; changed goals, sources, revisions, templates, models or endpoints invalidate them. A new regeneration task starts fresh. Cached review proofs are reported separately as `reusedReviewStages`, not as new model calls.
 
-详细检查点位于本机 `.candlelight/generation-records` 或理想学习树文件中，包含私人任务上下文和模型结果，不包含认证头或 Key，不进入公开包。生成记录沿用 20 份 / 64 MB 的保留策略，单份上限 32 MB；超过上限或写入失败时不能声称已持久化。普通恢复日志仅记录阶段、错误码和次数，约 512 KB 轮转，不保存原文。理想学习树的公开接口不暴露执行检查点。
+详细检查点位于本机 `.candlelight/generation-records` 或理想学习树文件中，包含私人任务上下文和模型结果，不包含认证头或连接密钥，不进入公开包。笔记生成记录按任务归组，结束后无损压缩，不按数量和容量淘汰。写入失败时不能声称已持久化。普通恢复日志仅记录阶段、错误码和次数，约 512 KB 轮转，不保存原文。理想学习树的公开接口不暴露执行检查点。
 
-Detailed checkpoints live in local generation records or ideal-tree files. They contain private task context and model results, never authorization headers or keys, and are excluded from public packages. Generation records retain at most 20 records / 64 MB with a 32 MB per-record ceiling; a failed checkpoint write is not durable. The rotating diagnostic log contains only stage names, codes and counts. Public tree responses exclude execution checkpoints.
+Detailed checkpoints live in local generation records or ideal-tree files. They contain private task context and model results, exclude authorization headers and connection keys, and stay out of public packages. Notebook records are grouped by run and compressed losslessly on completion. They have no count or size eviction policy. Failed checkpoint writes are not durable. The rotating diagnostic log contains only stage names, codes and counts. Public tree responses exclude execution checkpoints.
 
 ## 审查与来源 / Review and grounding
 

@@ -1,0 +1,99 @@
+// Bookmarks are page-level. A single page can contain the last paragraph,
+// acknowledgements and the start of a bibliography spanning several chunks.
+// Scope the evidence, never remove a PDF page or change a stored chapter ID.
+const fold = text => text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
+const referenceHeading = line => /^(?:references|bibliography|workscited|参考文献|參考文獻)[:：]?$/u.test(fold(line.replace(/^\s*\d+\.?\s+/, '')));
+const appendix = line => /^(?:appendi(?:x|ces)(?:[a-z]|\d+)?|supplementary(?:material|information)|附录[a-z\d]?)[:：]?$/u.test(fold(line)) ||
+  /^(?:Appendix|APPENDIX|附录)\s*[A-Z\d]+[.:：\s]/u.test(line.trim());
+
+function headingOffset(text, title) {
+  const key = fold(title).replace(/^(\d+)\.(?=\D)/, '$1');
+  if (!key) return;
+  // PDF small caps can appear as "7   C ONCLUSIONS". Ignore spacing within
+  // standalone headings only. A sentence mentioning the title isn't a boundary.
+  for (const match of text.matchAll(/^[^\n]+/gm)) {
+    if (match[0].length > 440) continue;
+    const line = match[0].trim();
+    if (fold(line.replace(/^\d+(?:\.\d+)*\.?\s+/u, '')) === key ||
+        fold(line).replace(/^(\d+)\.(?=\D)/, '$1') === key)
+      return { index: match.index, length: match[0].length };
+  }
+}
+
+export function sectionAnchor(text, title) {
+  const words = title.trim().replace(/^(\d+)\.\s+/, '$1 ').split(/\s+/);
+  const pattern = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s.]+');
+  const exact = new RegExp(`(?:^|\\n)[ \\t]*${pattern}[ \\t]*(?=\\n|$)`, 'i').exec(text);
+  return exact ? { index: exact.index, length: exact[0].length } : headingOffset(text, title);
+}
+
+const continued = title => title.replace(/\s*·\s*续\s*\d+$/u, '').trim();
+const indexTitle = title => /^参考文献 · 第 \d+(?:–\d+)? 页$/u.test(title);
+const runningHeader = text => text.split('\n').every(line =>
+  /^(?:\d{1,4}|published as a conference paper at .{1,70}|arxiv:\s*\d{4}\.\d+.*)?$/iu.test(line.trim()));
+function bibliographic(text, continuing = false) {
+  const dates = text.match(/\b(?:19|20)\d\d[a-z]?\b/g)?.length || 0;
+  const numbered = text.match(/^\s*\[\d+\]/gm)?.length || 0;
+  const authors = text.match(/\b\p{Lu}[\p{L}.'-]*\s+\p{Lu}[\p{L}.'-]*,/gu)?.length || 0;
+  return numbered >= 2 || authors >= 10 || dates >= 2 && (authors >= 2 || /https?:|doi\b|arxiv|出版社|学报|期刊/iu.test(text))
+    || continuing && dates > 0 && (numbered >= 1 || /(?:doi:\s*10\.|arxiv:\s*\d{4}\.)/iu.test(text));
+}
+function firstLine(text, test) {
+  for (const line of text.matchAll(/^[^\n]+/gm)) if (line[0].length <= 160 && test(line[0])) return line.index;
+  return -1;
+}
+
+export function paperSource(request, chapter, selected) {
+  const ordinary = { pages: selected };
+  if (request.action !== 'generate' || request.composition || request.segment || request.scope !== 'chapter' ||
+      request.learning.writingTemplate && request.learning.writingTemplate.layout !== 'narrative' ||
+      request.learning.mode !== 'adaptive' || request.learning.template === 'guided-v1' ||
+      /参考文献|书目|致谢|作者贡献|逐字|逐页|references\b|bibliograph|acknowledg|author contributions/iu.test(
+        [request.document.intent, request.learning.regenerationFeedback, request.instruction].join('\n'))) return ordinary;
+  const { chapters, pages } = request.document;
+  const base = continued(chapter.title);
+  const index = chapters.indexOf(chapter);
+  let start = index;
+  // Legacy "续" chapters and bookmark-free page ranges may start in the
+  // middle of a list. Never jump backwards across a named section.
+  const pageRange = title => /^第\s*\d+(?:[–-]\d+)?\s*页$/u.test(title);
+  while (start > 0 && ((continued(chapters[start].title) !== chapters[start].title &&
+    continued(chapters[start-1].title) === base) || (pageRange(chapters[start].title) && pageRange(chapters[start-1].title)))) start--;
+  const lower = chapters[start].sourcePages[0], upper = selected.at(-1)?.number;
+  let inList = false, found = false;
+  const relevant = new Map(selected.map(page => [page.number, page]));
+  const kept = [];
+  for (const [position,page] of pages.entries()) {
+    if (page.number < lower || page.number > upper) continue;
+    const scoped = relevant.get(page.number) || page;
+    let text = scoped.text;
+    const marker = firstLine(text, referenceHeading);
+    if (marker !== -1 || inList || referenceHeading(base) || indexTitle(base)) {
+      const before = marker === -1 ? '' : text.slice(0, marker);
+      const tail = text.slice(Math.max(0, marker));
+      const end = firstLine(tail, appendix);
+      const body = end < 0 ? tail : tail.slice(0, end);
+      // A header alone, a table of contents or a restored prose page is not
+      // enough evidence to drop anything. Recheck each continuation page.
+      const next = pages[position + 1];
+      const continuesOnNext = marker >= 0 && end < 0 && runningHeader(body.split('\n').slice(1).join('\n')) && next?.number === page.number + 1 &&
+        firstLine(next.text, appendix) < 0 && bibliographic(next.text);
+      if (bibliographic(body, inList || indexTitle(base)) || continuesOnNext) {
+        inList = end < 0;
+        const front = firstLine(before, line => /^(?:acknowledg[e]?ments?|authorcontributions|致谢|作者贡献)[:：]?$/u.test(fold(line)));
+        const prefix = front >= 0 ? before.slice(0, front) : before;
+        text = [runningHeader(prefix) ? '' : prefix, end < 0 ? '' : tail.slice(end)].filter(Boolean).join('\n');
+        if (relevant.has(page.number)) found = true;
+      } else inList = false;
+    }
+    if (relevant.has(page.number) && text.trim()) kept.push(text === scoped.text ? scoped : { ...scoped, text });
+  }
+  if (!found) return ordinary;
+  if (kept.length) return { pages: kept, trimmed: true };
+  // No academic claims or summaries can be inferred from names alone.
+  // Preserve navigation with an exact, locally produced page pointer.
+  const numbers = selected.map(p => p.number);
+  const range = numbers.length === 1 ? numbers[0] : `${numbers[0]}–${numbers.at(-1)}`;
+  return { pages: selected, index: { blocks: [{ type: 'paragraph', sourcePages: numbers, sourceQuote: '',
+    text: `参考文献见原文第 ${range} 页。` }], summary: '参考文献原文索引' } };
+}

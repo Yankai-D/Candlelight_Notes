@@ -12,7 +12,7 @@ import { materialFormat, richMaterial } from '../shared/material-formats.mjs';
 
 const manifestName = 'candlelight-workspace.json';
 import { positionsKey, positionSchema } from '../shared/reading-position.mjs';
-const preferenceKeys = ['knowledge', 'learner-setup-v1', 'writing-templates-v1', 'course-style-v1', 'collection', 'active-document', positionsKey, 'font-size', 'removed-library-papers', 'ideal-source-links', 'visual-theme'];
+const preferenceKeys = ['knowledge', 'learner-setup-v1', 'writing-templates-v1', 'course-style-v1', 'collection', 'active-document', positionsKey, 'font-size', 'removed-library-papers', 'ideal-source-links', 'visual-theme', 'automatic-note-naming'];
 const safePath = value => /^(notes\/\d{1,5}\/(note\.candlelight\.json|source\.(pdf|txt|md|html|docx|pptx|json))|system\/ideal-trees\/(knowledge-atlases\/)?([a-f0-9-]{36}\.json|assets\/S[a-f0-9]{22}\.(pdf|txt))|system\/generation-records\/[a-zA-Z0-9_-]{1,100}\/[a-f0-9-]{36}\.json|system\/source-knowledge\/[a-f0-9]{64}\.json)$/.test(value);
 const fileSchema = z.object({ path: z.string().refine(safePath), bytes: z.number().int().nonnegative().max(128 * 1024 * 1024), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const entrySchema = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/), title: z.string().max(400), filename: z.string(), kind: z.enum(['pdf', 'text']), createdAt: z.number(), entryType: z.literal('note').optional(), note: z.string().refine(safePath).optional(), source: z.string().refine(safePath).optional(), sourceType: z.string(), retired: z.object({ mode: z.enum(['record','trash']), time: z.number(), placement: z.unknown().optional() }).optional() }).strict();

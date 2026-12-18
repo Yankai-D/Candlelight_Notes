@@ -6,6 +6,7 @@ import { startTestServer } from '../support/server.mjs';
 import { createDemo } from '../../src/demo.ts';
 import { FileLibrary } from '../../server/file-library.mjs';
 import { createGenerationRecord } from '../../server/generation-records.mjs';
+import { startWorkflow, workflowRequest } from '../../shared/workflow-review.mjs';
 import { ensureNotebooks, selectNotebook, commitNotebook } from '../../shared/notebooks.mjs';
 import { paragraph, withIds } from '../../shared/document.mjs';
 
@@ -23,7 +24,15 @@ try {
   await store.command({ action: 'import', document, source: { data: Buffer.from('Original fixture source').toString('base64') } });
   await store.command({ action: 'learner-save', value: { background: 'Browser QA', foundations: [], materials: [] }, step: 'complete' });
   const request = { action: 'generate', scope: 'chapter', instruction: 'Translate', revision: document.revision, documentId: document.id, chapterId: chapter.id, document, learning: { mode: 'translation' } };
-  const record = await createGenerationRecord(store.index.systemDirectory, request, 'offline-fixture'); await record.finish('cancelled', undefined, { name: 'AbortError' });
+  const workflow = startWorkflow(undefined, 1);
+  for (let i = 1; i <= 21; i++) {
+    request.workflow = workflowRequest({ ...workflow, attempt: i }, chapter.id, 1, 0);
+    const record = await createGenerationRecord(store.index.systemDirectory, request, 'offline-fixture', async () => new Response('{}'));
+    await record.fetch('https://example.invalid', { body: JSON.stringify({ messages: [{ role: 'user', content: 'Fixture ' + i }] }) });
+    record.event({ stage: i === 21 ? 'generate' : 'recovery-plan', promptTokens: 100, completionTokens: 12 });
+    if (i === 21) await record.finish('accepted', { summary: 'Fixture' });
+    else await record.finish('failed', undefined, { code: 'FIXTURE' });
+  }
   const indexFile = join(options.profile, 'library-index.json'), index = async () => JSON.parse(await readFile(indexFile, 'utf8'));
   const entry = (await index()).entries[0];
   page = await browser.newPage(); await page.setViewport({ width: 1440, height: 960 });
@@ -64,6 +73,26 @@ try {
     if (i % 4 === 3) { await page.reload(); await page.waitForSelector('[aria-label="打开 工程维护样例"]'); await page.click('[aria-label="打开 工程维护样例"]'); await page.waitForSelector('.tiptap[contenteditable="true"]'); }
   }
   heaps.push((await page.metrics()).JSHeapUsedSize);
+  await page.click('[aria-label="调用记录"]');
+  await page.waitForSelector('.run-stages');
+  assert.equal(await page.$$eval('.record-row', rows => rows.length), 21);
+  assert.match(await page.$eval('.run-stages', el => el.textContent), /95\.2%/);
+  await page.evaluate(() => {
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = async function () {
+      if (!this.download.startsWith('generation-run-')) return click.call(this);
+      HTMLAnchorElement.prototype.click = click;
+      window.testRun = await (await fetch(this.href)).json();
+    };
+  });
+  await click('导出整次调用记录');
+  await page.waitForFunction(() => window.testRun);
+  const exported = await page.evaluate(() => window.testRun);
+  assert.equal(exported.runId, workflow.id); assert.equal(exported.records.length, 21);
+  assert.equal(exported.analysis.inputTokens, 2100); assert.equal(exported.analysis.outputTokens, 252);
+  assert.equal(exported.records[0].calls[0].messages[0].content, 'Fixture 1');
+  await page.screenshot({ path: join(output, 'run-export.png'), fullPage: true });
+  await page.click('[aria-label="关闭弹窗"]');
   await page.click('[aria-label="修改记录"]'); await click('查看生成来源与调用记录'); await page.waitForSelector('.record-row'); await page.click('.record-row'); await page.waitForSelector('.record-detail');
   assert.match(await page.$eval('.record-detail', element => element.textContent), /offline-fixture/);
   await page.screenshot({ path: join(output, 'generation-evidence.png'), fullPage: true }); await page.click('[aria-label="关闭弹窗"]');

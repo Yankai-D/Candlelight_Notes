@@ -12,6 +12,7 @@ try {
 } finally { await server.stop(); }
 await runNode(['tests/browser/reader-position.mjs']);
 await runNode(['tests/browser/reader-resilience.mjs']);
+await runNode(['tests/browser/note-naming.mjs']);
 await runNode(['tests/browser/atlas-pdf.mjs'], { env: { ...process.env, PANGZHU_TEST_OUTPUT: join(root, 'artifacts/browser/atlas-pdf') } });
 await runNode(['tests/browser/file-storage.mjs'], { env: { ...process.env, PANGZHU_TEST_OUTPUT: join(root, 'artifacts/browser/file-storage') } });
 await runNode(['tests/browser/batch-import.mjs'], { env: { ...process.env, PANGZHU_TEST_OUTPUT: join(root, 'artifacts/browser/batch-import') } });

@@ -7,7 +7,8 @@ import { bundleForDocument } from '../shared/folders.mjs'
 import { HelpModal, type HelpAction } from './components/HelpModal'
 import { Onboarding } from './components/Onboarding'
 import { BrandMark } from './components/BrandMark'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { legacyPaperRoute, legacySections, routePosition } from '../shared/paper-route.mjs'
 import { brand } from '../shared/brand.mjs'
 import { materialAccept, richMaterial } from '../shared/material-formats.mjs'
 import './import.css'
@@ -27,6 +28,7 @@ import { SettingsModal } from './components/SettingsModal'
 import { DiscoverNotesModal } from './components/DiscoverNotesModal'
 import { MaintenanceModal } from './components/MaintenanceModal'
 import { GenerationRecordsModal } from './components/GenerationRecordsModal'
+import { Activity } from 'lucide-react'
 import { GenerationProgress, type GenerationProgressValue } from './components/GenerationProgress'
 import { generationSession, observedGeneration } from '../shared/generation-progress.mjs'
 import { ConflictModal } from './components/ConflictModal'
@@ -46,6 +48,7 @@ import { defaultEditInstruction, defaultGenerationInstruction } from '../shared/
 import { defaultLearningIntent, normalizeLearningIntent } from '../shared/learning-intent.mjs'
 import { commitNotebook, ensureNotebooks, selectNotebook, reviseNotebook, restoreNotebookVersion, notebookSettings, notebookLabel, notebookKey, notebookStatus } from '../shared/notebooks.mjs'
 import { prepareDocument, remainingChapters } from '../shared/preparation.mjs'
+import { nameResultSchema, namingSample, namingStatus, originalName, setNoteName } from '../shared/note-naming.mjs'
 import { preparationErrors } from '../shared/note-recovery.mjs'
 import { localFetch, readLocalJSON } from '../shared/local-api.mjs'
 import { applyBundlePlan, bundlePlanRequest, bundleMaterials, captureBundleContext, contextForMaterial, createBundleNote } from '../shared/bundle-context.mjs'
@@ -55,7 +58,7 @@ import { mathText } from '../shared/math-syntax.mjs'
 import { resultRendering, upgradeNoteFormat } from '../shared/note-format.mjs'
 import type { Collection, EditRequest, Knowledge, LearnerProfile, LearningSettings, LearningDocument, ModelConfig, SelectionContext, SourcePosition, WorkflowReview } from './types'
 
-type ModalName = 'import' | 'discover' | 'maintenance' | 'records' | 'conflict' | 'settings' | 'startup-settings' | 'storage-settings' | 'choose-reader' | 'course-style' | 'history' | 'source' | 'references' | 'reference-source' | 'intent' | 'help' | 'knowledge' | 'regenerate' | null
+type ModalName = 'import' | 'discover' | 'maintenance' | 'records' | 'conflict' | 'settings' | 'startup-settings' | 'storage-settings' | 'naming-settings' | 'choose-reader' | 'course-style' | 'history' | 'source' | 'references' | 'reference-source' | 'intent' | 'help' | 'knowledge' | 'regenerate' | null
 const NotePreview = lazy(() => import('./components/NotePreview').then(module => ({ default: module.NotePreview })))
 type Pending = { request: EditRequest; result: any; selection: SelectionContext | null; model: string }
 const initialConfig: ModelConfig = { baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', configured: false, token: '' }
@@ -72,6 +75,7 @@ function snapshot(doc: LearningDocument, label: string): LearningDocument {
 export default function App() {
   const [documents, setDocuments] = useState<LearningDocument[]>([])
   const [activeId, setActiveId] = useState('')
+  const [automaticNaming, setAutomaticNaming] = useState(true)
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<'library' | 'tree' | 'reader'>('library')
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>({ folder: 'all', status: 'all', query: '' })
@@ -128,7 +132,7 @@ export default function App() {
   const contextChapter = useRef('')
   const restoredDocument = useRef('')
   const scrollFrame = useRef(0)
-  const chapterNavigation = useRef<{ id: string; top: number } | null>(null)
+  const chapterNavigation = useRef<{ id: string; top: number; blockId?: string } | null>(null)
   const article = useRef<HTMLElement | null>(null)
   const promptInput = useRef<HTMLTextAreaElement>(null)
   const abort = useRef<AbortController | null>(null)
@@ -141,8 +145,12 @@ export default function App() {
   const canRegenerate = Boolean(doc?.preparation || doc?.chapters.some(c => c.status === 'ready'))
   const docRef = useRef(doc); docRef.current = doc
   const desktopBusy = useRef(false); desktopBusy.current = importing || removing || !!busy || preparing || organizing || exporting || !!pending || onboardingBusy
-  const chapter = doc?.chapters.find(c => c.id === doc.currentChapter) || doc?.chapters[0]
-  const chapterIndex = doc && chapter ? doc.chapters.findIndex(c => c.id === chapter.id) : 0
+  const oldOutline = useMemo(() => legacySections(doc), [doc?.pages, doc?.activeNotebookId, doc?.chapters[0]?.title])
+  const projection = useMemo(() => legacyPaperRoute(doc, oldOutline), [oldOutline, doc?.chapters])
+  const chapterIndex = doc ? Math.max(0, doc.chapters.findIndex(c => c.id === doc.currentChapter)) : 0
+  const displayChapters = (projection?.chapters || doc?.chapters) as LearningDocument['chapters'] | undefined
+  const positionInRoute = routePosition(projection?.route, chapterIndex, doc?.chapters[chapterIndex], doc?.readingAnchor, chapterProgress)
+  const chapter = projection?.route[positionInRoute.index] ? { ...doc!.chapters[chapterIndex], title: projection.route[positionInRoute.index].title } : doc?.chapters[chapterIndex]
 
   const notify = useCallback((message: string) => setToast(message), [])
   const [readerWrites] = useState(() => readerPersistence({
@@ -166,7 +174,7 @@ export default function App() {
           const repaired = ensureNotebooks(upgraded) as LearningDocument
           // JSON restores the active notebook and its top-level content as
           // separate objects. Reconnecting them in memory isn't a migration.
-          if (upgraded !== document || repaired.notebookDefaultsVersion !== document.notebookDefaultsVersion ||
+          if (upgraded !== document || repaired.chapters !== upgraded.chapters || repaired.notebookDefaultsVersion !== document.notebookDefaultsVersion ||
             repaired.activeNotebookId !== document.activeNotebookId || !document.notebooks?.[document.activeNotebookId!]) {
             await storage.saveDocument(repaired)
           }
@@ -180,6 +188,7 @@ export default function App() {
         const last = await storage.getPreference('active-document')
         const size = await storage.getPreference('font-size')
         const savedTheme = await storage.getPreference('visual-theme')
+        setAutomaticNaming((await storage.getPreference('automatic-note-naming')) !== false)
         if (['sage','dark','light'].includes(savedTheme)) { setTheme(savedTheme); saveVisualTheme(savedTheme) }
         const learner = await storage.readLearner()
         setKnowledge(learner.knowledge); setOnboarding(learner.step)
@@ -307,7 +316,8 @@ export default function App() {
       // Intermediate smooth-scroll frames must not undo the explicit chapter
       // choice. A short last chapter may never reach the reading line; keep its
       // heading selected until the reader takes over scrolling again.
-      if (Math.abs(root.scrollTop - destination) > 1 || location.chapterId !== navigation.id) return
+      if (Math.abs(root.scrollTop - destination) > 1 || location.chapterId !== navigation.id ||
+          (navigation.blockId && navigation.blockId !== location.blockId)) return
       chapterNavigation.current = null
     }
     setChapterProgress(location.chapterProgress)
@@ -359,7 +369,7 @@ export default function App() {
     const links = await storage.getPreference('ideal-source-links') || {}
     const { idealSourceIdentity } = await import('../shared/ideal-tree.mjs')
     const identity = idealSourceIdentity(resource.url)
-    const linked = docsRef.current.find(d => d.id === links[resource.sourceId] || identity && (d.id === links[identity] || idealSourceIdentity(d.subtitle?.replace(/^来源：/, '')) === identity))
+    const linked = docsRef.current.find(d => d.id === links[resource.sourceId] || identity && (d.id === links[identity] || idealSourceIdentity(originalName(d).subtitle?.replace(/^来源：/, '')) === identity))
     if (linked) { switchDocument(linked.id); return linked.id }
     const directory = await confirmImportLocation(resource.title)
     const bytes = Uint8Array.from(atob(resource.data), c => c.charCodeAt(0))
@@ -447,17 +457,54 @@ export default function App() {
     try { await readerWrites.flush(); await collectionWrites.current; await storage.setPreference('visual-theme', theme); await storage.flushWrites(); setModal('maintenance') }
     catch (e) { notify((e as Error).message) }
   }
-  async function renameDocument(id: string, title: string) {
-    if (busy || preparationJob.current) throw new Error('请先暂停当前生成，再修改名称。')
+  async function saveTitle(before: LearningDocument, name: string | null | object, signal?: AbortSignal) {
+    const { id } = before
     await readerWrites.flush({id})
+    signal?.throwIfAborted()
+    const current = docsRef.current.find(document => document.id === id)
+    if (!current || current.title !== before.title || current.subtitle !== before.subtitle ||
+        current.revision !== before.revision || current.activeNotebookId !== before.activeNotebookId)
+      throw new Error('资料或名称已经变化，已跳过。')
+    if (current.storageIssue || readerWrites.hasConflict(id)) throw new Error('请先解决文件或保存冲突。')
+    const next = setNoteName(current, name) as LearningDocument
+    await storage.saveDocument(next)
+    docsRef.current = docsRef.current.map(document => document.id !== id ? document : document === current ? next :
+      { ...document, title: next.title, subtitle: next.subtitle, naming: next.naming, library: next.library })
+    setDocuments(docsRef.current)
+    if (activeRef.current === id) docRef.current = docsRef.current.find(d => d.id === id)
+    return next
+  }
+  async function renameDocument(id: string, title: string | null) {
+    if (desktopBusy.current || preparationJob.current) throw new Error('请先暂停当前任务，再修改名称。')
     const current = docsRef.current.find(document => document.id === id)
     if (!current) throw new Error('资料或笔记已不存在。')
-    if (current.storageIssue) throw new Error('请恢复文件或重新识别资料目录后，再修改名称。')
-    if (!title.trim() || title.length > (current.library ? 200 : 400)) throw new Error('名称为空或过长。')
-    const next = { ...current, title: title.trim(), ...(current.library ? { library: { ...current.library, label: title.trim() } } : {}), updatedAt: Date.now() }
-    await storage.saveDocument(next)
-    docsRef.current = docsRef.current.map(document => document.id === id ? next : document); setDocuments(docsRef.current)
-    if (activeRef.current === id) docRef.current = next
+    if (title !== null && (!title.trim() || title.length > (current.library ? 200 : 400))) throw new Error('名称为空或过长。')
+    await saveTitle(current, title)
+  }
+  async function suggestName(current: LearningDocument, signal: AbortSignal, runId: string = crypto.randomUUID()) {
+    const sample = namingSample(current)
+    if (!sample || readerWrites.hasConflict(current.id)) throw new Error('没有可命名的完整笔记，或存在保存冲突。')
+    const generationTrace = { documentId: current.id, notebookId: current.activeNotebookId, runId }
+    const data = await api('/api/note-name', { ...sample, generationTrace, workspaceToken: configRef.current.workspaceToken }, signal)
+    return saveTitle(current, nameResultSchema.parse(data.result), signal)
+  }
+  async function nameExisting(items: LearningDocument[], controller: AbortController,
+    report: (id: string, title: string, error?: string) => void) {
+    if (desktopBusy.current || abort.current) throw new Error('请先完成或暂停当前任务。')
+    abort.current = controller
+    setBusy('正在为已生成笔记命名…')
+    try {
+      for (const item of items) {
+        if (controller.signal.aborted) break
+        try {
+          const updated = await suggestName(item, controller.signal)
+          report(item.id, updated.title)
+        } catch (e) {
+          if (controller.signal.aborted) break
+          report(item.id, item.title, (e as Error).message)
+        }
+      }
+    } finally { abort.current = null; setBusy('') }
   }
   async function newBundleNote(folderId: string, title: string, intent: string) {
     if (busy || preparationJob.current) throw new Error('请先暂停当前生成，再新建笔记。')
@@ -574,17 +621,22 @@ export default function App() {
     setDocuments(items => items.map(d => d.id === next.id ? next : d))
     setModal(null)
   }
-  function switchChapter(id: string) {
+  function switchChapter(routeId: string) {
+    const entry = projection?.route.find((item: { id: string }) => item.id === routeId)
+    const id = entry?.target || routeId, blockId = entry?.blockId || ''
     const root = article.current
     const target = root && Array.from(root.querySelectorAll<HTMLElement>('[data-note-chapter]')).find(el => el.dataset.noteChapter === id)
     if (!root || !target) return
-    const top = Math.max(0, Math.min(root.scrollHeight - root.clientHeight, root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - 32))
+    const block = blockId && Array.from(target.querySelectorAll<HTMLElement>('[data-block-id]')).find(node => node.dataset.blockId === blockId)
+    const offset = block ? Math.min(88, root.clientHeight * 0.18) - 1 : 32
+    const top = Math.max(0, Math.min(root.scrollHeight - root.clientHeight, root.scrollTop + (block || target).getBoundingClientRect().top - root.getBoundingClientRect().top - offset))
     cancelAnimationFrame(scrollFrame.current)
-    chapterNavigation.current = { id, top }
+    chapterNavigation.current = { id, top, blockId }
     setContext(initialContext); contextChapter.current = ''; setSourceOverride(null); setChapterProgress(0)
     const chapter = docRef.current!.chapters.find(c => c.id === id)!
-    setSourcePosition(sourceAt(chapter, '', 0))
-    mutate(d => ({ ...d, currentChapter: id, currentPage: chapter.sourcePages[0], readingAnchor: { chapterId: id, blockId: '', fraction: 0 } }), 'position')
+    const source = sourceAt(chapter, blockId, 0)
+    setSourcePosition(source)
+    mutate(d => ({ ...d, currentChapter: id, currentPage: source.page, readingAnchor: { chapterId: id, blockId, fraction: 0 } }), 'position')
     root.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
     scheduleReading()
     setShowSidebar(false)
@@ -611,7 +663,7 @@ export default function App() {
       bundleContext: current.entryType === 'note' ? undefined : current.preparation?.sourceContext,
       composition: current.entryType === 'note',
       taskPlan: current.composition?.plan,
-      document: { title: current.title, intent: current.intent, chapters: current.chapters, pages: current.pages } }
+      document: { title: current.naming?.originalTitle || current.title, intent: current.intent, chapters: current.chapters, pages: current.pages } }
   }
   async function requestEdit(override?: EditRequest['action'], prompt?: string, targetChapter?: string) {
     if (!doc || busy) return
@@ -719,7 +771,8 @@ export default function App() {
         selectTemplate: async (source: LearningDocument, requestSignal: AbortSignal) => {
           setBusy('正在根据资料内容与学习目标选择模板…')
           const library = await storage.readTemplates()
-          const data = await api('/api/edit', templateRoutingRequest(source, library), requestSignal, session.observe)
+          const generationTrace = { documentId: source.id, notebookId: source.activeNotebookId, runId: source.preparation?.workflow?.id }
+          const data = await api('/api/edit', { ...templateRoutingRequest(source, library), generationTrace }, requestSignal, session.observe)
           return selectedTemplate(library, data.result)
         },
         getLatest: () => docRef.current || current,
@@ -732,10 +785,21 @@ export default function App() {
       })
       outcome = result.preparation.status === 'complete' ? 'complete' : 'failed'
       session.chapter({ title: result.title, done: result.preparation.completedIds.length, total: result.chapters.length })
-      if (result.preparation.status === 'complete') notify('全文笔记已就绪。之后的追问与修改会留在这份笔记里。')
+      if (result.preparation.status === 'complete') {
+        // Naming is optional and begins only after the final notebook write.
+        if (automaticNaming && configRef.current.noteNamingVersion === 1 && !signal.aborted && namingStatus(result) === 'new') {
+          setBusy('笔记已保存，正在提炼标题并核对出处…')
+          try {
+            const named = await suggestName(result, signal, result.preparation.workflow?.id)
+            notify(`笔记已保存 · ${named.title}`)
+          } catch {
+            if (!signal.aborted) notify('笔记已保存，名称保持不变。可在设置的「笔记命名」中重试。')
+          }
+        } else notify('全文笔记已就绪。之后的追问与修改会留在这份笔记里。')
+      }
       else if (!signal.aborted) notify(result.preparation.interruption?.message || (result.preparation.completedIds.length ? '已保存完成章节，未完成部分可继续生成。' : '尚未生成完成章节，请查看本次停止原因。'))
     } catch (e) { if ((e as Error).name !== 'AbortError') setError(`${(e as Error).message} 已完成章节已保留。`) }
-    finally { session.finish(signal.aborted ? 'paused' : outcome); setBusy(''); setPreparing(false); preparationJob.current = false; abort.current = null }
+    finally { session.finish(signal.aborted && outcome !== 'complete' ? 'paused' : outcome); setBusy(''); setPreparing(false); preparationJob.current = false; abort.current = null }
   }
   async function saveKnowledge(value: Knowledge) { setKnowledge(await storage.saveLearner(value, 'complete')) }
   async function resetKnowledge() {
@@ -755,7 +819,7 @@ export default function App() {
     if (format === 'pdf') {
       setExporting(true)
       try {
-        const currentNotes = { title: doc.title, subtitle: doc.subtitle, notebookLabel: notebookLabel(doc), demo: doc.demo, intent: doc.intent, chapters: doc.chapters, pages: doc.pages, entryType: doc.entryType }
+        const currentNotes = { title: doc.title, subtitle: doc.subtitle, notebookLabel: notebookLabel(doc), demo: doc.demo, intent: doc.intent, chapters: displayChapters, pages: doc.pages, entryType: doc.entryType }
         const articleWidth = Math.max(280, Math.min(1920, article.current?.querySelector('.learning-article')?.getBoundingClientRect().width || 920))
         const viewportWidth = Math.max(320, Math.min(7680, window.innerWidth))
         const response = await fetch('/api/export/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Reading-Tree-Token': configRef.current.token }, body: JSON.stringify({ document: currentNotes, figures:await sourceFigures(doc), fontSize, articleWidth, viewportWidth, theme }) })
@@ -769,7 +833,7 @@ export default function App() {
       return
     }
     const backup = format === 'backup'
-    download(`${name}.${backup ? 'json' : 'md'}`, backup ? JSON.stringify({ format: 'reading-tree-v1', document: commitNotebook(doc) }, null, 2) : markdown(doc), backup ? 'application/json' : undefined)
+    download(`${name}.${backup ? 'json' : 'md'}`, backup ? JSON.stringify({ format: 'reading-tree-v1', document: commitNotebook(doc) }, null, 2) : markdown({ ...doc, chapters: displayChapters }), backup ? 'application/json' : undefined)
     notify(backup ? '笔记备份已导出（含原文文字，不含 PDF 文件）' : '已导出 Markdown，包含全部小纸条')
   }
   if (loading) return <div className="boot"><BrandMark size={40} /><span>打开你的阅读空间…</span></div>
@@ -823,13 +887,14 @@ export default function App() {
     <aside className="study-sidebar">
       <WorkspaceBrand onHome={() => showLibrary()} />
       <div className="document-meta"><span className="eyebrow">正在阅读</span><h1 title={doc.title}>{doc.title}</h1><p title={doc.subtitle}>{doc.subtitle}</p><button className="intent-pill" title={doc.intent} disabled={!!busy || preparing} onClick={() => setModal(canRegenerate ? 'regenerate' : 'intent')}><Leaf size={13} />{canRegenerate ? '调整并重新生成' : '我的学习目标'}<ChevronRight size={12} /></button><div className="reader-template-hint">长期表达偏好可在<button onClick={() => setModal('course-style')}>设置 → 模板风格</button>调整</div>{(doc.sourceContext || doc.preparation?.sourceContext) && <button className="intent-pill" onClick={() => setModal('references')}><FileText size={13} />参考资料 · {(doc.sourceContext || doc.preparation?.sourceContext)!.sources.length} 份<ChevronRight size={12} /></button>}<LearningControls document={doc} locked={!!busy || preparing} onKnowledge={() => setModal('knowledge')} onChange={id => { void switchNotebook(id).catch(e => setError(e.message)) }} /></div>
-      <ReadingRoute document={doc} currentIndex={chapterIndex} progress={chapterProgress} onNavigate={switchChapter} />
+      <ReadingRoute document={projection ? { ...doc, chapters: projection.route } : doc} currentIndex={positionInRoute.index} progress={positionInRoute.progress} onNavigate={switchChapter} />
       <div className="sidebar-source"><SourceReader documents={documents} document={doc} position={sourcePosition} chapterTitle={chapter.title} onExpand={() => { setSourceOverride(null); setModal('source') }} /></div>
       <div className="sidebar-footer"><span className="small-seed">✧</span> 理解，在每一次追问中生长。</div>
     </aside>
     <main className="main-workspace">
       <WorkspaceHeader className="workspace-header" theme={theme} onTheme={next => { setTheme(next); saveVisualTheme(next); void storage.setPreference('visual-theme', next) }} actions={<>
         <span className={`save-indicator ${saved.includes('失败') ? 'save-error' : ''}`} title={saveError}><span />{saved}</span>{conflicts.includes(doc.id) && <button className="quiet-button" onClick={() => reviewConflict(doc.id)}>处理保存冲突</button>}
+        {config.fileStorage && <button className="quiet-button generation-log-button" title="查看并导出整次调用记录" aria-label="调用记录" onClick={() => { setShowExport(false); setModal('records') }}><Activity size={16} /><span>调用记录</span></button>}
         <button className="icon-button" title="修改记录" aria-label="修改记录" onClick={() => setModal('history')}><History size={16} /></button>
         <div className="export-wrap"><button className="quiet-button" title="导出笔记" aria-label="导出笔记" disabled={exporting} onClick={() => setShowExport(!showExport)}>{exporting ? <LoaderCircle size={15} className="spin" /> : <ArrowDownToLine size={15} />}<span>{exporting ? '导出中…' : '导出'}</span></button>{showExport && <div className="export-menu"><button onClick={() => void exportNotes()}>长 PDF · 保留排版与色彩</button><button onClick={() => void exportNotes('markdown')}>Markdown · 纯文本笔记</button><button onClick={() => void exportNotes('backup')}>JSON · 全部阅读方式备份</button></div>}</div>
       </>}>
@@ -849,7 +914,7 @@ export default function App() {
           {!preparing && generationErrors.previous.length > 0 && <details className="previous-generation-errors"><summary>此前错误记录 · {generationErrors.previous.length} 条</summary><p>这些是之前保存的记录，不表示本轮又出现了相同错误。章节完成后会移除对应记录。</p>{generationErrors.previous.map(([id, message]) => <p key={id}><b>{doc.chapters.find(c => c.id === id)?.title || id}</b> · {message}</p>)}</details>}
         </div>}
         {!!doc.sourceWarnings?.length && <details className="source-import-notice"><summary>资料读取说明</summary>{doc.sourceWarnings.map(message=><p key={message}>{message}</p>)}</details>}
-        <ContinuousNotes document={doc} fontSize={fontSize} readOnly={readOnly || preparing || !!doc.storageIssue}
+        <ContinuousNotes document={projection ? { ...doc, chapters: projection.chapters } : doc} fontSize={fontSize} readOnly={readOnly || preparing || !!doc.storageIssue}
           highlight={context.text && !busy && !pending ? { chapterId: contextChapter.current, from: context.from, to: context.to } : undefined}
           onChange={(id, content) => changeContent(id, content, notebookKey(doc))} onSelection={(id, selection) => { if (docRef.current && notebookKey(docRef.current) === notebookKey(doc)) selectInChapter(id, selection) }}
           onReady={(id, editor) => { editors.current.set(notebookKey(doc, id), editor); setEditorEpoch(n => n + 1) }}
@@ -874,12 +939,14 @@ export default function App() {
     </div>
     {toast && <div className="toast" role="status"><Check size={15} />{toast}</div>}
     {modal === 'knowledge' && <KnowledgeModal knowledge={knowledge} onSave={saveKnowledge} onReset={resetKnowledge} onClose={() => setModal(null)} />}
-    {(modal === 'settings'||modal==='startup-settings'||modal==='storage-settings') && <SettingsModal key={modal} initialSection={modal==='storage-settings'?'storage':modal==='startup-settings'?'startup':'model'} config={config} onClose={() => setModal(null)} onCourseStyle={() => setModal('course-style')} onDiscover={() => void showDiscovery()} onMaintenance={() => void showMaintenance()} api={api} onSave={data => { setConfig(previous=>({ ...previous, ...data })) }} />}
+    {(modal === 'settings'||modal==='startup-settings'||modal==='storage-settings'||modal==='naming-settings') && <SettingsModal key={modal}
+      naming={{ documents, automatic: automaticNaming, run: nameExisting, saveAutomatic: async enabled => { await storage.setPreference('automatic-note-naming', enabled); setAutomaticNaming(enabled) } }}
+      initialSection={modal==='naming-settings'?'naming':modal==='storage-settings'?'storage':modal==='startup-settings'?'startup':'model'} config={config} onClose={() => setModal(null)} onCourseStyle={() => setModal('course-style')} onDiscover={() => void showDiscovery()} onMaintenance={() => void showMaintenance()} api={api} onSave={data => { setConfig(previous=>({ ...previous, ...data })) }} />}
     {modal === 'discover' && <DiscoverNotesModal onClose={() => setModal(null)} onAdded={refreshDiscovered} />}
     {modal === 'maintenance' && <MaintenanceModal onClose={() => setModal(null)} />}
     {modal === 'records' && doc && <GenerationRecordsModal id={doc.id} onClose={() => setModal(null)} />}
     {modal === 'conflict' && conflictDocument && <ConflictModal document={conflictDocument} onClose={() => setModal(null)} onResolved={finishConflict} />}
-    {modal === 'course-style' && <CourseStyleModal configured={config.configured} api={api} onClose={() => setModal(null)} onModel={() => setModal('settings')} onStartup={()=>setModal('startup-settings')} onStorage={()=>setModal('storage-settings')} />}
+    {modal === 'course-style' && <CourseStyleModal configured={config.configured} api={api} onClose={() => setModal(null)} onModel={() => setModal('settings')} onStartup={()=>setModal('startup-settings')} onStorage={()=>setModal('storage-settings')} onNaming={()=>setModal('naming-settings')} />}
     {modal==='choose-reader'&&readingChoice&&<Modal title="选择这次的阅读方式" subtitle={documents.find(d=>d.id===readingChoice.id)?.title} onClose={()=>{setReadingChoice(null);setModal(null)}}><div className="startup-choice">{(['translation','adaptive'] as const).map(mode=><button key={mode} onClick={()=>openDocument(readingChoice.id,readingChoice.chapterId,mode)}><strong>{mode==='translation'?'纯翻译':'适应性讲解'}</strong><span>{notebookStatus(documents.find(d=>d.id===readingChoice.id)?.notebooks?.[mode])} · {mode==='translation'?'忠实保留原文':'按画像与目标展开讲解'}</span></button>)}<p>已有笔记直接打开；未生成的版本会在选定后整理。两份笔记分别保存。</p></div></Modal>}
     {modal === 'import' && <ImportModal onBusy={(value, stop) => { importStop.current=stop||null; setImporting(value) }} onClose={() => setModal(null)} onComplete={count => { setModal(null); setView('library'); notify(`已保存 ${count} 份资料，未调用模型生成笔记`) }} onImport={async (material, file, directory, relativePath) => {
       if (busy || preparationJob.current) throw new Error('请先暂停当前整理，再导入其他资料。')

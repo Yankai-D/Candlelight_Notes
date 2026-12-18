@@ -45,7 +45,9 @@ test('alias tables are request-local and stale/forged evidence still fails the r
   assert.equal(validateNoteReview(request, candidate, restored).findings[0].sourceEvidenceIds[0], reviewEvidence(request).source[0].excerpts[0].id);
   assert.equal(validateNoteReview(request, candidate, restored).checks.find(c => c.dimension === 'grounding').status, 'issue');
   const wireSchema = JSON.parse(original[0].content.slice(original[0].content.lastIndexOf('\n') + 1));
-  assert.equal(wireSchema.anyOf.find(option => option.properties.verdict).properties.checks, undefined);
+  assert.ok(wireSchema.properties.verdict);
+  assert.equal(wireSchema.properties.checks, undefined);
+  assert.equal(wireSchema.properties.needsContext, undefined, 'full-source review must not ask for more of the same evidence');
   result.findings[0].sourceEvidenceIds = ['S999'];
   assert.throws(() => validateNoteReview(request, candidate, exchange.restore(JSON.stringify(result))), { code: 'REVIEW_EVIDENCE_INVALID' });
   const changed = structuredClone(request); changed.document.pages[0].text = 'A changed source has a different content-bound reference.';

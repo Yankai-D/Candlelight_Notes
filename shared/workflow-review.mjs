@@ -24,9 +24,9 @@ export const workflowStateSchema = z.object({
   history: z.array(workflowReportSchema).max(900),
 }).strict().transform(({ repairLimit: _legacyLimit, ...state }) => state);
 
-export function startWorkflow(previous, chapterCount, reviewPolicy = 'on-anomaly') {
+export function startWorkflow(previous, chapterCount, reviewPolicy = 'on-anomaly', runId) {
   const prior = previous ? workflowStateSchema.parse(previous) : undefined;
-  return workflowStateSchema.parse({ version: 1, id: prior?.id || crypto.randomUUID(), attempt: (prior?.attempt || 0) + 1,
+  return workflowStateSchema.parse({ version: 1, id: prior?.id || runId || crypto.randomUUID(), attempt: (prior?.attempt || 0) + 1,
     reviewPolicy: prior?.reviewPolicy || reviewPolicy, repairsUsed: 0, history: prior?.history || [] });
 }
 export function workflowRequest(state, chapterId, totalChapters, completedChapters) {

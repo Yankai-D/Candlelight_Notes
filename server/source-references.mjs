@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import sourceLimits from '../shared/source-limits.json' with { type: 'json' };
 import { sourceEvidenceIndex } from './source-evidence-index.mjs';
+import { chapterPages } from '../shared/pdf-outline.mjs';
 
 const normalize = text => text.replace(/\s+/g, '').toLowerCase();
 const contextError = () => Object.assign(new Error('本节的来源索引不完整，已暂停生成；请检查参考资料后重新规划笔记。'), { code: 'SOURCE_CONTEXT_INVALID' });
@@ -14,7 +15,10 @@ export function referenceSource(request, { preflight = false } = {}) {
     const present = new Set(source.map(page => page.number));
     if (!source.length || present.size !== source.length || (!request.segment && [...ids].some(id => !present.has(id)))) throw contextError();
   }
-  return source;
+  // The two chapters sharing a page use the same citation ID, but only
+  // their own exact text. Writing segments are already scoped upstream.
+  return !request.composition && !request.segment && request.scope === 'chapter'
+    ? chapterPages(source, chapters[0]?.sourceSpan) : source;
 }
 
 export function referenceContract(source) {

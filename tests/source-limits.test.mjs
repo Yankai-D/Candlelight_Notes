@@ -24,6 +24,26 @@ const hooks = registerHooks({resolve(specifier, context, next) {
 const {importMaterial}=await import('../src/pdf.ts');
 hooks.deregister();
 
+test('a real PDF without bookmarks preserves a same-page abstract, introduction and methods as separate sections', async () => {
+  const pdf = await PDFDocument.create(), body = await pdf.embedFont(StandardFonts.Helvetica), heading = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const page = pdf.addPage([440,640]);
+  for (const [i,title] of ['Abstract','1 Introduction','2 Methods'].entries()) {
+    page.drawText(title,{font:heading,x:30,y:600-i*140,size:14});
+    page.drawText('Source sentence '+i+' has more than enough detail to distinguish it.',{font:body,x:30,y:575-i*140,size:10});
+  }
+  const doc = await importMaterial(new File([await pdf.save()],'no-outline.pdf'),'Read',()=>{});
+  assert.deepEqual(doc.chapters.map(c=>c.title),['Abstract','1 Introduction','2 Methods']);
+  const restored = restoreBackup(JSON.stringify({format:'reading-tree-v1',document:doc}));
+  const parts = restored.chapters.map((chapter,i)=>{
+    const context = JSON.parse(buildMessages({action:'generate',scope:'chapter',chapterId:chapter.id,document:restored,
+      revision:0,instruction:'Translate',learning:{mode:'translation'}})[1].content);
+    assert.deepEqual(context.sourceReferences.allowedIds,[1]);
+    assert.deepEqual(context.source[0].text.match(/Source sentence \d/g),['Source sentence '+i]);
+    return context.source[0].text;
+  });
+  assert.equal(parts.join(''), doc.pages[0].text);
+});
+
 test('a 2000-page PDF imports, persists and restores every page; 2001 pages are rejected',async t=>{
   const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
   for(let n=1;n<=2000;n++)pdf.addPage([300,400]).drawText(`Source page ${n}. This is authored boundary test material.`,{font,x:15,y:350,size:8});

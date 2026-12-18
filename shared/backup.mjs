@@ -1,4 +1,5 @@
 import { brand } from './brand.mjs';
+import { sourceSpanSchema } from './pdf-outline.mjs';
 import sourceLimits from './source-limits.json' with { type: 'json' };
 import { z } from 'zod';
 import { teachingRecordSchema } from './teaching-plan.mjs';
@@ -6,6 +7,7 @@ import { uid, withIds } from './document.mjs';
 import { preparationSchema, learningSettingsSchema } from './learning.mjs';
 import { commitNotebook } from './notebooks.mjs';
 import { libraryPlacementSchema } from './library.mjs';
+import { namingSchema } from './note-naming.mjs';
 import { bundleContextSchema, sourcePageSchema, compositionSchema, flattenedSources } from './bundle-context.mjs';
 
 const node = z.lazy(() => z.object({
@@ -15,7 +17,7 @@ const node = z.lazy(() => z.object({
   marks: z.array(z.object({ type: z.enum(['bold', 'italic', 'strike', 'code', 'underline', 'link']), attrs: z.object({ href: z.string().refine(s => /^(https?:|mailto:)/i.test(s)).optional(), target: z.string().optional(), rel: z.string().optional(), class: z.string().optional() }).optional() })).optional(),
   content: z.array(node).max(3000).optional(),
 }));
-const chapter = z.object({ id: z.string(), title: z.string().max(400), subtitle: z.string().optional(), sourcePages: z.array(z.number().int().positive()).min(1), content: node, status: z.enum(['empty', 'ready']), teachingRecord: teachingRecordSchema.optional() });
+const chapter = z.object({ id: z.string(), title: z.string().max(400), subtitle: z.string().optional(), sourcePages: z.array(z.number().int().positive()).min(1), sourceSpan: sourceSpanSchema.optional(), content: node, status: z.enum(['empty', 'ready']), teachingRecord: teachingRecordSchema.optional() });
 const notebookState = {
   updatedAt: z.number(), revision: z.number().int().nonnegative(),
   chapters: z.array(chapter).min(1).max(300), currentChapter: z.string(), currentPage: z.number().int().positive(),
@@ -28,6 +30,7 @@ const notebookState = {
 };
 const notebook = z.object({ ...notebookState, id: z.string().max(80), label: z.string().max(120), createdAt: z.number(), settings: learningSettingsSchema });
 const schema = z.object({ format: z.literal('reading-tree-v1'), document: z.object({
+  naming: namingSchema.optional(),
   title: z.string().min(1).max(400), subtitle: z.string(), filename: z.string(), kind: z.enum(['pdf', 'text']), intent: z.string().max(4000),
   sourceWarnings: z.array(z.string().max(500)).max(12).optional(),
   sourceState: z.enum(['deferred','ready']).optional(), readingPolicy: z.enum(['manual','automatic']).optional(),

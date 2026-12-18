@@ -64,7 +64,10 @@ function noteIndex(context, candidate) {
       item.blocks = content.blocks.flatMap((block, position) => targets.has(block?.index ?? position)
         ? [{ position, index: block?.index ?? position, evidenceId: block?.evidenceId }] : []).slice(0, 20);
     }
-    if (Array.isArray(content.source)) item.pages = content.source.slice(0, 60).map(page => page?.number);
+    if (Array.isArray(content.source)) {
+      item.pages = content.source.slice(0, 60).map(page => page?.number);
+      if (content.source[0]?.excerpts) item.evidencePath = [index, 'content', 'source', 0, 'excerpts'];
+    }
     return item;
   });
 }
@@ -100,10 +103,19 @@ export function recoveryInput(messages, raw, failure, compact = false) {
   };
 }
 
+// Structured reads can contain both the full JSON value and the same value
+// escaped as a string. Keep the exact value once on the model wire.
+export function observationForModel(observation) {
+  if (observation?.value === undefined || observation.excerpt === undefined) return observation;
+  const { excerpt, keys, ...rest } = observation;
+  return { ...rest, truncated: false };
+}
+
 export function recoveryObservations(investigation, digest, limit = 14000) {
   const current = investigation.filter(item => (item.observation?.targetDigest || item.observation?.candidateDigest) === digest);
   const selected = []; let size = 0;
-  for (const item of current.slice(-8).reverse()) {
+  for (const previous of current.slice(-8).reverse()) {
+    const item = { ...previous, observation: observationForModel(previous.observation) };
     const length = JSON.stringify(item).length;
     if (size + length > limit) continue;
     selected.unshift(item); size += length;

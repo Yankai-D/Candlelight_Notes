@@ -1,33 +1,137 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDownToLine, RefreshCw } from 'lucide-react'
 import { Modal } from './Modal'
 import { maintainWorkspace } from '../storage'
-import { generationUsage } from '../../shared/generation-usage.mjs'
-const actions: Record<string,string> = { generate: '章节整理', explain: '讲解纸条', rewrite: '局部改写', style: '风格调整', 'bundle-plan': '整理规划' }
-const stages: Record<string,string> = { generate: '正文生成', 'knowledge-index': '原文知识索引', 'chapter-analysis': '章节分析', 'lecture-outline': '讲义取舍规划', 'note-review': '正文审查与复查', 'note-review-audit': '意见复核', 'note-review-patch': '定向修订', 'recovery-plan': '错误诊断', 'reference-repair': '引用修复', 'unclassified-legacy': '旧记录（未分类）' }
-const states: Record<string,string> = { accepted: '格式与范围校验通过', failed: '生成失败', cancelled: '已取消', running: '未记录结束状态' }
+import { generationRunExport, groupGenerationRuns } from '../../shared/generation-usage.mjs'
+import { generationStageLabels } from '../../shared/generation-progress.mjs'
+
+const actions: Record<string, string> = { generate: '章节整理', explain: '讲解纸条', rewrite: '局部改写', style: '风格调整', 'bundle-plan': '整理规划', 'select-template': '选择模板', 'note-name': '笔记命名' }
+const stages: Record<string, string> = { ...actions, ...generationStageLabels, 'unclassified-legacy': '未分类' }
+const states: Record<string, string> = { accepted: '校验通过', success: '成功', failed: '失败', cancelled: '已取消', running: '未记录结束' }
+const count = (n: number) => n.toLocaleString('zh-CN')
+const date = (time: number) => new Date(time).toLocaleString('zh-CN', { hour12: false })
+type Run = ReturnType<typeof groupGenerationRuns>[number]
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+
+function RecordDetail({ record }: { record: any }) {
+  const { request, events } = record
+  const indexes = events.filter((event: any) => event.phase === 'source-knowledge-cache')
+  const sum = (key: string) => indexes.reduce((n: number, item: any) => n + (item[key] || 0), 0)
+  return <div className="record-detail">
+    <dl>
+      <dt>模型</dt><dd>{record.model}</dd>
+      <dt>学习目标</dt><dd>{request.document?.intent || request.intent || '未记录'}</dd>
+      <dt>模板</dt><dd>{request.learning?.writingTemplate?.name || request.learning?.template || request.learning?.mode || '—'}</dd>
+      <dt>生成前修订</dt><dd>{request.revision ?? '—'}</dd>
+      <dt>结果</dt><dd>{states[record.status]} {record.errorCode}</dd>
+      {indexes.length > 0 && <><dt>原文索引</dt><dd>复用 {sum('reused')} 个片段，新建 {sum('created')} 个</dd></>}
+    </dl>
+    <details><summary>当时的画像</summary><pre>{request.learning?.mode === 'translation' ? '纯翻译未使用学习画像。' : JSON.stringify(request.knowledge || {}, null, 2)}</pre></details>
+    <details><summary>模板与样稿快照</summary><pre>{JSON.stringify(request.learning || {}, null, 2)}</pre></details>
+    {request.workflow && <details><summary>任务进度与审查状态</summary><pre>{JSON.stringify(request.workflow, null, 2)}</pre></details>}
+    <details><summary>调用、审查与修复记录</summary><pre>{JSON.stringify(events, null, 2)}</pre></details>
+    <button className="secondary" onClick={() => download(new Blob([JSON.stringify(record)], { type: 'application/json' }), `generation-${record.id}.json`)}>仅导出这一步</button>
+  </div>
+}
+
 export function GenerationRecordsModal({ id, onClose }: { id: string; onClose: () => void }) {
-  const [items, setItems] = useState<any[]>([]), [selected, setSelected] = useState<any>(null), [error, setError] = useState(''), [loading, setLoading] = useState(true)
-  const usage = generationUsage(selected?.events || [])
-  const indexEvents = (selected?.events || []).filter((event: any) => event.phase === 'source-knowledge-cache')
-  const indexUsage = indexEvents.reduce((total: { reused: number; created: number }, event: any) => ({ reused: total.reused + (Number.isFinite(event.reused) ? event.reused : 0), created: total.created + (Number.isFinite(event.created) ? event.created : 0) }), { reused: 0, created: 0 })
-  useEffect(() => { void maintainWorkspace({ action: 'records-list', id }).then(setItems).catch(e => setError(e.message)).finally(() => setLoading(false)) }, [id])
-  function download() { const url = URL.createObjectURL(new Blob([JSON.stringify(selected, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `generation-${selected.id}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
-  return <Modal title="这份笔记的生成记录" subtitle="查看当时的目标、画像、模板与实际调用。" onClose={onClose}>
-    <div className="settings-form"><p className="field-help">保留最近 20 次、每份资料最多 64 MB。记录包含本机学习内容，不含连接密钥；校验通过不等于已写入笔记或内容已经人工审定。</p>
-      <div className="record-list">{items.map(item => <button className="record-row" key={item.id} onClick={() => void maintainWorkspace({ action: 'record-read', id, recordId: item.id }).then(setSelected).catch(e => setError(e.message))}><span>{actions[item.action]} · {item.chapterTitle || item.chapterId}<small>{new Date(item.startedAt).toLocaleString('zh-CN')}</small></span><span>{states[item.status]}<small>{item.calls} 次调用 · {item.repairs} 次修复</small></span></button>)}</div>
-      {!items.length && <p>{loading ? '正在读取…' : '还没有生成记录。此前的生成不会补造追溯信息。'}</p>}
-      {selected && <div className="record-detail"><dl><dt>模型</dt><dd>{selected.model}</dd><dt>学习目标</dt><dd>{selected.request.document?.intent || selected.request.intent || '看懂这篇文章'}</dd><dt>模板</dt><dd>{selected.request.learning?.writingTemplate?.name || selected.request.learning?.template || selected.request.learning?.mode}</dd><dt>生成前修订</dt><dd>{selected.request.revision}</dd><dt>调用次数</dt><dd>{selected.calls.length}</dd><dt>结果</dt><dd>{states[selected.status]}{selected.errorCode && ` · ${selected.errorCode}`}</dd></dl>
-        <details><summary>Token 与阶段耗时</summary><p className="field-help">仅统计服务返回的用量；未返回用量的失败调用不计入。缓存命中仍属于输入 token，费用以服务账单为准。各阶段耗时含其请求内的网络重试，不包含本地处理。</p>
-          {indexEvents.length > 0 && <p>原文知识索引：复用 {indexUsage.reused} 个资料片段，新建 {indexUsage.created} 个。复用索引无需重新调用模型提取，当前学习目标仍会重新分析。</p>}
-          {!usage.length && <p>这次调用未记录 token 用量。</p>}
-          {usage.map(row => <div key={row.stage}><strong>{stages[row.stage] || row.stage}</strong><p>{row.completions} 次已报告用量 · 输入 {row.inputTokens.toLocaleString()} · 输出 {row.outputTokens.toLocaleString()}</p><p className="field-help">{row.cacheReportedCalls ? `缓存命中 ${row.cacheHitTokens.toLocaleString()} / 未命中 ${row.cacheMissTokens.toLocaleString()}（${row.cacheReportedCalls} 次报告）` : '未报告缓存用量'}{row.timedCalls > 0 && ` · 累计 ${(row.elapsedMs / 1000).toFixed(1)} 秒（${row.timedCalls} 次计时）`}</p></div>)}
-        </details>
-        <details><summary>当时的画像</summary><pre>{selected.request.learning?.mode === 'translation' ? '纯翻译：未使用学习画像。' : JSON.stringify(selected.request.knowledge || {}, null, 2)}</pre></details>
-        <details><summary>模板与样稿快照</summary><pre>{JSON.stringify(selected.request.learning || {}, null, 2)}</pre></details>
-        {selected.request.workflow && <details><summary>任务进度与审查状态</summary><pre>{JSON.stringify(selected.request.workflow, null, 2)}</pre></details>}
-        <details><summary>调用、审查与修复记录</summary><pre>{JSON.stringify(selected.events, null, 2)}</pre></details>
-        <p className="field-help">完整记录包含原文及请求上下文，可导出用于复核。{selected.compacted && '这次记录较大，部分重复调用正文仅保留摘要。'}</p><button className="secondary" onClick={download}>导出这次生成记录</button>
-      </div>}{error && <p className="inline-error" role="alert">{error}</p>}
+  const [runs, setRuns] = useState<Run[]>([])
+  const [active, setActive] = useState('')
+  const [detail, setDetail] = useState<any>(null)
+  const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [progress, setProgress] = useState('')
+  const version = useRef(0)
+  const run = runs.find(value => value.runId === active) || runs[0]
+  const busy = loading || !!progress
+  const read = (recordId: string) => maintainWorkspace({ action: 'record-read', id, recordId })
+
+  useEffect(() => {
+    const token = ++version.current
+    setLoading(true); setDetail(null); setError('')
+    void maintainWorkspace({ action: 'records-list', id }).then(items => {
+      if (token === version.current) setRuns(groupGenerationRuns(items))
+    }).catch(e => { if (token === version.current) setError(e.message) })
+      .finally(() => { if (token === version.current) setLoading(false) })
+    return () => { version.current++ }
+  }, [id, refresh])
+
+  async function inspect(recordId: string) {
+    const token = ++version.current
+    setError(''); setDetail(null)
+    try {
+      const record = await read(recordId)
+      if (token === version.current) setDetail(record)
+    } catch (e) { if (token === version.current) setError((e as Error).message) }
+  }
+  async function exportRun() {
+    const token = ++version.current
+    setError(''); setProgress('读取记录…')
+    try {
+      // Take a fresh membership snapshot so a long-open dialog includes later chapters.
+      const latest = groupGenerationRuns(await maintainWorkspace({ action: 'records-list', id }))
+      if (token !== version.current) return
+      const selected = latest.find(value => value.runId === run.runId)
+      if (!selected) throw new Error('未找到这次任务，请刷新记录。')
+      setRuns(latest); setActive(selected.runId)
+      const blob = await generationRunExport(selected, (recordId: string) => {
+        if (token !== version.current) throw new Error('已取消导出')
+        return read(recordId)
+      }, (n: number) => { if (token === version.current) setProgress(`整理中 ${n}/${selected.timeline.length}`) })
+      if (token === version.current) download(blob, `generation-run-${selected.runId}.json`)
+    } catch (e) { if (token === version.current) setError((e as Error).message) }
+    finally { if (token === version.current) setProgress('') }
+  }
+  return <Modal wide title="调用记录" subtitle="按任务汇总这份资料的生成、续跑与修改。" onClose={onClose}>
+    <div className="settings-form run-log">
+      <div className="run-toolbar">
+        <select aria-label="选择调用任务" value={run?.runId || ''} disabled={busy || !run} onChange={e => { version.current++; setActive(e.target.value); setDetail(null); setError('') }}>
+          {runs.map(item => <option key={item.runId} value={item.runId}>{date(item.startedAt)} · {item.chapters.length ? `笔记生成 · ${item.chapters.length} 章` : actions[item.timeline[0].action]} · {item.calls} 次调用</option>)}
+        </select>
+        <button className="icon-button" aria-label="刷新调用记录" title="刷新调用记录" disabled={busy} onClick={() => setRefresh(v => v + 1)}><RefreshCw size={15} /></button>
+        <button className="primary" onClick={exportRun} disabled={!run || busy}><ArrowDownToLine size={15} />{progress || '导出整次调用记录'}</button>
+      </div>
+      {error && <p className="inline-error" role="alert">{error}</p>}
+      {!run && !error && <p>{loading ? '正在读取…' : '这份资料还没有调用记录。'}</p>}
+      {run && <>
+        <p className="field-help">一个 JSON 文件包含用量分析、原文、画像、提示词和模型回复。仅保存在本机，分享前请检查隐私。</p>
+        {run.warnings.some(w => w !== 'unfinished') && <p className="field-help">部分旧记录可能缺少早期章节或回复正文，汇总只涵盖现存记录。</p>}
+        {run.warnings.includes('unfinished') && <p className="field-help">有步骤尚无结束记录，导出将保留当前快照。</p>}
+        <div className="run-metrics">
+          <div>模型请求<strong>{count(run.calls)}</strong></div>
+          <div>输入 token<strong>{run.reportedCalls ? count(run.inputTokens) : '—'}</strong></div>
+          <div>输出 token<strong>{run.reportedCalls ? count(run.outputTokens) : '—'}</strong></div>
+          <div>修复事件<strong>{count(run.repairs)}</strong></div>
+        </div>
+        <p className="field-help">{run.reportedCalls} 次请求报告用量，{run.unreportedCalls} 次用量未知。缓存命中已计入输入，费用以服务商账单为准。</p>
+        {run.stageUsage.length > 0 && <div className="run-stages"><table>
+          <thead><tr><th>阶段</th><th>报告 / 请求</th><th>输入</th><th>占输入</th><th>输出</th><th>缓存命中</th><th>累计耗时</th></tr></thead>
+          <tbody>{run.stageUsage.map(row => <tr key={row.stage}>
+            <td>{stages[row.stage] || row.stage}</td><td>{row.completions} / {row.requests}</td><td>{row.completions ? count(row.inputTokens) : '—'}</td>
+            <td>{row.inputShare == null ? '—' : (row.inputShare * 100).toFixed(1) + '%'}</td><td>{row.completions ? count(row.outputTokens) : '—'}</td>
+            <td title={`${row.cacheReportedCalls} 次报告，未命中 ${count(row.cacheMissTokens)}`}>{row.cacheReportedCalls ? count(row.cacheHitTokens) : '—'}</td>
+            <td>{row.timedCalls ? (row.elapsedMs / 1000).toFixed(1) + ' 秒' : '—'}</td>
+          </tr>)}</tbody>
+        </table></div>}
+        <strong>执行顺序 · {run.timeline.length} 步</strong>
+        <div className="record-list">{run.timeline.map(item => <div key={item.id}>
+          <button className="record-row" disabled={busy} aria-expanded={detail?.id === item.id} onClick={() => detail?.id === item.id ? setDetail(null) : void inspect(item.id)}>
+            <span>{item.chapterTitle || actions[item.action] || item.action}{item.attempt > 1 && ` · 第 ${item.attempt} 轮`}
+              <small>{date(item.startedAt)} · {item.model}{item.resumedFrom && ' · 从检查点继续'}</small></span>
+            <span>{states[item.status]} · {item.calls} 次调用<small>{item.usageReported ? `输入 ${count(item.inputTokens)} · 输出 ${count(item.outputTokens)}` : '用量未报告'}</small></span>
+          </button>
+          {detail?.id === item.id && <RecordDetail record={detail} />}
+        </div>)}</div>
+      </>}
     </div>
   </Modal>
 }

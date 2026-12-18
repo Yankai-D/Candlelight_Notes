@@ -49,3 +49,12 @@ Exit status 1 means attention is required, human ratings are missing, or usage e
 当前公开三场景仍是开发集：论文、课件和小纸条使用固定模板，覆盖单章正文和格式恢复，不覆盖自动路由、语义审查、资料包规划、全文衔接、索引冷启动/复用或整学期讲义。原有故障注入测试分别覆盖这些运行边界；不能拿它们代替内容质量和整任务费用测量。本轮未运行收费对照，也未改写生产讲述模板。
 
 The current three public scenarios remain a development set: paper, slides and inline explanation use fixed templates, covering single-chapter output and format recovery. They do not cover routing, semantic review, bundle planning, cross-chapter flow, cold/reused indexes or semester-length notes. Existing fault-injection tests cover operational boundaries separately; they cannot replace content-quality and whole-task cost measurements. This release ran no paid comparison and did not rewrite production teaching templates.
+## 整次调用记录 / Full run export
+
+阅读页右上角的「调用记录」按资料展示各次任务。一次生成包括资料包规划、选择模板、各章分析与写作、审查、故障恢复和自动命名。继续生成沿用原任务编号，重新生成会创建新编号。局部编辑、纸条和单独命名各自成组。导出时重新读取任务列表，正在执行的步骤以当时保存的快照为准。
+
+Open the call log at the top right of the reader to see runs for the current document. A run covers planning, routing, chapter analysis and writing, review, recovery and automatic naming. Resuming preserves the run ID. Regeneration, inline edits, explanations and independent naming start separate runs. Export refreshes the step list and includes the available snapshot of each active step.
+
+`candlelight-generation-run-v1` 文件的 `analysis` 按阶段和章节汇总请求数及用量，`timeline` 按时间列出每次尝试，`records` 保留实际请求、回复正文、事件、检查点和结果。用量以模型报告为准，缺报单列。模型请求头、连接密钥、隐藏推理正文和原始 HTTP 错误页不记录。文件含学习资料和画像，分享前请脱敏。旧记录按已有编号归组，丢失的信息不会补造。
+
+In a `candlelight-generation-run-v1` file, `analysis` groups usage by stage and chapter and includes a chronological `timeline`. The `records` array contains requests, reply content, events, checkpoints and results. Missing usage is reported separately. The log omits request headers, connection keys, private reasoning and raw HTTP error pages. Redact source material and learner profiles before sharing. Legacy records are grouped only by available identifiers.

@@ -22,7 +22,18 @@ const note=createBundleNote(captureBundleContext(sources,collection,'final'),'�
 note.chapters=Array.from({length:6},(_,i)=>({id:`note-${i+1}`,title:`${i+1}. ${longTitle}`,subtitle:longTitle,sourcePages:[i*2+1,i*2+2],status:'ready',content:{type:'doc',content:[paragraph('先识别问题的条件，再选择方法并检查结果。'.repeat(40))]}}));
 note.currentChapter='note-1';note.composition.planned=true;note.noteFormatVersion=1;
 collection.items[note.id]={folderId:null,status:'studying',inTree:false};
-const documents=[note,...sources],browser=await testBrowser(),page=await browser.newPage(),errors=[],unexpected=[],checks=[];
+const legacy=material('legacy');
+legacy.title='旧版论文';legacy.noteFormatVersion=1;
+legacy.pages[0].text='Abstract\nAn open problem.\n1 Introduction\nThe original objective.';
+legacy.pages[1].text='2 Methods\nA residual shortcut.';
+legacy.pages[2].text='3 Results\nA test score.';
+const intro=paragraph('引言正文。'.repeat(200),{sourcePages:[1],sourceQuote:'original objective'});
+legacy.chapters=[{...legacy.chapters[0],title:'第 1–3 页',sourcePages:[1,2,3],content:{type:'doc',content:[
+  paragraph('摘要正文。'.repeat(200),{sourcePages:[1],sourceQuote:'An open problem.'}),intro,
+  paragraph('方法正文。'.repeat(200),{sourcePages:[2]}),paragraph('结果正文。'.repeat(200),{sourcePages:[3]})]}},
+  {...legacy.chapters[3],title:'第 4–6 页',sourcePages:[4,5,6]}];
+collection.items[legacy.id]={folderId:null,status:'studying',inTree:false};
+const documents=[note,legacy,...sources],browser=await testBrowser(),page=await browser.newPage(),errors=[],unexpected=[],checks=[];
 try {
   await page.setViewport({width:1440,height:900});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   page.on('pageerror',error=>errors.push(error.message));await page.setRequestInterception(true);
@@ -40,7 +51,7 @@ try {
     const db=await new Promise(resolve=>{const q=indexedDB.open('reading-tree',1);q.onupgradeneeded=()=>{q.result.createObjectStore('documents',{keyPath:'id'});q.result.createObjectStore('files');q.result.createObjectStore('preferences');};q.onsuccess=()=>resolve(q.result);});
     const bytes=Uint8Array.from(atob(pdfData),char=>char.charCodeAt(0));
     await new Promise(resolve=>{const tx=db.transaction(['preferences','files'],'readwrite');tx.objectStore('preferences').put(collection,'collection');for(const id of ids)tx.objectStore('files').put(new Blob([bytes],{type:'application/pdf'}),id);tx.oncomplete=resolve;});db.close();
-  },{collection,pdfData,ids:sources.map(source=>source.id)});
+  },{collection,pdfData,ids:[legacy,...sources].map(source=>source.id)});
   await page.goto(base+'/',{waitUntil:'networkidle0'});await completeOnboarding(page);
   async function open(title){
     await page.waitForSelector('.collection-document');
@@ -95,6 +106,20 @@ try {
     return page.querySelector('canvas')?.width&&page.getBoundingClientRect().top<root.getBoundingClientRect().bottom&&root.scrollWidth<=root.clientWidth+1
   });
   assert.equal(await page.$eval('dialog',el=>el.scrollWidth>el.clientWidth+1),false);await page.click('dialog [aria-label="关闭弹窗"]');
+  await page.click('[aria-label="资料库"]');
+  await open(legacy.title);
+  const labels=await page.$$eval('.route-jump option',items=>items.map(el=>el.textContent));
+  assert.deepEqual(labels.slice(0,4),['1. Abstract','2. 1 Introduction','3. 2 Methods','4. 3 Results']);
+  assert.doesNotMatch(labels.join(' '),/第\s*\d/);
+  await page.click('[aria-label="后一章节"]');
+  await page.waitForFunction(id=>{
+    const reader=document.querySelector('.article-scroll'),block=document.querySelector('[data-block-id="'+id+'"]');
+    const top=block?.getBoundingClientRect().top-reader.getBoundingClientRect().top;
+    return document.querySelector('.chapter-link.current')?.title==='1 Introduction'&&reader.scrollTop>100&&top>=0&&top<100;
+  },{},intro.attrs.id);
+  await page.click('[aria-label="后一章节"]');
+  await page.waitForFunction(()=>document.querySelector('.chapter-link.current')?.title==='2 Methods'&&
+    document.querySelector('.sidebar-source .source-context-viewport')?.dataset.followPage==='2');
   await page.click('[aria-label="资料库"]');
   // Also verify an ordinary paper with equally long chapter titles.
   for(const button of await page.$$('.collection-folder-link'))if(await button.evaluate(el=>el.textContent.includes('期末复习'))){await button.click();break;}

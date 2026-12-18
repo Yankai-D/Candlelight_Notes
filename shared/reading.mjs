@@ -6,6 +6,15 @@ const weight = block => Math.max(40, textOf(block).length);
 // Original page references are stable across editing. Older notes without
 // references fall back to a proportional position within the chapter.
 export function sourceAt(chapter, blockId, withinBlock = 0) {
+  const position = blockPosition(chapter, blockId, withinBlock);
+  const span = chapter.sourceSpan;
+  if (!span) return position;
+  const first = position.page === chapter.sourcePages[0] && span.firstLength ? span.start / span.firstLength : 0;
+  const last = position.page === chapter.sourcePages.at(-1) && span.lastLength ? span.end / span.lastLength : 1;
+  return { ...position, fraction: clamp(first + position.fraction * (last-first)) };
+}
+
+function blockPosition(chapter, blockId, withinBlock) {
   const blocks = chapter.content.content || [];
   const index = blocks.findIndex(b => b.attrs?.id === blockId);
   if (index < 0) return { page: chapter.sourcePages[0], fraction: 0, quote: '', approximate: false };
@@ -13,7 +22,7 @@ export function sourceAt(chapter, blockId, withinBlock = 0) {
   if (block.type === 'explanation') {
     const previous = blocks.slice(0, index).findLast(b => b.type !== 'explanation');
     if (previous) {
-      const nearby = sourceAt(chapter, previous.attrs?.id, 1);
+      const nearby = blockPosition(chapter, previous.attrs?.id, 1);
       const page = block.attrs?.sourcePages?.find(p => chapter.sourcePages.includes(p));
       return !page || nearby.page === page ? nearby : { page, fraction: 0.12, quote: '', approximate: true };
     }

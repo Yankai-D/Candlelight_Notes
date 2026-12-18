@@ -197,6 +197,11 @@ test('persisted recovery resumes accepted generation and review, with honest cac
     const first = await createGenerationRecord(directory, request, config.model, fetcher);
     await assert.rejects(runModel(config, buildMessages(request), undefined, first.fetch, { saveCheckpoint: first.saveCheckpoint }), { code: 'MODEL_HTTP' });
     await first.finish('failed', undefined, { code: 'MODEL_AUTH' });
+    // A reader may work on other chapters before resuming this one.
+    for (let i = 0; i < 21; i++) {
+      const other = await createGenerationRecord(directory, { ...request, instruction: 'Other task ' + i }, config.model, fetcher);
+      await other.finish('cancelled');
+    }
     const resumedState = startWorkflow(state, 1, 'always');
     request.workflow = workflowRequest(resumedState, 'c1', 1, 0);
     request.workflow.priorDiagnoses = ['REVIEW_UNRESOLVED'];

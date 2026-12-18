@@ -50,15 +50,14 @@ function withReviewContract(messages, revisionReview) {
   if (revisionReview) messages[0].content += `\n增量复查 review-followup-v2：这是对实际修改的验收。resolutions 对 revisionReview.findings 每项恰好一次返回 {findingId,status:"resolved|unresolved",reason}，说明实际变化是否满足原要求。unresolved 的当前 finding 必须携带 priorFindingId 对应旧编号；已经解决就关闭，不能把同义改写当新问题。修复新引入的回归以 introducedBy:[旧findingId] 指明是哪次修改导致，problem 说明因果；与修改无关、未改段落的新文风意见不进入修订。初审漏掉的实质事实错误仍可提出，必须有来源证据，不能假冒回归。删除后用 changeMap 的空 currentIndices 判断是否已去除冗余，同时检查必要内容是否保留；合并后核验所有原块的独有信息。持续未解的问题要重新判断操作与目标范围，需要合并就明确 merge，不反复换词。全部原问题解决且无真实回归则 accept，不临时加任务。`;
   const wireSchema = reviewSchema.omit({ checks: true });
   messages[0].content += '\n' + reviewContextPrompt;
+  if (!context.contextScope.focused) messages[0].content += '\n当前 source 已给出本片段全部证据。只核对本片段，不能以其他片段的写作记录作为来源。缺少必要证据时返回 blocked 并指出具体缺口，不可使用 needsContext 或在无法核实的情况下给出 accept。';
   if (revisionReview) {
     const ids = revisionReview.findings.map(f => f.id);
     messages[0].content += `\n复查输出须覆盖旧编号 ${JSON.stringify(ids)}。先写顶层 resolutions，再写 findings，不能沿用初审示例省略 resolutions。旧问题仍存在时，resolutions 中写 {"findingId":"${ids[0]}","status":"unresolved","reason":"核对后的具体理由"}，同时在相应 finding 内写 "priorFindingId":"${ids[0]}"。仅填写相同 id 不表示关联。输出前核对 unresolved 编号集合与所有 priorFindingId 的集合完全一致。`;
-    if (!context.contextScope.focused) {
-      messages[0].content += '\n本轮已提供完整上下文，不可再请求 needsContext。缺少必要依据时指出具体缺口，不能编造。';
-      return withOutputContract(messages, wireSchema.required({ resolutions: true }));
-    }
   }
-  return withOutputContract(messages, z.union([revisionReview ? wireSchema.required({ resolutions: true }) : wireSchema, reviewContextRequestSchema]));
+  const decision = revisionReview ? wireSchema.required({ resolutions: true }) : wireSchema;
+  return withOutputContract(messages, context.contextScope.focused
+    ? z.union([decision, reviewContextRequestSchema]) : decision);
 }
 
 export function noteReviewTriggers(request, candidate, rawCandidate = candidate) {
@@ -78,7 +77,8 @@ export function buildNoteReview(request, candidate, triggers = [], revisionRevie
   const source = scope.source;
   const context = { binding: { candidateDigest: digest(candidate), chapterId: request.chapterId, revision: request.revision },
     workflow: request.workflow, reviewTriggers: triggers, goal: request.document.intent, instruction: request.instruction, learning: request.learning, learner: request.learning.mode === 'adaptive' ? request.knowledge : undefined, settledIssues,
-    chapter: request.document.chapters.find(chapter => chapter.id === request.chapterId), segment: request.segment, continuation: request.continuation, revisionReview, chapterAnalysis: request.chapterAnalysis,
+    chapter: { ...request.document.chapters.find(chapter => chapter.id === request.chapterId), sourcePages: source.map(page => page.number) },
+    segment: request.segment, continuation: request.continuation, revisionReview, chapterAnalysis: request.chapterAnalysis,
     ...(isLectureSynthesis(request) ? {lectureEditorial:lectureEditorial(request,candidate),lectureCoverage:lectureCoverage(request.chapterAnalysis?.synthesis,candidate.blocks)} : {}),
     composition: request.composition ? { purpose: request.document.chapters.find(chapter => chapter.id === request.chapterId)?.subtitle,
       outline: request.document.chapters.map(({ title, subtitle }) => ({ title, purpose: subtitle })), contract: compositionContract(request) } : undefined,
@@ -174,9 +174,22 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
   let lastRevision;
   const inspect = async (value, revisionReview, full = false) => {
     const scope = reviewContext(request, value, { previous: revisionReview, full }), scoped = scopedReviewRequest(request, scope);
+    function missingEvidence(reason) {
+      if (scope.contextScope.focused) return { needsContext: true, reason };
+      const pages = scope.contextScope.sourcePages;
+      const range = pages.length > 1 ? `${pages[0]}–${pages.at(-1)}` : pages[0];
+      throw Object.assign(new Error(`本段依据不足，无法根据原文第 ${range} 页核实正文，未提交该段`), {
+        code: 'REVIEW_EVIDENCE_GAP', details: reason,
+      });
+    }
     const result = await runStage({ stage: 'note-review', messages: buildNoteReview(request, value, triggers, revisionReview, ledger.context(), scope), complete, signal,
       preferLocalRecovery: true,
       validate: (raw, { memory }) => {
+        const decoded = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (decoded?.needsContext && decoded.candidateDigest === digest(value)) {
+          const needed = reviewContextRequestSchema.safeParse(decoded);
+          if (needed.success) return missingEvidence(needed.data.reason);
+        }
         const expansion = checkReviewContextRequest(raw, value, scope);
         if (expansion) return expansion;
         const unresolvedFindings = memory.unresolvedFindings;
@@ -187,7 +200,9 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
         // Retain them for audit without freezing a malformed draft into a rule.
         let review;
         try {
-          review = validateFollowup(validateReviewScope(validateNoteReview(scoped, value, normalized.value), scope), revisionReview);
+          review = validateReviewScope(validateNoteReview(scoped, value, normalized.value), scope);
+          if (review.verdict === 'blocked') return missingEvidence(review.summary);
+          review = validateFollowup(review, revisionReview);
           if (review.findings.length && review.findings.every(f => f.target.type === 'delete'))
             validate(applyRevision(value, review, { candidateDigest: digest(value), edits: revisionGroups(review).map(f => ({ findingId: f.id, type: 'delete' })) }).candidate);
         }
@@ -196,7 +211,6 @@ export async function reviewNoteSegment({ request, candidate, triggers = [], com
             .map(({ id, dimension, target, problem, instruction }) => ({ id, dimension, target, problem, instruction }));
           throw error;
         }
-        if (review.verdict === 'blocked') throw executionIssue('审查未形成可以执行的结论。请区分真实来源缺失、当前章节分工和审查自身不确定性，依据原上下文重新核对。', [{ path: ['verdict'], message: review.summary || 'blocked：核对具体问题与真实缺失的依据，不能强行通过。' }]);
         if (revisionReview && !review.findings.every(f => f.priorFindingId) && repeatedReview({ findings: revisionReview.findings }, review, revisionReview.changeMap)) {
           throw executionIssue('修订后的审查原样重复了上一轮问题，需结合实际修改映射和新正文核对是否仍成立，不能忽略已完成的修订。');
         }

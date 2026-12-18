@@ -26,11 +26,13 @@ export type CollectionFolder = { id: string; name: string; kind?: 'folder' | 'bu
 export type Collection = { version: 1; folders: CollectionFolder[]; items: Record<string, { folderId: string | null; status: StudyStatus; inTree: boolean }>; tree?: StudyTreeData }
 export type Chapter = {
   id: string; title: string; subtitle?: string; sourcePages: number[];
+  sourceSpan?: { start: number; end: number; firstLength: number; lastLength: number };
   content: JSONContent; status: 'empty' | 'ready';
   teachingRecord?: import('zod').infer<typeof import('../shared/teaching-plan.mjs').teachingRecordSchema>;
 }
 export type Version = { id: string; time: number; label: string; chapters: Chapter[] }
 export type LearningDocument = {
+  naming?: { mode: 'manual' | 'auto'; base: { title: string; subtitle: string; label?: string }; kind?: string; provider?: string; originalTitle?: string };
   storageIssue?: { missing: string[]; notePath: string; sourcePath?: string | null; error?: string };
   id: string; title: string; subtitle: string; filename: string; kind: 'pdf' | 'text'; sourceWarnings?: string[];
   sourceState?: 'deferred' | 'ready'; readingPolicy?: 'manual' | 'automatic';
@@ -55,7 +57,7 @@ export type StudyTreeEntry = Pick<LearningDocument, 'id' | 'title' | 'subtitle' 
   kind: 'pdf' | 'text' | 'bundle'; bundleFolderId?: string; members?: { id: string; title: string; pageCount: number }[];
 }
 export type ReaderStartupMode = 'manual' | 'translation' | 'adaptive'
-export type ModelConfig = { baseUrl: string; model: string; configured: boolean; token: string; workspaceToken?: string; startupMode?: ReaderStartupMode; storage?: 'env'; fileStorage?: boolean; generationProgressVersion?: number }
+export type ModelConfig = { baseUrl: string; model: string; configured: boolean; token: string; workspaceToken?: string; startupMode?: ReaderStartupMode; storage?: 'env'; fileStorage?: boolean; generationProgressVersion?: number; noteNamingVersion?: number }
 export type SelectionContext = { from: number; to: number; text: string; anchorId: string; label: string }
 export type SourcePosition = { page: number; fraction: number; quote: string; approximate: boolean; readingOffset?: number }
 export type EditRequest = {

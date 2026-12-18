@@ -21,7 +21,7 @@ export async function prepareDocument({ document, settings = defaultSettings, kn
     knowledge: selected.mode === 'adaptive' ? learnerProfile(current.preparation?.knowledge || knowledge || defaultKnowledge) : undefined,
     completedIds: [...completed], errors: { ...current.preparation?.errors }, currentErrorIds: [], status: 'running' };
   delete preparation.interruption;
-  if (reviewPolicy || preparation.workflow) preparation.workflow = startWorkflow(preparation.workflow, current.chapters.length, reviewPolicy);
+  if (reviewPolicy || preparation.workflow) preparation.workflow = startWorkflow(preparation.workflow, current.chapters.length, reviewPolicy, preparation.planningId);
   const shouldSelect = selected.mode === 'adaptive' && !selected.writingTemplate && typeof selectTemplate === 'function'
     && (current.preparation?.templateRouting === 'pending' || (!current.preparation && completed.size === 0));
   if (shouldSelect) preparation.templateRouting = 'pending';
@@ -74,6 +74,10 @@ export async function prepareDocument({ document, settings = defaultSettings, kn
       }
       if (audit) preparation.workflow = acceptWorkflowReport(preparation.workflow, audit, reply.workflow, 'accepted');
       current = applyResult(latest, { action: 'generate', chapterId: chapter.id, revision: before.revision }, result);
+      if (reply.generation?.some(event => event.phase === 'bibliography-index')) {
+        const entry = current.chapters.find(c => c.id === chapter.id);
+        entry.title = `参考文献 · 第 ${entry.sourcePages[0]}${entry.sourcePages.length > 1 ? '–' + entry.sourcePages.at(-1) : ''} 页`;
+      }
       completed.add(chapter.id);
       consecutiveFailures = 0;
       delete preparation.errors[chapter.id];

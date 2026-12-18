@@ -9,10 +9,10 @@ import type { TemplateDefinition, TemplateLibrary } from '../types'
 
 const Preview = lazy(() => import('./CourseSamplePreview').then(module => ({ default: module.CourseSamplePreview })))
 type Api = (path: string, body: unknown, signal?: AbortSignal) => Promise<any>
-export function SettingsSections({ current, onModel, onCourse, onStartup, onStorage }: { current: 'model' | 'course' | 'startup' | 'storage'; onModel: () => void; onCourse: () => void; onStartup?: () => void; onStorage?: () => void }) {
-  return <nav className="settings-sections" aria-label="设置分类"><button aria-current={current === 'model' ? 'page' : undefined} onClick={onModel}>模型连接</button><button aria-current={current === 'course' ? 'page' : undefined} onClick={onCourse}>模板风格</button>{onStartup&&<button aria-current={current === 'startup' ? 'page' : undefined} onClick={onStartup}>阅读启动</button>}{onStorage&&<button aria-current={current === 'storage' ? 'page' : undefined} onClick={onStorage}>资料存储</button>}</nav>
+export function SettingsSections({ current, onModel, onCourse, onStartup, onStorage, onNaming }: { current: 'model' | 'course' | 'startup' | 'storage' | 'naming'; onModel: () => void; onCourse: () => void; onStartup?: () => void; onStorage?: () => void; onNaming?: () => void }) {
+  return <nav className="settings-sections" aria-label="设置分类"><button aria-current={current === 'model' ? 'page' : undefined} onClick={onModel}>模型连接</button><button aria-current={current === 'course' ? 'page' : undefined} onClick={onCourse}>模板风格</button>{onStartup&&<button aria-current={current === 'startup' ? 'page' : undefined} onClick={onStartup}>阅读启动</button>}{onStorage&&<button aria-current={current === 'storage' ? 'page' : undefined} onClick={onStorage}>资料存储</button>}{onNaming&&<button aria-current={current === 'naming' ? 'page' : undefined} onClick={onNaming}>笔记命名</button>}</nav>
 }
-export function TemplateStyleModal({ configured, api, onClose, onModel, onStartup, onStorage }: { configured: boolean; api: Api; onClose: () => void; onModel: () => void; onStartup?: () => void; onStorage?: () => void }) {
+export function TemplateStyleModal({ configured, api, onClose, onModel, onStartup, onStorage, onNaming }: { configured: boolean; api: Api; onClose: () => void; onModel: () => void; onStartup?: () => void; onStorage?: () => void; onNaming?: () => void }) {
   const [library, setLibrary] = useState<TemplateLibrary | null>(null), [activeId, setActiveId] = useState('narrative')
   const [instruction, setInstruction] = useState(''), [error, setError] = useState(''), [message, setMessage] = useState('')
   const [busy, setBusy] = useState<'model' | 'saving' | ''>(''), [form, setForm] = useState<'new' | 'edit' | ''>('')
@@ -71,7 +71,7 @@ export function TemplateStyleModal({ configured, api, onClose, onModel, onStartu
     setForm(edit ? 'edit' : 'new'); setError(''); setMessage(''); setConfirmDelete(false); scroll.current?.scrollTo({ top: 0 })
   }
   return <Modal title="模板风格" subtitle="让资料找到合适的讲述方式。" wide onClose={() => leave(onClose)}>
-    <SettingsSections current="course" onCourse={() => {}} onModel={() => leave(onModel)} onStartup={onStartup?()=>leave(onStartup):undefined} onStorage={onStorage?()=>leave(onStorage):undefined} />
+    <SettingsSections current="course" onCourse={() => {}} onModel={() => leave(onModel)} onStartup={onStartup?()=>leave(onStartup):undefined} onStorage={onStorage?()=>leave(onStorage):undefined} onNaming={onNaming?()=>leave(onNaming):undefined} />
     <div className="course-style-space template-space" aria-busy={!!busy}>
       <aside className="course-style-controls template-controls">
         <div className="template-list-heading"><span>适应学习模板</span><span>{library?.templates.length || builtInTemplates.length} / {Math.max(MAX_TEMPLATES, library?.templates.length || 0)}</span></div>
