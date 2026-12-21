@@ -69,6 +69,18 @@ export function setNoteName(document, proposal) {
     ...previous, title: document.title, ...(document.library ? { label: document.library.label } : {}),
   } : previous;
   const result = automatic ? nameResultSchema.parse(proposal) : null;
+  // A transient lookup failure must not erase an already confirmed role.
+  // Match both the paper and its edition, never transfer a role across years.
+  if (result && document.naming?.provider==='OpenReview' && document.naming.originalTitle && result.originalTitle) {
+    const normalize=s=>s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'');
+    const oldRole=/^([\w.-]+ \d{4}) (Oral|Poster|Spotlight)：/.exec(document.subtitle);
+    if (oldRole && normalize(result.originalTitle)===normalize(document.naming.originalTitle) &&
+        (result.subtitle===oldRole[1]+'：'+result.originalTitle || result.subtitle===result.originalTitle)) {
+      result.originalTitle=document.naming.originalTitle;
+      result.provider='OpenReview';
+      result.subtitle=oldRole[0]+result.originalTitle;
+    }
+  }
   const title = result?.title ?? (proposal === null ? base.title : proposal.trim());
   const label = proposal === null ? base.label || title : title;
   const naming = result ? { mode: 'auto', base, kind: result.kind, provider: result.provider, originalTitle: result.originalTitle }

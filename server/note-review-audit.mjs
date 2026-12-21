@@ -43,6 +43,28 @@ confirm 表示问题和修改指令都成立，才允许执行。dismiss 表示�
   { role: 'user', content: context }].map((message, index) => index ? message : { ...message, content: message.content + '\nrefine 是可执行的收窄：若同一 finding 混合了成立与不成立的批评，或问题成立但原修改指令不正确，而你能确定安全修法，返回 verdict: "refine" 与 refinement: {problem, instruction}。只保留原问题中成立的部分，写出正确的局部修正。目标仍为原 finding 的 target，不能新增学习任务、改变位置或删除真实问题；reason 逐项解释保留与撤销的部分，sourceEvidenceIds 支持保留的批评。不要因混合意见而反复返回 uncertain。只有确实缺少依据、无法给出同一目标内的安全修正时才 uncertain。refine 后正文仍会定向修订并独立复查。\n' + reviewContextPrompt }), z.union([schema, reviewContextRequestSchema]));
 }
 
+// Recover an explicitly labelled range from the auditor's own confirmation.
+// The source list uses the same order as the current request's S aliases.
+// Never interpret a page number alone, an unrelated S formula, a conflicting
+// slot, or another review's evidence as the auditor's decision.
+function citedRange(decision, finding, allowed) {
+  if (decision.verdict !== 'confirm') return;
+  const ranges = [...decision.reason.matchAll(/(?:原文|来源|证据|source|excerpts?)\s*[（(：:]?\s*S([1-9]\d{0,4})\s*[-–—至]\s*S([1-9]\d{0,4})(?![\w])/gi)];
+  if (ranges.length !== 1) return;
+  const start = Number(ranges[0][1]), end = Number(ranges[0][2]);
+  if (end <= start || end > allowed.length || end-start >= 8) return;
+  if ([...decision.reason.matchAll(/\bS(\d+)\b/gi)].some(([,id])=>Number(id)<start || Number(id)>end)) return;
+  const ids = allowed.slice(start-1,end), supplied = decision.sourceEvidenceIds;
+  if (!supplied.length) {
+    if (!finding.sourceEvidenceIds?.length || !finding.sourceEvidenceIds.every(id=>ids.includes(id))) return;
+  } else {
+    if (supplied.length !== ids.length || !supplied.some((id,i)=>id===ids[i]) ||
+        !supplied.some((id,i)=>id===String(start+i)) ||
+        !supplied.every((id,i)=>id===ids[i] || id===String(start+i))) return;
+  }
+  return ids;
+}
+
 export function applyReviewAudit(request, candidate, review, raw) {
   const input = structuredClone(typeof raw === 'string' ? JSON.parse(raw) : raw);
   const decisions = [], normalizations = [];
@@ -83,9 +105,18 @@ export function applyReviewAudit(request, candidate, review, raw) {
       expected: 'refine 必须有 refinement:{problem,instruction}；其他 verdict 不应有 refinement。',
     });
     seen.add(finding.id);
+    const sourceFinding = ['grounding', 'coverage'].includes(finding.dimension);
+    const verify = review.verifyEvidence?.includes(finding.id);
+    const range = sourceFinding && !verify && citedRange(decision,finding,allowed);
+    if (range) {
+      decision.sourceEvidenceIds = range;
+      normalizations.push({findingId:finding.id,kind:'explicit-audit-range'});
+    }
+    const quote = evidence.byId.get(decision.sourceEvidenceIds[0])?.quote || '';
     if (new Set(decision.sourceEvidenceIds).size !== decision.sourceEvidenceIds.length
       || decision.sourceEvidenceIds.some(id => !evidence.byId.has(id))
-      || (['grounding', 'coverage'].includes(finding.dimension) || review.verifyEvidence?.includes(finding.id)) && !decision.sourceEvidenceIds.length)
+      || ((sourceFinding || verify) && !decision.sourceEvidenceIds.length)
+      || (verify && sourceFinding && quote.replace(/\s+/g, '').length < 12))
       issues.push({ message: '审查复核缺少当前原文依据。', path: ['decisions', index, 'sourceEvidenceIds'], expected: allowed });
   }
   if (issues.length) throw Object.assign(new Error(issues[0].message), { code: 'REVIEW_AUDIT_CONTRACT', issues });

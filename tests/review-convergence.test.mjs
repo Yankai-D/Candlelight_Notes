@@ -85,6 +85,44 @@ test('audited duplicate deletions complete without a writer call or replacement 
   assert.ok(usage.every(e => e.timedCalls === e.completions));
 });
 
+test('a focused follow-up recovers a missing paragraph ID, audits the deletion and checks the actual change', async () => {
+  const draft = {blocks:Array.from({length:13},(_,i)=>p(`第${i}段的例题和独有条件。`))};
+  draft.blocks[8] = p('旧定义与前一段重复。');
+  const stages=[], events=[], writer=[], audits=[], checks=[];
+  const raw=await runModel(config, buildMessages(fixture()), undefined, async (_,options)=>{
+    const {messages}=JSON.parse(options.body), context=JSON.parse(messages[1].content);
+    if(messages[0].content.startsWith('note-self-review-v1')){
+      stages.push('check');checks.push(context);
+      if(!context.revisionReview)return response(anchored(context,[finding('f1','replace',7)]));
+      if(context.revisionReview.changeMap[0].previousTarget.type==='delete')return response(anchored(context,[]));
+      return response({candidateDigest:context.binding.candidateDigest,verdict:'revise',
+        findings:[{...finding('f1','delete',8),dimension:'grounding',priorFindingId:'f1',sourceEvidenceIds:[context.source[0].excerpts[0].id]}],
+        resolutions:[{findingId:'f1',status:'unresolved',reason:'重复段落仍然存在。'}]});
+    }
+    const audit=confirmedAudit(messages);
+    if(audit){stages.push('audit');audits.push(context);return response(audit);}
+    if(messages[0].content.startsWith('note-review-patch-v1')){
+      stages.push('write');writer.push(messages);
+      return response({candidateDigest:context.binding,edits:[{findingId:'f1',...(writer.length===1?{type:'delete'}:p('完整的正确表述。'))}]});
+    }
+    stages.push(messages[0].content.startsWith('execution-recovery-plan-v1')?'diagnose':'generate');
+    return response(draft);
+  },{onCompletion:e=>events.push(e)});
+  assert.deepEqual(stages,['generate','check','audit','write','write','check','audit','check']);
+  assert.deepEqual(checks[1].blocks.map(b=>b.index),[6,7,8]);
+  assert.equal(audits[1].review.findings[0].noteQuote,draft.blocks[8].text);
+  assert.equal(checks[2].revisionReview.changeMap[0].previousTarget.type,'delete');
+  assert.deepEqual(checks[2].revisionReview.changeMap[0].currentIndices,[]);
+  const schema=JSON.parse(writer[0][0].content.split('\n').find(s=>s.startsWith('{"$schema":')));
+  assert.ok(!JSON.stringify(schema).includes('"const":"delete"'));
+  assert.deepEqual(JSON.parse(writer[1].at(-1).content).failure.issues[0].path,['edits',0]);
+  assert.ok(events.some(e=>e.normalizations?.some(n=>n.kind==='visible-block-reference'&&n.index===8)));
+  const output=JSON.parse(raw).blocks;
+  assert.equal(output.length,12);
+  assert.equal(output[7].text,'完整的正确表述。');
+  assert.equal(output[8].text,draft.blocks[9].text);
+});
+
 test('merge is audited, written once and checked for retained conditions instead of cycling on paraphrased duplicates', async () => {
   let calls = 0, reviews = 0, patches = 0;
   const raw = await runModel(config, buildMessages(fixture()), undefined, async (_, options) => {

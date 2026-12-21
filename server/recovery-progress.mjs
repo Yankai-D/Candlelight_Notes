@@ -11,6 +11,37 @@ function field(value, path) {
   return { exists: true, value };
 }
 
+// Within one format diagnosis the draft is immutable. A narrower view of
+// the same text or the same rejected operation is not new evidence.
+export function formatInvestigation() {
+  const ranges = new Map(), rejected = new Set();
+  return {
+    repeatedRead(observation) {
+      if (observation.target !== 'candidate' || observation.paginationUnit !== 'characters' ||
+          observation.kind !== 'string') return false;
+      const path = JSON.stringify(observation.path);
+      let start = observation.start, end = start + observation.excerpt.length;
+      const spans = ranges.get(path) || [];
+      if (spans.some(([lo,hi]) => lo <= start && end <= hi)) return true;
+      const next = [];
+      for (const [lo,hi] of spans) {
+        if (lo > end || hi < start) next.push([lo,hi]);
+        else { start = Math.min(start,lo); end = Math.max(end,hi); }
+      }
+      next.push([start,end]);
+      ranges.set(path,next);
+      return false;
+    },
+    repeatedRejection(plan,error) {
+      if (plan.strategy !== 'patch') return false;
+      const shape = hash([error.message,plan.operations.map(op=>[op.op,op.path || []])]);
+      if (rejected.has(shape)) return true;
+      rejected.add(shape);
+      return false;
+    },
+  };
+}
+
 // Persist hashes of actual failed states and evidence, not retry counters or
 // prose hypotheses. Changing an instruction does not reopen a failed method.
 export function recoveryFrontier(raw, failure) {

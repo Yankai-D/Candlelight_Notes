@@ -38,6 +38,14 @@ app.whenReady().then(async()=>{
   book.chapters[0].content.content.push(...Array.from({length:400},(_,i)=>paragraph('段落 '+i+' 保留细节。'.repeat(36))));
   const long=await render();
   assert.ok(long>short*2);
-  report({status:'complete',short,long,pages:1});
+  const paragraphs=Array.from({length:370},(_,i)=>paragraph('Boundary-'+i+' 连续长文保留每一段正文。'));
+  const note={title:'末页测试',chapters:[{id:'c',title:'正文',sourcePages:[1],content:{type:'doc',content:paragraphs}}]};
+  const bytes=await renderDesktopPDF(note,{articleWidth:920,viewportWidth:1440,fontSize:17,theme:'sage'});
+  const pdf=await PDFDocument.load(bytes);
+  assert.equal(pdf.getPageCount(),2);
+  const last=pdf.getPage(1), lastHeight=last.getSize().height;
+  assert.ok(pdf.getPage(0).getSize().height>12000 && lastHeight>100 && lastHeight<5000);
+  assert.ok(!last.node.Annots()?.size());
+  report({status:'complete',short,long,pages:1,noteLastHeight:lastHeight});
   app.exit(0);
 }).catch(error=>{report({error:String(error)});console.error(error);app.exit(1)})

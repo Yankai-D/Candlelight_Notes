@@ -5,6 +5,18 @@ import { generationProgressStore } from '../server/generation-progress.mjs';
 import { generationSession, observedGeneration } from '../shared/generation-progress.mjs';
 import { generationSummary, analyzeGenerationRun } from '../shared/generation-usage.mjs';
 
+test('diagnostic requests are independent of revisions, local edits, patches, retries and old event totals',()=>{
+  const events=[{phase:'workflow-repair'},...['syntax-patch','patch','repair','reframe','unknown'].map(strategy=>({strategy}))];
+  const row=generationSummary({id:'one',request:{},startedAt:1,events:events.map(e=>({...e,repair:true})),
+    calls:[{stage:'recovery-plan'},{stage:'generate'}]});
+  assert.deepEqual(row.repairBreakdown,{content:1,local:1,patch:1,retry:2,other:1});
+  const run=analyzeGenerationRun([row,{id:'legacy',startedAt:0,repairs:2,stageUsage:[]}]);
+  assert.equal(run.repairs,8);
+  assert.deepEqual(run.repairBreakdown,{...row.repairBreakdown,other:3});
+  assert.equal(run.stageUsage.find(s=>s.stage==='recovery-plan').requests,1);
+  assert.equal(run.calls,2);
+});
+
 test('an export during an unfinished chapter includes the latest call or audit event',()=>{
   const record={id:'c1',runId:'run',startedAt:100,request:{action:'generate'},
     calls:[{startedAt:110,elapsedMs:25},{startedAt:150}],events:[{at:140}]};

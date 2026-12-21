@@ -1,6 +1,6 @@
 {
   "name": "reading-tree",
-  "version": "0.1.52",
+  "version": "0.1.60",
   "private": true,
   "author": {
     "name": "Yankai-D",
@@ -35,6 +35,7 @@
     "check": "node scripts/check.mjs",
     "demo:harness": "node scripts/demo-harness.mjs",
     "eval:recovery": "node scripts/evaluate-recovery.mjs",
+    "eval:recovery:replay": "node scripts/replay-generation-recovery.mjs",
     "eval:recovery:agent": "node scripts/evaluate-recovery-agent.mjs",
     "eval:notes": "node scripts/evaluate-notes.mjs",
     "eval:atlas-teaching": "node scripts/evaluate-atlas-teaching.mjs",
@@ -64,6 +65,7 @@
     "lucide-react": "^0.577.0",
     "markdown-it": "^15.0.3",
     "mathjax-full": "^3.2.2",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.4.299",
     "puppeteer-core": "^25.14.0",
     "react": "^19.2.0",
@@ -79,7 +81,6 @@
     "electron": "44.9.0",
     "electron-builder": "26.15.3",
     "fake-indexeddb": "^6.2.5",
-    "pdf-lib": "^1.17.1",
     "typescript": "^5.9.3",
     "vite": "^8.3.4"
   }

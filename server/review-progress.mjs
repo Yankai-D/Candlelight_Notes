@@ -24,9 +24,10 @@ export function linkUnresolvedFindings(review, previous, normalizations) {
     if (linked.length !== 1) continue;
     const [next] = linked;
     if (!unbound.includes(next) || previous.findings.some(f => f.id !== id && matches(f, next))) continue;
-    // IDs are local to a review. Renumbering is unambiguous only for a
-    // single outstanding obligation and a single unbound current finding.
-    if (next.id !== id && (remaining.length !== 1 || unbound.length !== 1)) continue;
+    // A second finding may concern an independently located change. It
+    // cannot compete for this link if it maps to a different prior target.
+    if (next.id !== id && (remaining.length !== 1 || unbound.some(other =>
+      other !== next && previous.findings.filter(f => f.id !== id && matches(f,other)).length !== 1))) continue;
     next.priorFindingId = id;
     normalizations.push({ kind: 'unambiguous-prior-reference', findingId: next.id, priorFindingId: id });
   }

@@ -110,8 +110,12 @@ export function GenerationRecordsModal({ id, onClose }: { id: string; onClose: (
           <div>模型请求<strong>{count(run.calls)}</strong></div>
           <div>输入 token<strong>{run.reportedCalls ? count(run.inputTokens) : '—'}</strong></div>
           <div>输出 token<strong>{run.reportedCalls ? count(run.outputTokens) : '—'}</strong></div>
-          <div>修复事件<strong>{count(run.repairs)}</strong></div>
+          <div>诊断请求<strong>{count(run.stageUsage.find(row => row.stage === 'recovery-plan')?.requests || 0)}</strong></div>
         </div>
+        {run.repairs > 0 && <p className="field-help">{[
+          ['正文修订', run.repairBreakdown.content], ['本地修正（不调用模型）', run.repairBreakdown.local],
+          ['模型补丁', run.repairBreakdown.patch], ['重新请求', run.repairBreakdown.retry], ['未分类', run.repairBreakdown.other],
+        ].filter(([, total]) => total).map(([label, total]) => `${label} ${total} 次`).join(' · ')}</p>}
         <p className="field-help">{run.reportedCalls} 次请求报告用量，{run.unreportedCalls} 次用量未知。缓存命中已计入输入，费用以服务商账单为准。</p>
         {run.stageUsage.length > 0 && <div className="run-stages"><table>
           <thead><tr><th>阶段</th><th>报告 / 请求</th><th>输入</th><th>占输入</th><th>输出</th><th>缓存命中</th><th>累计耗时</th></tr></thead>

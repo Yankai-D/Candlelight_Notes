@@ -3,10 +3,10 @@ import { referenceSource } from './source-references.mjs';
 import { sourceEvidenceIndex } from './source-evidence-index.mjs';
 
 const normalize = text => text.replace(/\s+/g, '');
-export const evidenceFailure = (finding, reason) => Object.assign(new Error(reason), {
+export const evidenceFailure = (finding, reason, index) => Object.assign(new Error(reason), {
   code: 'REVIEW_EVIDENCE_INVALID', findingId: finding.id,
-  issues: [{ path: ['findings', finding.id, 'sourceEvidenceIds'], message: reason,
-    findingId: finding.id, sourceEvidenceIds: finding.sourceEvidenceIds || [], locateBy: 'id (not an array index)' }],
+  issues: [{ path: ['findings', index ?? finding.id, 'sourceEvidenceIds'], message: reason,
+    findingId: finding.id, sourceEvidenceIds: finding.sourceEvidenceIds || [] }],
 });
 
 // The model selects exact, content-bound spans rather than retyping PDF glyphs.

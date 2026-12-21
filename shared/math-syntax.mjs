@@ -75,6 +75,12 @@ export function parseMath(text, marks, { strict = false, source = false } = {}) 
       const closing = delimiter ? delimiter[1] + (delimiter[2] === '(' ? ')' : ']') : dollars;
       let close = text.indexOf(closing, i + opening.length);
       while (close >= 0 && text[close - 1] === '\\') close = text.indexOf(closing, close + closing.length);
+      // A width mismatch must not swallow the prose between two formulas
+      // by skipping to a later closer of the "right" width.
+      if (strict && delimiter && close >= 0) {
+        const first = text.indexOf('\\' + closing.at(-1), i + opening.length);
+        if (first >= 0 && first < close && /\\[([]/.test(text.slice(first + 2, close))) fail(closing);
+      }
       const single = dollars === '$';
       if (single && close >= 0) {
         const value = text.slice(i + 1, close);

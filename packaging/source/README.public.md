@@ -18,9 +18,9 @@ Author: [Yankai-D](https://github.com/Yankai-D) · [Repository](https://github.c
 
 ## 下载与使用 / Download and use
 
-[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.52)。0.1.52 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
+[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.60)。0.1.60 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
 
-[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.52). Version 0.1.52 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
+[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.60). Version 0.1.60 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
 
 首次引导可填写学习画像和 DeepSeek 连接，也可直接跳过，之后在设置中调整。“?”、F1 和桌面帮助菜单提供分主题指南。发行包仅附三份描述性统计公开选编及完整署名，不含作者的 Key、画像、个人资料或笔记。
 
@@ -79,6 +79,16 @@ Zoom from 50% to 300% in the source viewer using the buttons or Ctrl and the mou
 
 Reading position is tracked separately from edits, so navigating pages no longer resaves the entire note. Draft recovery and conflict handling help preserve edits when saving is interrupted.
 
+### 论文命名 / Paper naming
+
+完整保存笔记后，程序可按原文和笔记摘录生成短标题。常见形式是方法简称加一句中文论点。没有专名时，标题说明研究对象和方法。副标题保留原题，结合首页和匹配的出版记录显示会议、年份及报告形式。
+
+After a complete note is saved, the app can generate a short title from the paper and excerpts from the note. It usually pairs the method name with a short finding in Chinese. For papers without a named method, it explains what was studied and how. The subtitle retains the original title and uses the first page and matching publication records to identify the venue, year and presentation type.
+
+在「资料库 → ··· → 重新核对题名」更新单篇自动题名，或在「设置 → 笔记命名」批量核对或关闭自动命名。每份资料的开头和笔记摘录会发送给配置的模型，能定位的论文原题会用于查询 OpenReview 和 Crossref。核对题名不重写笔记正文，也不改变磁盘文件名。
+
+Recheck one automatic title from its library menu, or go to Settings → Note naming to update a batch or disable automatic naming. The configured model receives the opening of the source and short note excerpts. Identified paper titles are used to query OpenReview and Crossref. Renaming preserves the note body and filenames on disk.
+
 ### 资料库与桌面版 / Library and desktop app
 
 资料库支持批量移除记录或移入回收站。Windows 桌面版通过本机管道访问本地服务，改善离线启动，并修复安装器误判应用仍在运行的问题。
@@ -135,9 +145,9 @@ npm run package:desktop
 
 `check` uses isolated data and mock providers without reading personal keys. Tests, authored calibration cases, public selections, and versioned development experiments are retained for replay. Historical local revision IDs identify evidence sources; those private commits are not included in public Git history.
 
-[0.1.52 版本说明](docs/releases/v0.1.52.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
+[0.1.60 版本说明](docs/releases/v0.1.60.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
 
-See the [0.1.52 release notes](docs/releases/v0.1.52.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
+See the [0.1.60 release notes](docs/releases/v0.1.60.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
 
 安装包放在 Releases，不进入 Git 历史；源码快照附来源清单，发行资产附 SHA-256。自用开发历史、运行数据与临时产物不属于公开仓库。
 

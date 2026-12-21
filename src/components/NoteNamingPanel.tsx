@@ -56,10 +56,10 @@ export function NoteNamingPanel({ options, configured, lock }: {
   return <div className="note-naming">
     <label className={`startup-option ${options.automatic ? 'selected' : ''}`}>
       <input type="checkbox" checked={options.automatic} disabled={!!total || saving} onChange={() => void toggle()} />
-      <span><strong>生成笔记后自动命名</strong><span>用方法名、综述主题或一句结论作主标题。副标题保留原题，有可靠记录时加上发表信息。</span></span>
+      <span><strong>生成笔记后自动命名</strong><span>有专名的论文用简称配一句中文论点，经典工作可只留简称。没有专名时，标题会说明研究对象与方法。</span></span>
     </label>
-    <div className="naming-example"><b>AdamW</b><span>ICLR 2019 Poster：Decoupled Weight Decay Regularization</span></div>
-    <p className="field-help">每份只调用一次模型，读取原文开头和笔记摘录。论文原题会用于查询 OpenReview 和 Crossref。只改库内显示名称，原文件保持不变。</p>
+    <div className="naming-example"><b>基于协方差匹配的合成数据选择分析</b><span>ICLR 2026 Oral：High-dimensional Analysis of Synthetic Data Selection</span></div>
+    <p className="field-help">每份只调用一次模型，读取原文开头和笔记摘录。副标题保留原题与首页发表信息，并用原题查询 OpenReview 和 Crossref。仅在有依据时标明 Oral、Poster 或 Spotlight。原文件保持不变。</p>
     <div className="naming-batch">
       <strong>整理已有笔记</strong>
       <p className="field-help">只处理已完整生成的笔记。不同阅读方式共用一个名称，可在资料的「···」中恢复原名。</p>

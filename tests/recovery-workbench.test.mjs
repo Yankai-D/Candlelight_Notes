@@ -239,6 +239,37 @@ test('read-only investigation obeys actual call budget and leaves a final action
   assert.equal(result.value.answer, 37); assert.equal(calls, 4);
 });
 
+test('a format diagnosis switches strategy on overlapping rereads or differently worded rejected edits',async()=>{
+  const text='a long formula with a damaged delimiter and explanatory text';
+  const initial=JSON.stringify({text}), corrected=JSON.stringify({text:'corrected'});
+  for(const scenario of ['read','patch']){
+    const calls=[],events=[];
+    const result=await runStage({stage:'generate',messages,initialRaw:initial,preferLocalRecovery:true,
+      event:e=>events.push(e),
+      validate:raw=>{
+        if(raw!==corrected)throw executionIssue('Invalid math.',[{code:'math_delimiter',path:['text'],offset:5}]);
+        return JSON.parse(raw);
+      },
+      complete:async (conversation,action)=>{
+        calls.push(action);
+        if(action==='generate')return corrected;
+        const ctx=JSON.parse(conversation[1].content);
+        if(scenario==='read'){
+          const range=[[0,15],[15,20],[5,24]][calls.length-1];
+          assert.ok(range,'A wholly covered slice must not launch more diagnosis calls.');
+          return plan(conversation,{strategy:'inspect',target:'candidate',path:['text'],start:range[0],length:range[1]});
+        }
+        assert.ok(calls.length<=2,'Changing the absent substring is not progress.');
+        return plan(conversation,{strategy:'patch',targetDigest:ctx.candidateDigest,
+          operations:[{op:'text',path:['text'],before:'absent '+calls.length,after:'corrected'}]});
+      }});
+    assert.equal(result.value.text,'corrected');
+    assert.equal(calls.at(-1),'generate');
+    assert.equal(calls.length,scenario==='read'?4:3);
+    assert.ok(events.some(e=>e.code==='FORMAT_NO_NEW_EVIDENCE'));
+  }
+});
+
 test('new observations continue past four investigation turns before a local repair', async () => {
   const initial = JSON.stringify({ answer: 0, unit: 'cm', retained: 'Keep', references: Array.from({ length: 8 }, (_, index) => `reference ${index}`) });
   let calls = 0;

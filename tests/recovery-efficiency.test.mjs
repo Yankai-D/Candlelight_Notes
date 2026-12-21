@@ -124,6 +124,13 @@ test('only an explicit unresolved status with a unique surviving target can rest
   assert.equal(renumbered.value.findings[0].id, 'f2');
   assert.equal(renumbered.value.findings[0].priorFindingId, 'f1');
   assert.equal(validateFollowup(renumbered.value, prior).resolutions[0].status, 'unresolved');
+  const separate={findings:[...prior.findings,{id:'f3',dimension:'coverage',target:{index:11}}],
+    changeMap:[...prior.changeMap,{findingId:'f3',currentIndices:[12]}]};
+  const mixed={...review,findings:[{...finding,id:'f2'},{id:'f3',dimension:'coverage',target:{index:12}}],
+    resolutions:[resolution,{...resolution,findingId:'f3',status:'resolved'}]};
+  const linked=normalizeReviewProtocol(request,mixed,separate);
+  assert.equal(linked.value.findings[0].priorFindingId,'f1');
+  assert.equal(linked.value.findings[1].priorFindingId,undefined);
   for (const variant of [
     { resolutions: undefined }, { resolutions: [{ ...resolution, status: 'resolved' }] },
     { findings: [{ ...finding, introducedBy: ['f1'] }] }, { findings: [{ ...finding, dimension: 'goal' }] },

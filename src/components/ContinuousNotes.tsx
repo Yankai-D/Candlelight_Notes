@@ -3,7 +3,8 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { BookOpen, FileText, Leaf, Check } from 'lucide-react'
 import type { LearningDocument, SelectionContext } from '../types'
 import { chapterHeading, noteCover, textOf } from '../../shared/document.mjs'
-import { notebookKey, notebookLabel } from '../../shared/notebooks.mjs'
+import { notebookKey } from '../../shared/notebooks.mjs'
+import { brand } from '../../shared/brand.mjs'
 import { SourceLabels } from './SourceLabels'
 import { useSourceFigures } from '../sourceFigures'
 
@@ -24,10 +25,9 @@ export function ContinuousNotes({ document, fontSize, readOnly, finished, highli
   const { title, subtitle } = noteCover(document)
   return <SourceLabels.Provider value={document.pages}><article className="learning-article continuous-article" style={{ '--prose-size': `${fontSize}px` } as React.CSSProperties}>
     <header className="document-reading-header">
-      <div className="article-kicker"><span>READING NOTES</span><i /><span>{document.demo ? '原创示例讲义' : '我的学习笔记'}</span></div>
+      <div className="article-kicker">{brand.englishName}</div>
       {title && <h1 className="article-title">{title}</h1>}
       {subtitle && <p className="article-subtitle">{subtitle}</p>}
-      <p className="continuous-hint">{notebookLabel(document)} · 沿着文章读下去，让理解自然生长。</p>
     </header>
     {document.chapters.map((chapter, index) => {
       const heading = chapterHeading(document, chapter, index)
@@ -47,6 +47,6 @@ export function ContinuousNotes({ document, fontSize, readOnly, finished, highli
           onReady={editor => onReady(chapter.id, editor)} onAddNote={() => onAddNote(chapter.id)} />
       </Suspense>
     </section>})}
-    <div className="chapter-end"><span className="end-flourish">✧</span><p>理解不止于读完，也在于用自己的话说一遍。</p>{document.chapters.every(c => c.status === 'ready') && <button className="secondary reading-finished" disabled={finished} onClick={onFinish}>{finished ? <Check size={14} /> : <Leaf size={14} />}{finished ? '已标记为已读' : '标记为已读'}</button>}</div>
+    {document.chapters.every(c => c.status === 'ready') && <button className="secondary reading-finished" disabled={finished} onClick={onFinish}>{finished ? <Check size={14} /> : <Leaf size={14} />}{finished ? '已标记为已读' : '标记为已读'}</button>}
   </article></SourceLabels.Provider>
 }

@@ -114,12 +114,14 @@ test('real trial retains exact historical prompts/cost; current lecture plan has
   assert.equal(fingerprint(run.plan),'2fc9ac6354a879b81a3fd6ff204cf2dbe501b5d51e693522bc2e551930a7c10c');
   // Planning reset changes the writing contract and explicitly scopes this
   // experiment to a frozen writing stage. Source/goal/review stay unchanged.
-  // The only change for this numbered-figure excerpt is the visual guidance.
-  // Pin the new plan AND check the rest against the earlier complete plan.
+  // Pin the title rule separately so unrelated drift still fails the earlier snapshots.
   const current = planField();
-  assert.equal(fingerprint(current),'3da7d7520140738d5630cc385b39b2c62cb051c23af2cee46b18308173ddcdf4');
-  const beforeFigures = structuredClone(current);
-  beforeFigures.generationMessages[0].content = current.generationMessages[0].content.replace('\n' + figureInstruction, '');
+  assert.equal(fingerprint(current),'d9c6e9503077ab57c95cb468ec14881770e2806f013baaf3a9cfa32ce7003952');
+  const beforeTitles = structuredClone(current);
+  beforeTitles.generationMessages[0].content = current.generationMessages[0].content.replace('\n阅读器已经显示文档标题和 chapterBoundary.title。直接从正文开始，不在首段或 heading 重复文档标题、本章标题或其译名。保留有独立含义的小节标题、题号和题干。', '');
+  assert.equal(fingerprint(beforeTitles),'3da7d7520140738d5630cc385b39b2c62cb051c23af2cee46b18308173ddcdf4');
+  const beforeFigures = structuredClone(beforeTitles);
+  beforeFigures.generationMessages[0].content = beforeTitles.generationMessages[0].content.replace('\n' + figureInstruction, '');
   assert.equal(fingerprint(beforeFigures),'63ddf1603f10c38a8c30c7dc16fde55edafda02d43d8ed3a6398156d01f082f2');
   assert.notEqual(fingerprint(run.plan),fingerprint(planField()), 'Do not rewrite historical evidence to look like current production');
   assert.equal(report.calls,7);assert.equal(report.promptTokens,21383);assert.equal(report.completionTokens,2226);

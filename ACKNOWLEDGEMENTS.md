@@ -31,7 +31,7 @@ Candlelight Notes 感谢以下项目的作者、维护者与贡献者，以及�
 | [TypeScript](https://www.typescriptlang.org/) | 类型检查 | Apache-2.0 |
 | [Vite](https://vite.dev/) 与 [React 插件](https://github.com/vitejs/vite-plugin-react) | 前端构建 | MIT |
 | [electron-builder](https://github.com/electron-userland/electron-builder) | Windows 安装包构建 | MIT |
-| [pdf-lib](https://pdf-lib.js.org/) | 原创示例 PDF 生成 | MIT |
+| [pdf-lib](https://pdf-lib.js.org/) | 原创示例 PDF 生成、导出笔记末页裁边 | MIT |
 | [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) | 本地存储测试 | Apache-2.0 |
 | [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) | React 类型声明 | MIT |
 

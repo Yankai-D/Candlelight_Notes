@@ -87,6 +87,28 @@ export function revisionContract(review) {
   return revisionGroups(review).map(g => ({ findingId:g.id, target:g.target, acceptedAliases:g.relatedFindings.map(f=>f.id) }));
 }
 
+// Validation sees the assembled note. The repair tool can only edit the
+// writer's reply, where block 20 might be edits[2]. Preserve the original
+// path unless we can trace it back to one unambiguous writing operation.
+export function locateRevisionIssues(issues, raw, applied) {
+  if (!Array.isArray(issues) || !Array.isArray(raw?.edits)) return issues;
+  return issues.map(issue => {
+    if (issue.path?.[0] !== 'blocks') return issue;
+    const [, index, ...tail] = issue.path;
+    const group = applied.changeMap.filter(change => change.currentIndices.includes(index));
+    if (!group.length) return issue;
+    const { findingId, currentIndices } = group[0];
+    const edits = raw.edits.flatMap((edit, pos) => group.some(g => g.findingId === edit.findingId) ? [pos] : []);
+    for (const item of applied.normalizations) {
+      if (item.kind !== 'copied-neighbor' || item.findingId !== findingId) continue;
+      if (item.retainedOriginalIndex <= group[0].previousTarget.index) edits.shift();
+      else edits.pop();
+    }
+    if (edits.length !== currentIndices.length) return issue;
+    return { ...issue, findingId, index, path: ['edits', edits[currentIndices.indexOf(index)], ...tail] };
+  });
+}
+
 function bindRevision(review, raw) {
   const value = structuredClone(typeof raw === 'string' ? JSON.parse(raw) : raw), contract = revisionContract(review);
   const collection = Object.hasOwn(value || {}, 'edits') ? 'edits' : 'changes';
@@ -123,16 +145,30 @@ function bindRevision(review, raw) {
 export function applyRevision(candidate, review, raw) {
   validateRevisionTargets(candidate, review.findings);
   const {patch,normalizations} = bindRevision(review,raw), groups = revisionGroups(review);
-  if (patch.candidateDigest !== candidateDigest(candidate) || review.candidateDigest !== patch.candidateDigest || patch.changes.length !== groups.length)
-    throw new Error('修订与当前审查不匹配。');
+  const current = candidateDigest(candidate);
+  if (review.candidateDigest !== current || patch.candidateDigest !== current)
+    throw Object.assign(new Error('修订对应的正文版本与当前审查不一致。'), { code: 'REVISION_BINDING',
+      issues: [{ path: [review.candidateDigest !== current ? 'review' : 'patch', 'candidateDigest'],
+        code: 'STALE_DRAFT', message: '请针对当前版本重新修订，不得替换旧结果的版本号。', expected: current }] });
+  if (patch.changes.length !== groups.length)
+    throw Object.assign(new Error('修订目标数量与当前审查不一致。'), { code: 'REVISION_TARGETS',
+      issues: [{ path: ['changes'], code: 'REVISION_COUNT', expected: groups.length }] });
   const changes = new Map();
   const replaced = new Set(review.findings.flatMap(f => targetIndices(f.target)));
   for (const change of patch.changes) {
     const finding = groups.find(f => f.id === change.findingId);
     if (changes.has(change.findingId) || !finding) throw new Error('修订目标重复或超出审查。');
     const blocks = structuredClone(change.blocks), index = finding.target.index;
-    if (finding.target.type === 'delete' ? blocks.length !== 0 : blocks.length === 0)
-      throw Object.assign(new Error('只有明确审核为 delete 的目标可以删除；其他目标必须提供实际正文。'), { code: 'REVISION_SCOPE' });
+    if (finding.target.type === 'delete' ? blocks.length !== 0 : blocks.length === 0) {
+      const flat = Array.isArray(raw?.edits);
+      const rows = flat ? raw.edits : raw?.changes;
+      const row = rows?.findIndex(item => finding.relatedFindings.some(f => f.id === item.findingId));
+      const message = '只有明确审核为 delete 的目标可以删除；其他目标必须提供实际正文。';
+      throw Object.assign(new Error(message), { code: 'REVISION_SCOPE', issues: [{
+        path: row >= 0 ? [flat ? 'edits' : 'changes', row] : [flat ? 'edits' : 'changes'],
+        message, expected: { findingId:finding.id, target:finding.target },
+      }] });
+    }
     // Only omit exact copies of an untouched adjacent block. Distinct prose,
     // formulas, citations and the user's original blocks are never removed.
     const beforeIndex = finding.target.type === 'replace' ? index - 1 : index;

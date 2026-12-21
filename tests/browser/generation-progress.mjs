@@ -90,6 +90,9 @@ try {
   await page.waitForFunction(()=>document.querySelector('.generation-progress')?.textContent.includes('本次处理完成'));
   await page.waitForSelector('.flow-body-heading .note-prose h2[contenteditable], .flow-body-heading .note-prose[contenteditable="true"] h2',{timeout:5000});
   assert.deepEqual(await page.$$eval('.flow-chapter h2',nodes=>nodes.map(node=>node.textContent)),[title]);
+  assert.equal(await page.$eval('.article-kicker',el=>el.textContent),'Candlelight Notes');
+  assert.equal(await page.$('.continuous-hint, .chapter-end'),null);
+  assert.ok(await page.$('.reading-finished'));
   assert.ok(await page.$('.flow-chapter .chapter-source-link'));
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/3 次调用/);
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/400/);

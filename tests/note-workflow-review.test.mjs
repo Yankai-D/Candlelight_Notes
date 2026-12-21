@@ -106,15 +106,18 @@ test('invalid reviewer output changes strategy within a finite budget and cannot
 });
 
 test('unresolved recheck stops without returning a chapter or starting another repair loop', async () => {
-  let calls = 0;
+  const calls = [];
   await assert.rejects(runModel(config, buildMessages(fixture()), undefined, async (_, options) => {
-    calls++; const messages = JSON.parse(options.body).messages, context = JSON.parse(messages[1].content);
+    const messages = JSON.parse(options.body).messages, context = JSON.parse(messages[1].content);
+    calls.push(messages[0].content.split('：')[0]);
     const audit = confirmedAudit(messages); if (audit) return response(audit);
     if (messages[0].content.includes('note-self-review-v1')) return response(review(context, true));
     if (messages[0].content.includes('note-review-patch-v1')) return response({ candidateDigest: context.binding, changes: [{ findingId: 'f1', blocks: [solved] }] });
     return response(original);
   }, { action: 'generate' }), { code: 'WORKFLOW_REVIEW_FAILED' });
-  assert.equal(calls, 10);
+  assert.equal(calls[5], 'note-self-review-v1', 'Request the missing resolutions directly before diagnosing');
+  assert.equal(calls.filter(stage => stage === 'note-review-patch-v1').length, 1);
+  assert.equal(calls.length, 9);
 });
 
 test('an exhausted legacy allowance cannot stop a valid correction', async () => {

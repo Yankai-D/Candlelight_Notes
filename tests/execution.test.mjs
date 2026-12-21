@@ -19,6 +19,32 @@ const plan = (conversation, strategy = 'reframe') => JSON.stringify({
   instruction: 'Reconstruct the three labels from the original input and check distinctness before returning.',
 });
 
+test('a reviewer diagnostic cannot demand user input while internal recovery paths remain',async()=>{
+  for(const stage of ['note-review','note-review-audit','note-review-patch']){
+    const calls=[];
+    const result=await runStage({stage,messages,initialRaw:'{}',preferLocalRecovery:true, validate,
+      complete:async (conversation,action)=>{
+        calls.push(action);
+        if(action==='recovery-plan')return plan(conversation,'stop');
+        return JSON.stringify(valid);
+      }});
+    assert.deepEqual(calls,['recovery-plan',stage]);
+    assert.deepEqual(result.value,valid);
+  }
+});
+test('stop in a focused review requests full context via the normal validator, without accepting the rejected result',async()=>{
+  const digest='d'.repeat(64),calls=[];
+  const result=await runStage({stage:'note-review',messages,initialRaw:'{}',preferLocalRecovery:true,expandContext:digest,
+    validate:raw=>{
+      const request=JSON.parse(raw);
+      if(request.needsContext && request.candidateDigest===digest)return request;
+      throw new Error('The selected context is incomplete.');
+    },
+    complete:async (conversation,action)=>{calls.push(action);return plan(conversation,'stop');}});
+  assert.deepEqual(calls,['recovery-plan']);
+  assert.equal(result.value.needsContext,true);
+  assert.equal(result.value.verdict,undefined);
+});
 test('an unseen validator failure changes strategy and completes within one invocation', async () => {
   const actions = [], events = []; let parcelCalls = 0, journal;
   const result = await executionScope({ binding: 'parcel', save: state => { journal = state; }, event: e => events.push(e) }, () => runStage({

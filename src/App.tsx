@@ -512,6 +512,16 @@ export default function App() {
       }
     } finally { abort.current = null; setBusy('') }
   }
+  async function recheckName(item: LearningDocument) {
+    if (namingStatus(item) !== 'auto' || preparationJob.current) throw new Error('请在笔记生成完成后核对自动题名。')
+    let result = item.title, failure = ''
+    await nameExisting([item], new AbortController(), (_id, title, error) => {
+      result = title
+      failure = error || ''
+    })
+    if (failure) throw new Error(failure)
+    return result
+  }
   async function newBundleNote(folderId: string, title: string, intent: string) {
     if (busy || preparationJob.current) throw new Error('请先暂停当前生成，再新建笔记。')
     const directory = await confirmImportLocation(title)
@@ -836,7 +846,7 @@ export default function App() {
     if (format === 'pdf') {
       setExporting(true)
       try {
-        const currentNotes = { title: doc.title, subtitle: doc.subtitle, notebookLabel: notebookLabel(doc), demo: doc.demo, intent: doc.intent, chapters: displayChapters, pages: doc.pages, entryType: doc.entryType }
+        const currentNotes = { title: doc.title, subtitle: doc.subtitle, intent: doc.intent, chapters: displayChapters, pages: doc.pages, entryType: doc.entryType }
         const articleWidth = Math.max(280, Math.min(1920, article.current?.querySelector('.learning-article')?.getBoundingClientRect().width || 920))
         const viewportWidth = Math.max(320, Math.min(7680, window.innerWidth))
         const response = await fetch('/api/export/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Reading-Tree-Token': configRef.current.token }, body: JSON.stringify({ document: currentNotes, figures:await sourceFigures(doc), fontSize, articleWidth, viewportWidth, theme }) })
@@ -897,7 +907,7 @@ export default function App() {
     {view !== 'reader' && <LibraryHome documents={documents} collection={collection} knowledge={knowledge} activeId={activeId} view={view} onView={showLibrary}
       conflictCount={conflicts.length} onResolve={()=>reviewConflict(conflicts[0])}
       sidebarOpen={showSidebar} onToggleSidebar={() => setShowSidebar(!showSidebar)} onCloseSidebar={() => setShowSidebar(false)} recoverableRemoval={config.fileStorage} sourceProgress={busy}
-      filter={libraryFilter} onFilter={setLibraryFilter} onSave={saveCollection} onOpen={switchDocument} onImport={folderId => { setImportFolderId(folderId || null); setModal('import') }} onDiscover={config.fileStorage ? () => void showDiscovery() : undefined} onDelete={removeDocument} onDeleteMany={removeDocuments} onRename={renameDocument} onCreateNote={newBundleNote} onProfile={() => setModal('knowledge')}
+      filter={libraryFilter} onFilter={setLibraryFilter} onSave={saveCollection} onOpen={switchDocument} onImport={folderId => { setImportFolderId(folderId || null); setModal('import') }} onDiscover={config.fileStorage ? () => void showDiscovery() : undefined} onDelete={removeDocument} onDeleteMany={removeDocuments} onRename={renameDocument} onRecheckName={recheckName} onCreateNote={newBundleNote} onProfile={() => setModal('knowledge')}
       theme={theme} onTheme={next => { setTheme(next); saveVisualTheme(next); void storage.setPreference('visual-theme', next) }} organizing={organizing} organizeError={organizeError} onOrganize={() => void organizeLibrary()} onCancel={() => organizationJob.current?.abort()}
       configured={config.configured} onSettings={() => setModal('settings')} idealApi={body => api('/api/edit', body)} onIdealImport={importIdealSource} />}
     {view === 'reader' && doc && chapter && <div className={`workspace ${focused ? 'focus-mode' : ''} ${showSidebar ? 'sidebar-open' : ''}`}>

@@ -94,6 +94,11 @@ try {
   await page.click('[aria-label="资料库"]');
   await page.waitForSelector('[aria-label="整理 中位数"]');
   await page.click('[aria-label="整理 中位数"]'); await page.waitForSelector('.naming-origin');
+  await click('重新核对题名');
+  await page.waitForFunction(()=>[...document.querySelectorAll('dialog button')].some(b=>b.textContent.trim()==='重新核对题名'&&!b.disabled));
+  assert.equal(calls.length,3);
+  assert.equal(JSON.parse(calls[2].messages[1].content).header,'Finding the Median');
+  assert.match(await page.$eval('dialog',el=>el.textContent),/Finding the Median/);
   await click('恢复原名'); await page.waitForSelector('[aria-label="打开 old"]'); await close();
   await page.setViewport({ width:390,height:844 }); await settings();
   await page.click('.note-naming .startup-option input');
@@ -110,7 +115,7 @@ try {
   await page.click('[aria-label="资料库"]'); await page.waitForSelector('[aria-label="打开 off"]');
   await settings();
   assert.match(await page.$eval('.note-naming',el=>el.textContent),/待命名 1 份/);
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,3);
   assert.equal(await readFile(savedFile,'utf8'),'Finding the Median');
   assert.deepEqual(errors,[]);
   console.log('PASS: completed notes only, real local HTTP, file persistence, title restore, automatic naming and mobile opt-out');

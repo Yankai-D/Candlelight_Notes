@@ -9,6 +9,7 @@ import { learningGoalPrompt } from '../../shared/learning-goal.mjs';
 // 762737a: goal-v2 separates requested outcomes from the fixed writing voice.
 // b71cb99: source-reference-v2 distinguishes original pages from citation IDs.
 // 3846ece: generation keeps mathematical conditions and readable source quotes.
+const titleRule = '\n阅读器已经显示文档标题和 chapterBoundary.title。直接从正文开始，不在首段或 heading 重复文档标题、本章标题或其译名。保留有独立含义的小节标题、题号和题干。';
 export function currentMessagesFromV010(messages) {
   const originalContext = JSON.parse(messages[1].content);
   if (originalContext.writingTemplate?.layout === 'structured') {
@@ -26,6 +27,9 @@ export function currentMessagesFromV010(messages) {
     const reset='篇幅由目标所需的知识与任务复杂度决定，不与源文本字数、页数、文件数或阅读分批数量成比例。相同知识换成十份重复课件，仍只讲一次；新增实质方法或用户明确扩大目标，才增加相应讲解。完成本章所选能力目标即结束，不逐段扩写，不把原段落改写后按主题堆叠。';
     assert.equal(next[0].content.split(anchor).length,2);
     next[0].content=next[0].content.replace(anchor,anchor+reset);
+    const reference = '\n来源定位 source-reference-v2：';
+    assert.equal(next[0].content.split(reference).length, 2);
+    next[0].content=next[0].content.replace(reference, titleRule + reference);
     return next;
   }
   const oldName = '你是旁烛笔记的学习笔记编辑器。';
@@ -79,6 +83,6 @@ export function currentMessagesFromV010(messages) {
   const outputRule = '\n输出必须满足以下 JSON Schema；包括字段类型、必需字段和数组上限。语义要求仍以任务与来源为准。\n' + JSON.stringify(contract);
   return messages.map((message, index) => index === 1 ? { ...message, content: JSON.stringify(nextContext) } : index ? structuredClone(message) : {
     ...message, content: message.content.replace(oldName, '你是烛光笔记的学习笔记编辑器。').replace(profile + '\n', profile + unknown + '\n').replace(oldGoal, nextGoal).replace(oldOrganization, nextOrganization)
-      .replaceAll('"sourcePages":[1]', `"sourcePages":${JSON.stringify(context.source.length ? [context.source[0].number] : [])}`) + referenceRule + contentRules + figureRule + outputRule,
+      .replaceAll('"sourcePages":[1]', `"sourcePages":${JSON.stringify(context.source.length ? [context.source[0].number] : [])}`) + (action === 'generate' ? titleRule : '') + referenceRule + contentRules + figureRule + outputRule,
   });
 }

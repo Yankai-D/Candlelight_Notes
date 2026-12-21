@@ -8,6 +8,14 @@ import { paragraph, textOf, markdown, applyResult } from '../shared/document.mjs
 import { restoreBackup } from '../shared/backup.mjs';
 import { buildMessages, validateResult } from '../server/harness.mjs';
 
+test('a prime preceding an exponent preserves both marks without guessing general double powers', () => {
+  const expected = renderMath(String.raw`\hat\Sigma_0'^{-1}`);
+  for (const latex of [String.raw`\hat\Sigma_0^\prime^{-1}`,String.raw`\hat\Sigma_0^{\prime}^{-1}`])
+    assert.deepEqual(renderMath(latex), expected);
+  assert.throws(() => renderMath('x^a^b'), { id: 'DoubleExponent' });
+  assert.throws(() => renderMath(String.raw`a^\prime^{2}+x^a^b`), { id: 'DoubleExponent' });
+});
+
 test('math retains fractions, scripts and summation structure as standalone vector output', () => {
   for (const ref of references.formulas) {
     const result = renderMath(ref.latex, ref.display);

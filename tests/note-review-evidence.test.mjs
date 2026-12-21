@@ -5,6 +5,8 @@ import { createDemo } from '../src/demo.ts';
 import { buildMessages, runModel, validateResult } from '../server/harness.mjs';
 import { buildNoteReview, normalizeReviewProtocol, validateNoteReview } from '../server/note-review.mjs';
 import { reviewEvidence, applyReviewEvidenceRepair } from '../server/review-evidence.mjs';
+import { applyReviewAudit, buildReviewAudit } from '../server/note-review-audit.mjs';
+import { stageExchange } from '../server/evidence-exchange.mjs';
 import { startWorkflow, workflowRequest } from '../shared/workflow-review.mjs';
 import { preparationErrors } from '../shared/note-recovery.mjs';
 import { prepareDocument } from '../shared/preparation.mjs';
@@ -33,6 +35,124 @@ function findingReview(context, revise = true) {
 }
 const response = value => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(value) } }] }));
 const config = { baseUrl: 'https://api.deepseek.com', model: 'test-only', apiKey: 'test-only' };
+
+test('a contradictory follow-up is decided by the reviewer, not accepted or reconstructed by a planner',async()=>{
+  const {request,raw}=fixture();
+  let followups=0;
+  await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body),ctx=JSON.parse(messages[1].content),system=messages[0].content;
+    if(system.startsWith('note-self-review-v1')){
+      const schema=JSON.parse(system.split('\n').find(l=>l.startsWith('{"$schema":')));
+      const wire=schema.anyOf?.[0]??schema;
+      assert.equal(wire.properties.findings.items.properties.noteEvidenceId,undefined);
+      assert.ok(wire.allOf.some(r=>r.if?.properties?.verdict?.const==='revise' && r.then.properties.findings.minItems===1));
+      if(!ctx.revisionReview){
+        const draft=findingReview(ctx);
+        delete draft.findings[0].noteEvidenceId;
+        return response(draft);
+      }
+      const next=findingReview(ctx,false);
+      delete next.checks;
+      next.resolutions=[{findingId:'f1',status:'resolved',reason:'核对过本次改动和原文的定义。'}];
+      if(++followups===1) next.verdict='revise';
+      else assert.match(messages.at(-1).content,/重新核对当前正文/);
+      return response(next);
+    }
+    const audit=confirmedAudit(messages);
+    if(audit)return response(audit);
+    if(system.startsWith('note-review-patch-v1'))
+      return response({candidateDigest:ctx.binding,edits:[{...raw.blocks[0],findingId:'f1',text:'第一类错误是拒绝真实的零假设。'}]});
+    assert.doesNotMatch(system,/execution-recovery-plan/);
+    return response(raw);
+  },{action:'generate'});
+  assert.equal(followups,2);
+});
+
+test('an enum retry cannot corrupt other proven locations or suppress independent audit',async()=>{
+  const {request,raw}=fixture();
+  let checkpoint;
+  let attempts=0,verified=0,audited=0;
+  const corrected=['第一类错误是拒绝真实的零假设。','错误率控制应指定比较范围。'];
+  const result=JSON.parse(await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body),ctx=JSON.parse(messages[1].content),system=messages[0].content;
+    if(system.startsWith('note-self-review-v1')){
+      if(ctx.revisionReview)return response(findingReview(ctx,false));
+      const draft=findingReview(ctx);
+      draft.findings.push({...draft.findings[0],id:'f2',target:{type:'replace',index:1},noteEvidenceId:ctx.blocks[1].evidenceId,
+        problem:'未指定比较范围。',instruction:'明确比较的范围。'});
+      if(++attempts===1)draft.findings[0].dimension='unsupported-enum';
+      else draft.findings[1].noteEvidenceId='n01-123456789abc';
+      return response(draft);
+    }
+    const audit=confirmedAudit(messages);
+    if(audit){audited=audit.decisions.length;return response(audit);}
+    if(system.startsWith('note-review-patch-v1'))return response({candidateDigest:ctx.binding,
+      edits:raw.blocks.map((block,i)=>({...block,findingId:'f'+(i+1),text:corrected[i]}))});
+    assert.doesNotMatch(system,/execution-recovery-plan/);
+    return response(raw);
+  },{action:'generate',saveCheckpoint:state=>{checkpoint=state;},onCompletion:e=>{if(e.normalizations?.some(n=>n.kind==='retained-verified-location'))verified++;}}));
+  assert.equal(attempts,2);
+  assert.equal(verified,1);
+  assert.equal(audited,2);
+  assert.deepEqual(result.blocks.map(b=>b.text),corrected);
+  const resumed=await runModel(config,buildMessages(request),undefined,async()=>assert.fail('accepted location proof must survive resume'),
+    {action:'generate',checkpoint});
+  assert.deepEqual(JSON.parse(resumed).blocks,result.blocks);
+});
+
+test('the actual follow-up example and wire schema require one resolution per previous finding',()=>{
+  const {request,candidate}=fixture();
+  const initial=buildNoteReview(request,candidate);
+  const prior=findingReview(JSON.parse(initial[1].content)).findings[0];
+  const ids=['f2','f5'];
+  const previous={findings:ids.map(id=>({...prior,id})),changeMap:ids.map(findingId=>({findingId,currentIndices:[0]}))};
+  const review=buildNoteReview(request,candidate,[],previous);
+  const before=structuredClone(review);
+  const lines=stageExchange(review,'note-review').messages[0].content.split('\n');
+  const example=JSON.parse(lines.find(l=>l.startsWith('只输出 JSON：')).split('：')[1].split('。')[0]);
+  assert.deepEqual(example.resolutions.map(r=>r.findingId),ids);
+  const schema=JSON.parse(lines.find(l=>l.startsWith('{"$schema":')));
+  const resolutions=(schema.anyOf?.[0]??schema).properties.resolutions;
+  assert.deepEqual(resolutions.items.properties.findingId.enum,ids);
+  assert.equal(resolutions.minItems,2);
+  assert.equal(resolutions.maxItems,2);
+  assert.deepEqual(review,before);
+  assert.doesNotMatch(stageExchange(initial,'note-review').messages[0].content.split('\n').find(l=>l.startsWith('只输出 JSON：')),/"resolutions"/);
+});
+
+test('audit can recover one explicitly identified span in the current evidence binding, never conflicting or missing verification',()=>{
+  const {request,candidate}=fixture();
+  request.document.pages[0].text=sourceText.repeat(23);
+  const context=JSON.parse(buildNoteReview(request,candidate)[1].content);
+  const review=validateNoteReview(request,candidate,findingReview(context));
+  const ids=[...reviewEvidence(request).byId.keys()].slice(0,3);
+  const wire=stageExchange(buildReviewAudit(request,candidate,review),'note-review-audit');
+  const reason='原文（S1–S3）明确说明拒绝真实零假设和保留错误零假设的区别，正文的定义相反。';
+  const check=(sourceEvidenceIds,overrides={},subject=review)=>applyReviewAudit(request,candidate,subject,
+    wire.restore(JSON.stringify({candidateDigest:review.candidateDigest,decisions:[{findingId:'f1',verdict:'confirm',reason,sourceEvidenceIds,...overrides}]})));
+  for (const refs of [[],['S1','S2','3']]){
+    const out=check(refs);
+    assert.deepEqual(out.audit.decisions[0].sourceEvidenceIds,ids);
+    assert.equal(out.audit.normalizations[0].kind,'explicit-audit-range');
+    assert.equal(out.review.verdict,'revise');
+  }
+  for(const [refs,overrides,subject] of [
+    [['S1','S2','4']], [['1','2','3']], [[],{reason:reason+'另见 S4'}], [[],{reason:reason+reason}],
+    [[],{reason:reason.replace('S1','S2')}],[[],{reason:reason.replace('S3','S99')}],
+    [[],{verdict:'dismiss'}], [[],{}, {...review,verifyEvidence:['f1']}],
+  ])assert.throws(()=>check(refs,overrides,subject),{code:'REVIEW_AUDIT_CONTRACT'});
+});
+
+test('duplicate local finding labels do not overwrite separate issues or previous revision IDs',()=>{
+  const {request,candidate}=fixture();
+  const draft=findingReview(JSON.parse(buildNoteReview(request,candidate)[1].content));
+  draft.findings.push({...draft.findings[0],priorFindingId:'f1',problem:'第二个问题'}, {...draft.findings[0],id:'f2'});
+  const {value}=normalizeReviewProtocol(request,draft);
+  assert.deepEqual(value.findings.map(f=>f.id),['f1','f3','f2']);
+  assert.equal(value.findings[1].priorFindingId,'f1');
+  assert.equal(value.findings[1].problem,'第二个问题');
+  assert.equal(draft.findings[1].id,'f1');
+});
 
 test('broken review separators and redundant glyph transcriptions go directly to an independent evidence check', async()=>{
   const {request,raw}=fixture(), sequence=[],events=[];
@@ -68,6 +188,124 @@ test('broken review separators and redundant glyph transcriptions go directly to
   assert.deepEqual(sequence,['generate','review','audit','revise','review']);
   assert.ok(events.some(e=>e.strategy==='syntax-patch'));
   assert.equal(result.blocks[0].text,'第一类错误是拒绝真实的零假设。');
+});
+
+test('required audit references strengthen only the outbound schema and preserve checkpoint messages',()=>{
+  const {request,candidate}=fixture();
+  const review=validateNoteReview(request,candidate,findingReview(JSON.parse(buildNoteReview(request,candidate)[1].content)));
+  const messages=buildReviewAudit(request,candidate,review), original=structuredClone(messages);
+  const wire=stageExchange(messages,'note-review-audit');
+  const schema=JSON.parse(wire.messages[0].content.split('\n').find(line=>line.startsWith('{"$schema":')));
+  const decision=schema.anyOf[0].properties.decisions.items;
+  assert.ok(decision.required.includes('sourceEvidenceIds'));
+  assert.equal(decision.properties.sourceEvidenceIds.minItems,1);
+  assert.equal(decision.properties.sourceEvidenceIds.default,undefined);
+  assert.deepEqual(messages,original);
+});
+
+test('a missing source reference is checked by the mandatory auditor, without consulting a planner or inferring IDs from prose',async()=>{
+  const {request,raw,candidate}=fixture(), sequence=[];
+  let writerFinding;
+  const draft=findingReview(JSON.parse(buildNoteReview(request,candidate)[1].content));
+  draft.findings[0].sourceEvidenceIds=[];
+  assert.throws(()=>validateNoteReview(request,candidate,draft), error=>{
+    assert.deepEqual(error.issues[0].path,['findings',0,'sourceEvidenceIds']);
+    return error.code==='REVIEW_EVIDENCE_INVALID';
+  });
+  const audit={candidateDigest:draft.candidateDigest,decisions:[{findingId:'f1',verdict:'confirm',
+    reason:'The reference needs to be independently selected for this factual claim.',sourceEvidenceIds:[]}]};
+  const pending={...draft,verifyEvidence:['f1']};
+  for(const ids of [[],['S99'],['e1-0-invalid']]){
+    audit.decisions[0].sourceEvidenceIds=ids;
+    assert.throws(()=>applyReviewAudit(request,candidate,pending,audit),{code:'REVIEW_AUDIT_CONTRACT'});
+  }
+  const result=JSON.parse(await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body), context=JSON.parse(messages[1].content);
+    const system=messages[0].content;
+    if(system.startsWith('note-self-review-v1')){
+      sequence.push('review');
+      if(context.revisionReview)return response(findingReview(context,false));
+      const review=findingReview(context);
+      review.findings[0].sourceEvidenceIds=[];
+      review.findings[0].problem+='请核对来源 S2。';
+      return response(review);
+    }
+    const decision=confirmedAudit(messages);
+    if(decision){
+      sequence.push('audit');
+      assert.deepEqual(context.review.verifyEvidence,['f1']);
+      assert.deepEqual(context.review.findings[0].sourceEvidenceIds,[]);
+      assert.equal(context.review.findings[0].sourceQuote,'');
+      decision.decisions[0].sourceEvidenceIds=[context.source[0].excerpts[0].id];
+      return response(decision);
+    }
+    if(system.startsWith('note-review-patch-v1')){
+      sequence.push('revise');
+      writerFinding=context.review.findings[0];
+      return response({candidateDigest:context.binding,edits:[{...raw.blocks[0],findingId:'f1',text:'第一类错误是拒绝真实的零假设。'}]});
+    }
+    assert.ok(!system.startsWith('execution-recovery-plan-v1'));
+    sequence.push('generate');return response(raw);
+  },{action:'generate'}));
+  assert.deepEqual(sequence,['generate','review','audit','revise','review']);
+  assert.equal(writerFinding.sourceQuote,sourceText);
+  assert.deepEqual(writerFinding.relatedFindings[0].sourcePages,[31]);
+  assert.equal(result.blocks[0].text,'第一类错误是拒绝真实的零假设。');
+});
+
+test('missing citations, missing resolutions and mismatched change positions share one targeted followup',async()=>{
+  const {request,raw}=fixture(), sequence=[];
+  let instruction;
+  await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body), context=JSON.parse(messages[1].content);
+    if(messages[0].content.startsWith('note-self-review-v1')){
+      sequence.push('review');
+      if(!context.revisionReview)return response(findingReview(context));
+      if(messages.length>2){
+        instruction=JSON.parse(messages.at(-1).content).instruction;
+        return response(findingReview(context,false));
+      }
+      const followup=findingReview(context);
+      Object.assign(followup.findings[0],{priorFindingId:'f1',sourceEvidenceIds:[],
+        target:{type:'replace',index:1},noteEvidenceId:context.blocks[1].evidenceId});
+      return response(followup);
+    }
+    const decision=confirmedAudit(messages);
+    if(decision){sequence.push('audit');return response(decision);}
+    if(messages[0].content.startsWith('note-review-patch-v1')){
+      sequence.push('revise');
+      return response({candidateDigest:context.binding,edits:[{...raw.blocks[0],findingId:'f1',text:'第一类错误是拒绝真实的零假设。'}]});
+    }
+    sequence.push('generate');return response(raw);
+  },{action:'generate'});
+  assert.deepEqual(sequence,['generate','review','audit','revise','review','review']);
+  assert.match(instruction,/resolutions/);
+  assert.match(instruction,/f1.*sourceEvidenceIds/);
+  assert.match(instruction,/目标段 1.*修改位置 \[0\]/);
+});
+
+test('receiving a missing resolution then a conflicting status is forward progress without a diagnostic call',async()=>{
+  const {request,raw}=fixture(), instructions=[];
+  await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body), context=JSON.parse(messages[1].content);
+    if(messages[0].content.startsWith('note-self-review-v1')){
+      if(!context.revisionReview)return response(findingReview(context));
+      if(messages.length>2) instructions.push(JSON.parse(messages.at(-1).content).instruction);
+      if(instructions.length===2)return response(findingReview(context,false));
+      const review=findingReview(context);
+      review.findings[0].priorFindingId='f1';
+      if(instructions.length)review.resolutions=[{findingId:'f1',status:'resolved',reason:'已核对定义与原文完全一致。'}];
+      return response(review);
+    }
+    const decision=confirmedAudit(messages);
+    if(decision)return response(decision);
+    if(messages[0].content.startsWith('note-review-patch-v1'))
+      return response({candidateDigest:context.binding,edits:[{...raw.blocks[0],findingId:'f1',text:'第一类错误是拒绝真实的零假设。'}]});
+    assert.doesNotMatch(messages[0].content,/execution-recovery-plan/);
+    return response(raw);
+  },{action:'generate'});
+  assert.equal(instructions.length,2);
+  assert.match(instructions[1],/已收到逐项 resolutions/);
 });
 
 test('only a unique actual change can tie a new clarity defect to a resolved factual edit',()=>{
@@ -254,6 +492,16 @@ test('generation and patch format recover without consuming the content correcti
   assert.equal(result.blocks[0].text, corrected.text);
   assert.equal(result.blocks[1].text, raw.blocks[1].text);
   assert.ok(events.some(event => event.stage === 'note-review-patch' && event.status === 'validation-failed'));
+});
+
+test('older internal stop messages offer the available resume action without mutating stored diagnostics',()=>{
+  const message='当前步骤需要补充信息或处理外部问题；阶段检查点已保存。';
+  const preparation={errors:{c1:message,c2:'读取原文失败。'},currentErrorIds:['c1']};
+  const {current,previous}=preparationErrors(preparation);
+  assert.match(current[0][1],/继续未完成部分/);
+  assert.doesNotMatch(current[0][1],/补充信息|检查点/);
+  assert.equal(preparation.errors.c1,message);
+  assert.deepEqual(previous,[['c2','读取原文失败。']]);
 });
 
 test('a persistently fabricated patch cannot bypass reference checks through recovery', async () => {

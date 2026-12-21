@@ -5,6 +5,7 @@ import { Lightbulb, GripVertical, FileText } from 'lucide-react';
 import { renderNoteHTML, escapeHTML as escape } from '../shared/note-html.mjs';
 import { chapterHeading, noteCover, textOf } from '../shared/document.mjs';
 import { sourceLabel } from '../shared/bundle-context.mjs';
+import { brand } from '../shared/brand.mjs';
 
 const icon = (type, size) => renderToStaticMarkup(createElement(type, { size, 'aria-hidden': true }));
 
@@ -48,14 +49,16 @@ export async function printHTML(document, { fontSize = 17, articleWidth = 920, t
   return `<!doctype html><html lang="zh-CN" data-theme="${visualTheme}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"><title>${escape(document.title)}</title><meta name="description" content="${escape(document.intent)}"><style>${css}\n${font}
     html:root,body{width:100%;height:auto;min-height:0;margin:0;background:var(--paper);overflow:visible}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important;transition:none!important}
-    .learning-article{width:${articleWidth}px;max-width:100%;margin:0 auto;padding-inline:${sidePadding}px;padding-bottom:48px}
-    .article-title,.article-subtitle,.continuous-hint,.flow-chapter-heading{overflow-wrap:anywhere}
+    .learning-article{width:${Math.ceil(articleWidth)}px;max-width:none;margin:0 auto;padding-inline:${sidePadding}px;padding-bottom:32px}
+    .flow-chapter:last-of-type{padding-bottom:0}
+    .flow-chapter:last-of-type .note-prose>:last-child{margin-bottom:0}
+    .article-title,.article-subtitle,.flow-chapter-heading{overflow-wrap:anywhere}
     .flow-chapter-heading>div{min-width:0}
     .chapter-source-link{flex-shrink:0}
-    .paper-note-controls,.reading-finished{display:none!important}
+    .paper-note-controls{display:none!important}
     .paper-note-top>input{opacity:1;-webkit-text-fill-color:currentColor}
     .note-prose p{orphans:3;widows:3}.flow-chapter-heading{break-after:avoid}.paper-note,.math-display{break-inside:avoid}
     .math-display{overflow:visible}
     @page{margin:0;background:var(--paper)}
-  </style></head><body><article class="learning-article continuous-article" style="--prose-size:${fontSize}px"><header class="document-reading-header"><div class="article-kicker"><span>${atlas?'KNOWLEDGE ATLAS':'READING NOTES'}</span><i></i><span>${atlas?'知识体系':document.demo ? '原创示例讲义' : '我的学习笔记'}</span></div>${coverTitle}${coverSubtitle}${atlas?'':`<p class="continuous-hint">${escape(document.notebookLabel || '学习笔记')} · 沿着文章读下去，让理解自然生长。</p>`}</header>${chapters}<div class="chapter-end"><span class="end-flourish">✧</span><p>理解不止于读完，也在于用自己的话说一遍。</p></div></article></body></html>`;
+  </style></head><body><article class="learning-article continuous-article" style="--prose-size:${fontSize}px"><header class="document-reading-header"><div class="article-kicker">${escape(brand.englishName)}</div>${coverTitle}${coverSubtitle}</header>${chapters}</article></body></html>`;
 }

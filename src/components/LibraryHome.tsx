@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, Check, ChevronRight, FileText, Folder, Layers3, Library, ListChecks, MoreHorizontal, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2 } from 'lucide-react'
 import type { BulkRemovalResult, Collection, CollectionFolder, Knowledge, LearningDocument, RemovalMode, StudyStatus } from '../types'
-import { namingCategories } from '../../shared/note-naming.mjs'
+import { namingCategories, namingStatus } from '../../shared/note-naming.mjs'
 import { orderLibraryDocuments } from '../../shared/library.mjs'
 import { createFolder, deleteFolder, studyStatuses, updateCollectionItem, updateFolder } from '../../shared/collection.mjs'
 import { bundleForDocument, bundleForFolder, folderAncestors, folderOutline, folderPath, descendantFolderIds } from '../../shared/folders.mjs'
@@ -24,6 +24,7 @@ type Props = {
   onDeleteMany: (ids: string[], mode: RemovalMode, onProgress: (completed: number) => void) => Promise<BulkRemovalResult>;
   onDiscover?: () => void; recoverableRemoval?: boolean;
   onRename: (id: string, title: string | null) => Promise<void>;
+  onRecheckName: (item: LearningDocument) => Promise<string>;
   onCreateNote: (folderId: string, title: string, intent: string) => Promise<void>;
   sourceProgress?: string;
   filter: LibraryFilter; onFilter: (filter: LibraryFilter) => void;
@@ -198,8 +199,13 @@ export function LibraryHome(props: Props) {
     {managed && <Modal title={managed.entryType === 'note' ? '整理独立笔记' : '整理资料'} subtitle={managed.library?.label || managed.title} onClose={() => { if (!saving) setManagedId('') }}>
       <div className="collection-form"><label>{managed.entryType === 'note' ? '笔记名称' : '资料名称'}<div className="library-rename"><input aria-label="修改名称" value={rename} maxLength={managed.library ? 200 : 400} onChange={event => setRename(event.target.value)} /><button className="secondary" disabled={saving || !rename.trim() || rename.trim() === (managed.library?.label || managed.title)} onClick={() => void perform(() => props.onRename(managed.id, rename.trim()))}>保存名称</button></div></label>
       {managed.naming && <div className="naming-origin"><span>{managed.naming.provider ? `题名依据 · ${managed.naming.provider}` : '自定名称'}<br/>{managed.filename}</span>
+        {namingStatus(managed)==='auto' && <button type="button" className="secondary"
+          title={props.configured ? '仅为这份笔记调用一次模型，核对标题和发表信息' : '请先连接模型'}
+          disabled={saving || !props.configured || rename !== (managed.library?.label || managed.title)}
+          onClick={() => void perform(async () => { setRename(await props.onRecheckName(managed)) })}>重新核对题名</button>}
         {(managed.title !== managed.naming.base.title || managed.subtitle !== managed.naming.base.subtitle || (managed.library && managed.library.label !== managed.naming.base.label)) &&
           <button type="button" className="secondary" disabled={saving} onClick={() => void perform(() => props.onRename(managed.id, null), () => setRename(managed.naming!.base.label || managed.naming!.base.title))}>恢复原名</button>}</div>}
+      {managed.naming?.mode==='auto' && managed.subtitle && <p className="field-help">{managed.subtitle}</p>}
       <h3>学习状态</h3><div className="collection-choices">{Object.entries(studyStatuses).map(([value, label]) => <button className={collection.items[managed.id]?.status === value ? 'chosen' : ''} disabled={saving} key={value} onClick={() => editItem({ status: value as StudyStatus })}>{collection.items[managed.id]?.status === value && <Check size={13} />}{label}</button>)}</div>
         <h3>所在文件夹</h3><div className="collection-choices">{[{ id: '', name: '未分类' }, ...outline].map(folder => <button className={(collection.items[managed.id]?.folderId || '') === folder.id ? 'chosen' : ''} disabled={saving} key={folder.id} onClick={() => editItem({ folderId: folder.id || null })}><Folder size={13} />{folder.id ? folderPath(collection, folder.id) : folder.name}</button>)}</div>
         {managedBundle ? <div className="bundle-member-setting"><Layers3 size={16} /><p>此文件属于「{managedBundle.name}」联合资料包，不单独编入学习树。</p><button type="button" className="text-button" disabled={saving} onClick={() => { setManagedId(''); editFolder(managedBundle) }}>资料包设置<ChevronRight size={12} /></button></div> : <label className="tree-inclusion"><span><strong>编入学习树</strong><small>参与树状展示与自动分类</small></span><input type="checkbox" role="switch" aria-label="编入学习树" checked={collection.items[managed.id]?.inTree !== false} disabled={saving} onChange={event => editItem({ inTree: event.target.checked })} /><i aria-hidden="true" /></label>}

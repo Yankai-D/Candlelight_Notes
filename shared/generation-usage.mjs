@@ -17,6 +17,25 @@ export function generationUsage(events = []) {
   return [...stages.values()];
 }
 
+function emptyBreakdown() {
+  return { content: 0, local: 0, patch: 0, retry: 0, other: 0 };
+}
+
+// Repair events describe actions, not billable requests. A local edit
+// has no model call and a single diagnosis can lead to several actions.
+function repairBreakdown(events) {
+  const counts = emptyBreakdown();
+  for (const event of events) {
+    if (!event.repair) continue;
+    if (event.phase === 'workflow-repair') counts.content++;
+    else if (event.strategy === 'syntax-patch') counts.local++;
+    else if (event.strategy === 'patch') counts.patch++;
+    else if (['repair', 'reframe', 'refresh-binding'].includes(event.strategy)) counts.retry++;
+    else counts.other++;
+  }
+  return counts;
+}
+
 // The workflow survives pauses, unlike a progress subscription or a single POST.
 // Never infer that two legacy operations belong together from their timestamps.
 export function generationSummary(record) {
@@ -45,7 +64,7 @@ export function generationSummary(record) {
       events.reduce((time,e)=>Math.max(time,e.at || 0),record.startedAt)),
     revision: request.revision, attempt: workflow?.attempt, completedChapters: workflow?.completedChapters,
     totalChapters: workflow?.totalChapters, resumedFrom: record.resumedFrom,
-    calls: calls.length, repairs: events.filter(event => event.repair).length,
+    calls: calls.length, repairs: events.filter(event => event.repair).length, repairBreakdown: repairBreakdown(events),
     failedCalls: calls.filter(c => c.status === 'transport-failed' || c.httpStatus >= 400 || c.responseError).length,
     inputTokens: sum('inputTokens'), outputTokens: sum('outputTokens'), reportedCalls: sum('completions'),
     usageReported: stageUsage.length > 0, stageUsage, errorCode: record.errorCode,
@@ -57,6 +76,7 @@ export function analyzeGenerationRun(rows) {
   const timeline = [...rows].sort((a,b) => a.startedAt - b.startedAt);
   const ids = new Set(timeline.map(row => row.id));
   const stages = new Map(), chapters = new Map();
+  const breakdown = emptyBreakdown();
   const totals = { calls: 0, failedCalls: 0, repairs: 0, reportedCalls: 0, inputTokens: 0, outputTokens: 0 };
   const gaps = new Set();
   for (const row of timeline) {
@@ -65,6 +85,9 @@ export function analyzeGenerationRun(rows) {
     if (row.legacy) gaps.add('legacy');
     if (!row.finishedAt) gaps.add('unfinished');
     for (const key of Object.keys(totals)) totals[key] += row[key] || 0;
+    if (row.repairBreakdown) {
+      for (const key of Object.keys(breakdown)) breakdown[key] += row.repairBreakdown[key] || 0;
+    } else breakdown.other += row.repairs || 0;
     for (const stage of row.stageUsage) {
       if (!stages.has(stage.stage)) stages.set(stage.stage, { stage: stage.stage });
       const sum = stages.get(stage.stage);
@@ -82,7 +105,7 @@ export function analyzeGenerationRun(rows) {
   }
   const stageUsage = [...stages.values()].sort((a,b) => b.inputTokens - a.inputTokens);
   for (const stage of stageUsage) stage.inputShare = totals.inputTokens && stage.completions ? stage.inputTokens / totals.inputTokens : null;
-  return { ...totals, unreportedCalls: Math.max(0, totals.calls - totals.reportedCalls),
+  return { ...totals, repairBreakdown: breakdown, unreportedCalls: Math.max(0, totals.calls - totals.reportedCalls),
     startedAt: timeline[0]?.startedAt, latestAt: timeline.reduce((last, row) => Math.max(last, row.latestAt || row.finishedAt || row.startedAt), 0),
     stageUsage, chapters: [...chapters.values()], warnings: [...gaps], timeline };
 }

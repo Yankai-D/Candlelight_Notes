@@ -38,6 +38,7 @@ test('one compiler accepts Markdown math variants and paired extra delimiter esc
 });
 
 test('literal code, prices and escaped dollars survive while unclosed explicit math is rejected', () => {
+  assert.throws(() => noteInline(String.raw`\\(x\)，解释文字 \(y\\)`, [], { strict: true }), /定界符/);
   const literal = '`\\(example\\)` and $20 and $30 and \\$50';
   const nodes = noteInline(literal, [], { strict: true });
   assert.equal(math(nodes).length, 0);

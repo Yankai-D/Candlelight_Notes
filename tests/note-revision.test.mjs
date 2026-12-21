@@ -3,10 +3,112 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemo } from '../src/demo.ts';
 import { buildMessages, runModel, validateResult, continuationContext } from '../server/harness.mjs';
-import { candidateDigest, parseRevision, applyRevision, revisionContract } from '../server/note-revision.mjs';
+import { candidateDigest, parseRevision, applyRevision, revisionContract, locateRevisionIssues } from '../server/note-revision.mjs';
 import { buildNoteReview } from '../server/note-review.mjs';
 import { startWorkflow, workflowRequest, acceptWorkflowReport } from '../shared/workflow-review.mjs';
 import {runStage,reserveExecutionCall} from '../server/execution.mjs';
+import { stageExchange } from '../server/evidence-exchange.mjs';
+
+test('wire draft IDs bind the exact review context; only the matching top-level field expands', () => {
+  const input = fixture(), candidate = validateResult(input, original);
+  const messages = buildNoteReview(input, candidate);
+  const old = structuredClone(messages);
+  const wire = stageExchange(messages, 'note-review');
+  const ref = JSON.parse(wire.messages[1].content).binding.candidateDigest;
+  assert.match(ref, /^D[a-f0-9]{16}$/);
+  const next = buildNoteReview(input, { ...candidate, blocks: [paragraph('新正文')] });
+  const foreign = stageExchange(next, 'note-review');
+  const reply = JSON.stringify({ candidateDigest: ref, text: ref, nested:{candidateDigest:ref} });
+  assert.deepEqual(JSON.parse(wire.restore(reply)), {candidateDigest:candidateDigest(candidate),text:ref,nested:{candidateDigest:ref}});
+  assert.equal(JSON.parse(foreign.restore(reply)).candidateDigest,ref);
+  assert.deepEqual(messages,old);
+});
+
+test('stale patch reissues only that step; an invalid math escape is fixed before all targets are rechecked', async () => {
+  const request=fixture(), stages=[], events=[];
+  let writes=0, followups=0;
+  const result=await runModel(config,buildMessages(request),undefined,async (_,opts)=>{
+    const messages=JSON.parse(opts.body).messages, context=JSON.parse(messages[1].content);
+    const system=messages[0].content;
+    const audit=confirmedAudit(messages);
+    if(audit){stages.push('audit');return response(audit);}
+    if(system.startsWith('note-self-review-v1')){
+      stages.push('review');
+      if(!context.revisionReview)return response(review(context,0));
+      followups++;
+      assert.equal(context.revisionReview.findings.length,1);
+      assert.ok(context.blocks.some(b=>b.text?.includes('\\delta')));
+      assert.ok(!JSON.stringify(context).includes('过期修改'));
+      if(followups===1){
+        const incomplete=review(context,1);
+        delete incomplete.resolutions;
+        return response(incomplete);
+      }
+      assert.equal(messages.length,4);
+      assert.equal(JSON.parse(messages[2].content).candidateDigest,context.binding.candidateDigest);
+      assert.equal(JSON.parse(messages[3].content).failure.code,'REVIEW_PROGRESS');
+      if(followups===2) {
+        const invalid=review(context,1);
+        invalid.findings[0].dimension='clarity';delete invalid.checks;
+        return response(invalid);
+      }
+      return response(review(context));
+    }
+    if(system.startsWith('note-review-patch-v1')){
+      stages.push('patch');
+      assert.equal(messages.length,2);
+      assert.match(context.binding,/^D[a-f0-9]{16}$/);
+      assert.equal(context.binding,context.review.candidateDigest);
+      if(++writes===1)return response({candidateDigest:'0'.repeat(64),edits:[{findingId:'f1',...paragraph('过期修改')}]});
+      const text=String.raw`阈值为 0.05。记 \(\delta>0\)，计算 \(-\delta^{-1}\) 与 \(\hat\Sigma_0^\prime^{-1}\)。`;
+      const content=JSON.stringify({candidateDigest:context.binding,edits:[{findingId:'f1',...paragraph(text)}]})
+        .replace(String.raw`-\\delta`,String.raw`-\delta`);
+      return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content}}]}));
+    }
+    assert.ok(!system.startsWith('execution-recovery-plan'));
+    stages.push('generate');return response(original);
+  },{onCompletion:event=>events.push(event)});
+  assert.deepEqual(stages,['generate','review','audit','patch','patch','review','review','review']);
+  assert.match(JSON.parse(result).blocks[0].text,/0\.05/);
+  assert.deepEqual(events.filter(e=>e.status==='recovering').map(e=>e.strategy),['refresh-binding','syntax-patch','repair','repair']);
+});
+
+test('repeated foreign replies cannot be relabelled; resuming a saved failure keeps the prior stages',async()=>{
+  const input=fixture();let checkpoint, failed;
+  const calls=[];
+  const invoke=()=>runModel(config,buildMessages(input),undefined,async(_,opts)=>{
+    const messages=JSON.parse(opts.body).messages, ctx=JSON.parse(messages[1].content);
+    const audit=confirmedAudit(messages);
+    if(audit){calls.push('audit');return response(audit);}
+    if(messages[0].content.startsWith('note-self-review-v1')){
+      calls.push('review');return response(review(ctx,ctx.revisionReview?undefined:0));
+    }
+    if(messages[0].content.startsWith('note-review-patch-v1')){
+      calls.push('patch');
+      return response({candidateDigest:failed?ctx.binding:'f'.repeat(64),edits:[{findingId:'f1',...paragraph(failed?'新修订':'旧修订')}]});
+    }
+    assert.equal(calls.length,0);calls.push('generate');return response(original);
+  },{checkpoint,saveCheckpoint:state=>{checkpoint=state}});
+  await assert.rejects(invoke(),err=>err.executionReason==='stale-response' && !err.message.includes('补充信息'));
+  assert.deepEqual(calls,['generate','review','audit','patch','patch']);
+  const entry=Object.values(checkpoint.stages).at(-1);
+  assert.deepEqual(entry.failure.issues[0].path,['candidateDigest']);
+  assert.equal(entry.status,'blocked');
+  calls.length=0;failed=true;
+  assert.equal(JSON.parse(await invoke()).blocks[0].text,'新修订');
+  assert.deepEqual(calls,['patch','review']);
+});
+
+test('assembled block validation points to the editable wire field after aliasing and neighbour removal',()=>{
+  const review={candidateDigest:candidateDigest(original),findings:['f1','f2'].map(id=>({id,target:{type:'replace',index:1}}))};
+  const raw={candidateDigest:review.candidateDigest,edits:[
+    {findingId:'f2',...original.blocks[0]}, {findingId:'f1',...paragraph('第一段')},
+    {findingId:'f2',...paragraph('第二段')}, {findingId:'f1',...original.blocks[2]},
+  ]};
+  const applied=applyRevision(original,review,raw);
+  assert.deepEqual(locateRevisionIssues([{path:['blocks',2,'text']}],raw,applied),[{path:['edits',2,'text'],findingId:'f1',index:2}]);
+  assert.throws(()=>applyRevision(original,review,{...raw,candidateDigest:'0'.repeat(64)}),e=>e.code==='REVISION_BINDING' && e.issues[0].path.at(-1)==='candidateDigest');
+});
 
 const paragraph = (text, sourcePages = [8]) => ({ type: 'paragraph', text, sourcePages, sourceQuote: '' });
 const original = { blocks: [paragraph('这里的阈值写错了，需要修正。'), paragraph('这个公式还缺少适用条件。'), paragraph('已经正确的背景段落，保持原样。')] };

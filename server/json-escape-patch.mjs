@@ -12,7 +12,9 @@ export function jsonStringEscapes(raw) {
     if(['\\','"','/'].includes(next)){at++;continue;}
     if(next==='u'&&/^[0-9a-fA-F]{4}$/.test(raw.slice(at+2,at+6))){at+=5;continue;}
     const match=/^\\(?:[A-Za-z]+|[^A-Za-z0-9_\s"\\])/.exec(raw.slice(at));
-    if(match){
+    // Global replacement of a bare JSON newline/tab etc. would silently
+    // change every paragraph containing that control character.
+    if(match && !/^\\[bfnrt]$/.test(match[0])){
       const sequence=match[0],item=found.get(sequence)||{sequence,validJSONPrefix:['b','f','n','r','t'].includes(next),offsets:[]};
       item.offsets.push(at);found.set(sequence,item);
     }

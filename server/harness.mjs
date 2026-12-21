@@ -1,6 +1,6 @@
 import { brand } from '../shared/brand.mjs';
 import { figureInstruction,figureNumbers } from '../shared/source-figures.mjs';
-import { evidenceExchange } from './evidence-exchange.mjs';
+import { stageExchange } from './evidence-exchange.mjs';
 import { sourceKnowledgeCache, prepareSourceKnowledge } from './source-knowledge.mjs';
 import sourceLimits from '../shared/source-limits.json' with { type: 'json' };
 import { recoverOperation, recoveryScope } from './recovery.mjs';
@@ -284,8 +284,11 @@ export function validateResult(input, raw, { references = true } = {}) {
       issues: (error.issues || [{ message: error.message }]).map(issue => ({ ...issue, path })) }); }
     for (const part of parts) if (part.type === 'math') {
       try { renderMath(part.attrs.latex, part.attrs.display); }
-      catch { throw Object.assign(new Error('公式格式不完整，笔记未被修改。'), { code: 'INVALID_EDIT_FORMAT', details: 'Invalid LaTeX formula. Check balanced braces and supported TeX commands.',
-        issues: [{ code: 'math_render', path, message: 'Formula failed TeX rendering.', context: part.attrs.latex.slice(0, 300) }] }); }
+      catch (error) {
+        const reason = String(error.message || 'Formula failed TeX rendering.').slice(0, 240);
+        throw Object.assign(new Error('公式格式不完整，笔记未被修改。'), { code: 'INVALID_EDIT_FORMAT', details: 'Invalid LaTeX formula. ' + reason,
+          issues: [{ code: 'math_render', path, message: reason, context: part.attrs.latex.slice(0, 300) }] });
+      }
     }
     return fixed;
   };
@@ -565,7 +568,7 @@ export function chapterSource(pages, title, nextTitle) {
 }
 
 async function runCompletion(config, messages, signal, fetcher = fetch, options = {}) {
-  const exchange = evidenceExchange(messages, ['knowledge-index', 'chapter-analysis', 'lecture-outline', 'note-review', 'note-review-audit'].includes(options.action));
+  const exchange = stageExchange(messages, options.action);
   const endpoint = config.baseUrl.replace(/\/+$/, '') + '/chat/completions';
   const deepseek = new URL(config.baseUrl).hostname === 'api.deepseek.com';
   // Structured note edits need their budget for the final JSON. DeepSeek's

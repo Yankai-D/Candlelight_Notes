@@ -162,6 +162,8 @@ test('print HTML escapes note content and shares reader styles without loading r
   document.title = '<script>alert(1)</script>';
   document.chapters[0].content.content.push(paragraph('<img src="https://example.com/leak">'));
   const html = await printHTML(document);
+  assert.match(html, /<div class="article-kicker">Candlelight Notes<\/div>/);
+  assert.doesNotMatch(html, /class="(?:continuous-hint|chapter-end)"/);
   assert.ok(html.includes('&lt;script&gt;'));
   assert.ok(html.includes('&lt;img'));
   assert.doesNotMatch(html, /<script|<img|@import/);
@@ -217,7 +219,23 @@ test('long titles keep PDF prose centered at full size with one paper color to e
   }
 });
 
-test('oversized notes continue on long pages without dropping boundary paragraphs', async () => {
+test('short notes end just below the last paragraph, even at fractional reader widths', async () => {
+  const doc = inlineMathDocument();
+  doc.chapters[0].content.content = [paragraph('ShortFinal')];
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const data = await renderLearningPDF(doc, {articleWidth: 870.25});
+  const task = pdfjs.getDocument({ data: new Uint8Array(data), useSystemFonts: true });
+  try {
+    const pdf = await task.promise;
+    assert.equal(pdf.numPages, 1);
+    const page = await pdf.getPage(1);
+    const last = (await page.getTextContent()).items.find(item => item.str?.includes('ShortFinal'));
+    const gap = last.transform[5] - page.view[1];
+    assert.ok(gap >= 20 && gap < 55, `Unexpected bottom margin: ${gap} pt`);
+  } finally { await task.destroy(); }
+});
+
+test('oversized notes trim the last sheet without dropping boundary paragraphs or leaving marker links', async () => {
   const document = inlineMathDocument();
   document.chapters[0].content.content = Array.from({ length: 370 }, (_, i) => paragraph(`Boundary-${String(i).padStart(3, '0')} 连续长文保留每一段正文。`));
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -229,7 +247,14 @@ test('oversized notes continue on long pages without dropping boundary paragraph
     for (let index = 1; index <= pdf.numPages; index++) {
       const page = await pdf.getPage(index);
       assert.ok(page.view[3] <= 14400);
-      text += (await page.getTextContent()).items.map(i => i.str).join('');
+      const items = (await page.getTextContent()).items;
+      text += items.map(i => i.str).join('');
+      assert.equal((await page.getAnnotations()).length, 0);
+      if (index === pdf.numPages) {
+        const last = items.find(item => item.str?.includes('Boundary-369'));
+        const gap = last.transform[5] - page.view[1];
+        assert.ok(gap >= 20 && gap < 55, `Unexpected bottom margin: ${gap} pt`);
+      }
     }
     for (let i = 0; i < 370; i++) assert.equal(text.split(`Boundary-${String(i).padStart(3, '0')}`).length - 1, 1);
   } finally { await task.destroy(); }

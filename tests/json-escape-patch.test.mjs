@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {jsonStringEscapes,escapeJSONSequences} from '../server/json-escape-patch.mjs';
 import {repairJSONSyntax} from '../server/json-syntax-repair.mjs';
 import {candidateDigest,applyRecoveryPatch,recoveryPlanSchema} from '../server/recovery-workbench.mjs';
-import {runStage,executionScope,reserveExecutionCall} from '../server/execution.mjs';
+import {runStage,executionScope} from '../server/execution.mjs';
 import {validateResult,buildMessages,runModel} from '../server/harness.mjs';
 import {startWorkflow,workflowRequest} from '../shared/workflow-review.mjs';
 
@@ -24,6 +24,9 @@ test('escape inventory distinguishes already encoded text and ambiguous valid es
 });
 
 test('escape operations bind to current candidate and reject absent sequences atomically; they never touch files or source context',()=>{
+  const line=String.raw`{"text":"line\n\(\nu\)\t"}`;
+  assert.deepEqual(jsonStringEscapes(line).map(x=>x.sequence),['\\(','\\nu','\\)']);
+  assert.throws(()=>escapeJSONSequences(line,['\\n']),/absent/);
   const raw=String.raw`{"answer":"\(x\)"}`,base={failureId:'f'.repeat(64),strategy:'patch',targetDigest:candidateDigest(raw)};
   const plan=recoveryPlanSchema.parse({...base,operations:[{op:'json-escape',sequences:[String.raw`\(`,String.raw`\)`]}]});
   assert.equal(JSON.parse(applyRecoveryPatch(raw,plan)).answer,String.raw`\(x\)`);
@@ -32,7 +35,7 @@ test('escape operations bind to current candidate and reject absent sequences at
   assert.equal(raw,String.raw`{"answer":"\(x\)"}`);
 });
 
-test('observed 112 escape positions are fixed with one scripted controller decision and original validation, never regenerating prose',async()=>{
+test('observed 112 escape positions are fixed without any controller call and original validation, never regenerating prose',async()=>{
   const fixture=JSON.parse(await readFile(new URL('./fixtures/course-escapes-observed-v1.json',import.meta.url),'utf8'));
   const fixed=escapeJSONSequences(fixture.raw,fixture.sequences);
   assert.equal(createHash('sha256').update(fixed).digest('hex'),fixture.expectedSha256);
@@ -42,28 +45,21 @@ test('observed 112 escape positions are fixed with one scripted controller decis
   let cursor=0,extra=0;
   for(const offset of offsets){assert.equal(fixed.slice(cursor+extra,offset+extra),fixture.raw.slice(cursor,offset));assert.equal(fixed[offset+extra],'\\');extra++;cursor=offset;}
   assert.equal(fixed.slice(cursor+extra),fixture.raw.slice(cursor));
-  let calls=0;
-  const result=await runStage({stage:'generate',messages:buildMessages(fixture.request),initialRaw:fixture.raw,limits:{calls:2},
-    validate:raw=>validateResult(fixture.request,raw),complete:async(messages,stage)=>{
-      await reserveExecutionCall();calls++;assert.equal(stage,'recovery-plan');
-      const ctx=JSON.parse(messages[1].content);
-      assert.deepEqual(ctx.toolState.stringEscapes.sequences.map(s=>s.sequence),fixture.sequences);
-      return JSON.stringify({failureId:ctx.failureId,strategy:'patch',targetDigest:ctx.toolState.targetDigest,operations:[{op:'json-escape',sequences:fixture.sequences}]});
-    }});
-  assert.equal(calls,1);assert.equal(result.raw,fixed);assert.equal(result.recovered,true);assert.equal(result.syntaxOnlyRecovered,undefined);
+  const result=await runStage({stage:'generate',messages:buildMessages(fixture.request),initialRaw:fixture.raw,
+    validate:raw=>validateResult(fixture.request,raw),complete:async()=>assert.fail('No controller call for paired formula escapes.')});
+  assert.equal(result.raw,fixed);assert.equal(result.recovered,true);assert.equal(result.syntaxOnlyRecovered,undefined);
 });
 
-test('model-chosen literal-escape patches still trigger content review unlike deterministic punctuation repair',async()=>{
+test('locally decoded formulas still trigger independent content review without a diagnostic call',async()=>{
   const document={title:'Original example',intent:'讲清概率记号',revision:0,pages:[{number:1,text:'p denotes a probability.'}],chapters:[{id:'c1',title:'概率',sourcePages:[1],content:{type:'doc',content:[]}}]};
   const request={action:'generate',scope:'chapter',chapterId:'c1',revision:0,instruction:'讲清概率记号',document,learning:{mode:'adaptive',template:'guided-v3'},workflow:workflowRequest(startWorkflow(undefined,1),'c1',1,0)};
   let calls=0,receipt;
   const raw=await executionScope({binding:'escape-review',limits:{calls:3}},()=>runModel({apiKey:'fixture',model:'offline',baseUrl:'https://example.invalid'},buildMessages(request),undefined,async(_url,options)=>{
     calls++;const messages=JSON.parse(options.body).messages,ctx=JSON.parse(messages[1].content);let content;
     if(calls===1)content=String.raw`{"blocks":[{"type":"paragraph","text":"令 \(p\) 表示概率。","sourcePages":[1]}]}`;
-    else if(calls===2){assert.match(messages[0].content,/execution-recovery-plan-v1/);content=JSON.stringify({failureId:ctx.failureId,strategy:'patch',targetDigest:ctx.toolState.targetDigest,operations:[{op:'json-escape',sequences:[String.raw`\(`,String.raw`\)`]}]});}
-    else{assert.equal(calls,3);assert.match(messages[0].content,/note-self-review-v1/);content=JSON.stringify({candidateDigest:ctx.binding.candidateDigest,verdict:'accept',findings:[],summary:'概率记号与来源一致。'});}
+    else{assert.equal(calls,2);assert.match(messages[0].content,/note-self-review-v1/);content=JSON.stringify({candidateDigest:ctx.binding.candidateDigest,verdict:'accept',findings:[],summary:'概率记号与来源一致。'});}
     return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content}}]}));
   },{onWorkflowReport:r=>{receipt=r;}}));
-  assert.equal(calls,3);assert.equal(validateResult(request,raw).blocks[0].text,String.raw`令 \(p\) 表示概率。`);
+  assert.equal(calls,2);assert.equal(validateResult(request,raw).blocks[0].text,String.raw`令 \(p\) 表示概率。`);
   assert.ok(receipt.reviewTriggers.includes('FORMAT_REPAIR'));
 });

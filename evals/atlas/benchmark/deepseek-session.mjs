@@ -17,6 +17,10 @@ export function decodeDraft(raw){
     const fixed=raw.replace(/"text"\s*:\s*"(?:[^"\\]|\\.)*"/gu,field=>field.replace(
       /(?<!\\)\\\((?:[^"\\]|\\[^()[\]"])*\\\)|(?<!\\)\\\[(?:[^"\\]|\\[^()[\]"])*\\\]/gu,span=>{
         const token='"'+span+'"',inventory=jsonStringEscapes(token);
+        // The shared repair inventory intentionally ignores standalone JSON
+        // controls. Reject spans containing them instead of treating a tab
+        // or newline as part of a recovered TeX expression.
+        if(/(?<!\\)\\[bfnrt](?![a-zA-Z])/.test(span))return span;
         if(inventory.some(t=>t.validJSONPrefix&&!/^\\(?:times|text|frac|beta|theta|right|begin|neq|nabla|rho|sqrt|rightarrow)$/.test(t.sequence)))return span;
         repaired++;
         return escapeJSONSequences(token,inventory.map(t=>t.sequence)).slice(1,-1);

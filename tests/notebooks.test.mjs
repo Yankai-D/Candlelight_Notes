@@ -186,12 +186,25 @@ test('existing sectioned notebooks stay saved and resume consistently; explicit 
   assert.deepEqual(doc, saved, 'Upgrading the template must not mutate the saved notebook');
 });
 
-test('invalid JSON math escapes receive the precise parser error and example before an executable local repair', async () => {
+test('paired dollar math escapes are repaired before diagnosis and normalized by the notebook renderer',async()=>{
+  const doc=fixture();
+  const request={action:'generate',scope:'chapter',revision:0,chapterId:doc.chapters[0].id,instruction:'整理',learning:templateSettings('adaptive'),knowledge:defaultKnowledge,document:doc};
+  const content=String.raw`{"blocks":[{"type":"paragraph","text":"$\eta_t$"}]}`;
+  let calls=0;
+  const result=await runModel({baseUrl:'https://api.deepseek.com',model:'deepseek-flash',apiKey:'test-only'},buildMessages(request),undefined,async()=>{
+    assert.equal(++calls,1);
+    return Response.json({choices:[{finish_reason:'stop',message:{content}}]});
+  },{action:'generate'});
+  assert.equal(calls,1);
+  assert.equal(JSON.parse(result).blocks[0].text,String.raw`\(\eta_t\)`);
+});
+
+test('unpaired JSON math escapes still receive the precise parser error and example before an executable local repair', async () => {
   const doc = fixture();
   const request = { action: 'generate', scope: 'chapter', revision: 0, chapterId: doc.chapters[0].id, instruction: '整理', learning: templateSettings('adaptive'), knowledge: defaultKnowledge, document: doc };
   let calls = 0;
-  const malformed = String.raw`{"blocks":[{"type":"paragraph","text":"\(\eta_t\)"}]}`;
-  const valid = output(String.raw`\(\eta_t\)`);
+  const malformed = String.raw`{"blocks":[{"type":"paragraph","text":"\eta_t"}]}`;
+  const valid = output(String.raw`\eta_t`);
   const raw = await runModel({ baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: 'test-only' }, buildMessages(request), undefined, async (_url, options) => {
     const messages = JSON.parse(options.body).messages;
     let content=malformed;
@@ -201,7 +214,7 @@ test('invalid JSON math escapes receive the precise parser error and example bef
       const context=JSON.parse(messages[1].content);
       assert.match(messages[0].content,/execution-recovery-plan-v1/);
       content=JSON.stringify({failureId:context.failureId,strategy:'patch',targetDigest:context.toolState.targetDigest,
-        operations:[{op:'json-escape',sequences:[String.raw`\(`,String.raw`\eta`,String.raw`\)`]}]});
+        operations:[{op:'json-escape',sequences:[String.raw`\eta`]}]});
     }
     assert.ok(calls<=2,'An exact escaping repair must not regenerate the paragraph.');
     return new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content } }] }));

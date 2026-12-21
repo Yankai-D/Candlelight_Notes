@@ -15,6 +15,68 @@ const response = json => ({bytes: Buffer.from(JSON.stringify(json))});
 const paper = (venue, titleText = title, author = 'Maria Lin') => ({content:{ title:{value:titleText}, venue:{value:venue},
   venueid:{value:'dblp.org/conf/ICLR/2021'}, authors:{value:[author]} }});
 const offline = async () => { throw new Error('offline'); };
+const annotated='LayerCut · 减少网络层数';
+
+test('a split small-caps PDF title and its publication line survive missing model metadata and a failed index',async()=>{
+  const original='High-dimensional Analysis of Synthetic Data Selection';
+  const header='Published as a conference paper at ICLR 2026 \nH IGH - DIMENSIONAL   A NALYSIS OF   S YNTHETIC   D ATA \nS ELECTION \nParham Rezaei 1 , Filip Kovačević 1\nA BSTRACT\nModel details.';
+  const input={...sample,header};
+  const suggest=answer({kind:'research',originalTitle:'',title:'合成数据选择:协方差匹配',
+    framing:'analysis',approach:'协方差匹配',subject:'合成数据选择',methodName:'',descriptor:'协方差匹配有助于筛选合成数据'});
+  const local=await nameNote(input,suggest,undefined,offline);
+  assert.equal(local.title,'基于协方差匹配的合成数据选择分析');
+  assert.equal(local.subtitle,'ICLR 2026：'+original.toUpperCase());
+  assert.equal(local.provider,'原文');
+  const make=(label,year='2026')=>{
+    const result=paper(label,original,'Parham Rezaei');
+    result.content.venueid.value='ICLR.cc/'+year+'/Conference';
+    return result;
+  };
+  const resolved=await nameNote(input,suggest,undefined,async url=>{
+    assert.equal(new URL(url).searchParams.get('term'),'"'+original.toUpperCase()+'"');
+    return response({notes:[make('ICLR 2025 Poster','2025'),make('ICLR 2026'),make('ICLR 2026 Oral')]});
+  });
+  assert.equal(resolved.title,local.title);
+  assert.equal(resolved.subtitle,'ICLR 2026 Oral：'+original);
+  assert.equal(resolved.provider,'OpenReview');
+  const named=setNoteName({...createDemo(),demo:false},resolved);
+  assert.equal(setNoteName(named,local).subtitle,resolved.subtitle);
+  assert.equal(setNoteName(named,{...local,subtitle:'ICLR 2027：'+local.originalTitle}).subtitle,'ICLR 2027：'+local.originalTitle);
+  assert.equal(setNoteName(named,{...local,originalTitle:title,subtitle:'ICLR 2026：'+title}).subtitle,'ICLR 2026：'+title);
+});
+
+test('publication evidence is local to the article, not an arbitrary venue mention, submission or workshop',async()=>{
+  for(const label of ['Under review as a conference paper at ICLR 2026','Accepted at ICLR 2026 Workshop',
+    'Submitted to ICML 2025','References to ICLR 2026 Oral','Not accepted at ICML 2025']){
+    const result=await nameNote({...sample,header:label+'\n'+sample.header},answer(),undefined,offline);
+    assert.equal(result.subtitle,title);
+  }
+  for(const [header,venue] of [['Published as a conference paper at\nICLR 2026','ICLR 2026'],
+    ['Accepted at ICML 2025 (Spotlight)','ICML 2025 Spotlight'],['Published in NeurIPS 2024','NeurIPS 2024']]){
+    const result=await nameNote({...sample,header:header+'\n'+sample.header},answer({originalTitle:''}),undefined,async()=>response({notes:[paper('ICLR 2021 Poster')]}));
+    assert.equal(result.subtitle,venue+'：'+title);
+  }
+  assert.equal((await nameNote({...sample,header:'No title information'},answer({kind:'research',originalTitle:''}),undefined,offline)).subtitle,'');
+  const afterAbstract=await nameNote({...sample,header:sample.header+'\nPublished as a conference paper at ICLR 2026'},answer(),undefined,offline);
+  assert.equal(afterAbstract.subtitle,title);
+});
+
+test('only the landmark work itself may use its bare name, and new names require support in the source',async()=>{
+  for(const [originalTitle,name] of [['Attention Is All You Need','Transformer'],
+    ['Deep Residual Learning for Image Recognition','ResNet'],['Decoupled Weight Decay Regularization','AdamW']]){
+    const result=await nameNote({...sample,header:originalTitle+'\nMaria Lin\nAbstract\nNew method.'},
+      answer({originalTitle,kind:'research',title:'方法：论点',methodName:''}),undefined,offline);
+    assert.equal(result.title,name);
+    assert.equal(result.subtitle,originalTitle);
+  }
+  const claim='剪去冗余层能降低推理开销';
+  const named=await nameNote(sample,answer({kind:'research',methodName:'LayerCut',descriptor:'LayerCut：'+claim}),undefined,offline);
+  assert.equal(named.title,'LayerCut · '+claim);
+  const comparison=await nameNote({...sample,header:sample.header+' We propose a test based on ResNet.'},
+    answer({kind:'research',title:'网络剪枝：计算开销',methodName:'ResNet',descriptor:claim}),undefined,offline);
+  assert.equal(comparison.title,claim);
+  await assert.rejects(nameNote(sample,answer({kind:'research',methodName:'',title:'主题：方法',descriptor:'方向:结论'}),undefined,offline),/保留原名/);
+});
 
 test('role and year require matching scholarly metadata, including legacy DBLP spellings', async () => {
   for (const venue of ['ICLR (Poster) 2021','ICLR 2021 poster','ICLR 2021 Oral','ICLR 2021']) {
@@ -22,7 +84,7 @@ test('role and year require matching scholarly metadata, including legacy DBLP s
     const result = await nameNote(sample,answer(),undefined,async url => {
       urls.push(new URL(url));return response({notes:[paper('ICLR 2021 Oral',title+' continued'),paper(venue)]});
     });
-    assert.equal(result.title,'LayerCut');
+    assert.equal(result.title,annotated);
     assert.equal(result.subtitle, 'ICLR 2021'+(venue.includes('Oral')?' Oral':/poster/i.test(venue)?' Poster':'')+'：'+title);
     assert.equal(urls.length,1);assert.equal(urls[0].searchParams.get('term'),'"'+title+'"');
     assert.doesNotMatch(decodeURIComponent(urls[0].href),/Maria|LayerCut/);
@@ -91,12 +153,12 @@ test('title metadata survives disk validation, versions and restore without chan
   const document=ensureNotebooks({...createDemo(),demo:false,subtitle:'来源：https://example.org/paper',
     library:{id:'paper',label:'catalog',group:'Methods',order:0,year:'2021',authors:'Lin'}});
   const next=setNoteName(document,await nameNote(sample,answer(),undefined,offline));
-  assert.equal(namingStatus(next),'auto');assert.equal(next.library.label,'LayerCut');
+  assert.equal(namingStatus(next),'auto');assert.equal(next.library.label,annotated);
   assert.ok(next.subtitle.includes('来源：https://example.org/paper'));
   for (const key of ['filename','revision','pages','chapters','notebooks','id']) assert.equal(document[key],next[key]);
   const loaded=storedDocumentSchema.parse(next);
   assert.equal(treeFingerprint([loaded]),treeFingerprint([document]));
-  assert.equal(organizationInput([loaded]).documents[0].title,'LayerCut');
+  assert.equal(organizationInput([loaded]).documents[0].title,annotated);
   assert.equal(namingStatus(setNoteName(loaded,'Manual')),'manual');
   const renamed=setNoteName(setNoteName(loaded,'Manual'),await nameNote(sample,answer(),undefined,offline));
   assert.equal(setNoteName(renamed,null).title,'Manual');
