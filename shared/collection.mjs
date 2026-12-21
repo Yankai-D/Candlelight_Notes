@@ -80,6 +80,21 @@ export function updateCollectionItem(collection, documentId, changes) {
   return { ...collection, items: { ...collection.items, [documentId]: item.parse({ ...collection.items[documentId], ...changes }) } };
 }
 
+// Only change the library placement. The saved tree preference and any
+// source snapshot of a standalone note must survive moves into/out of a bundle.
+export function moveCollectionItems(collection, documentIds, folderId) {
+  if (folderId !== null && !collection.folders.some(folder => folder.id === folderId)) throw new Error('目标文件夹不存在。');
+  const items = { ...collection.items };
+  let changed = false;
+  for (const id of new Set(documentIds)) {
+    if (!Object.hasOwn(items, id)) throw new Error('部分项目已不在资料库中，请重新选择。');
+    if (items[id].folderId === folderId) continue;
+    items[id] = { ...items[id], folderId };
+    changed = true;
+  }
+  return changed ? { ...collection, items } : collection;
+}
+
 export function deleteFolder(collection, id) {
   const parentId = collection.folders.find(folder => folder.id === id)?.parentId || null;
   // Dissolve just this container; never delete files, notes or descendants.

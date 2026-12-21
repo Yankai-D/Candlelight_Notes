@@ -44,11 +44,47 @@ export function validateReferences(request, result) {
     details: { contract: referenceContract(referenceSource(request)), issues } });
 }
 
+// A physical line break inside a PDF word may disappear in the model's
+// transcription. Match against a second view, but return the original span.
+// Never fold an inline hyphen, a minus sign, a number or a mathematical symbol.
+export function sourceQuoteLocator(source) {
+  const byPage = new Map(source.map(page => [page.number, { text: page.text }]));
+  function lineView(text) {
+    const offsets = [];
+    let compact = '';
+    for (const match of text.matchAll(/(?<=[A-Za-z]{2})[-\u2010\u00ad][ \t]*\r?\n[ \t]*(?=[a-z]{2})|\S/gu)) {
+      if (match[0].includes('\n')) continue;
+      const char = match[0].toLowerCase();
+      compact += char;
+      for (let i=0;i<char.length;i++) offsets.push(match.index);
+    }
+    return { compact, offsets };
+  }
+  return (quote, pages) => {
+    const needle = normalize(quote);
+    if (!needle) return '';
+    const allowed = pages.map(id => byPage.get(id)).filter(Boolean);
+    if (allowed.some(page => (page.normalized ??= normalize(page.text)).includes(needle))) return quote;
+    if (needle.length < 12) return '';
+    let found = '';
+    for (const page of allowed) {
+      const { compact, offsets } = page.view ??= lineView(page.text);
+      const start = compact.indexOf(needle);
+      if (start < 0) continue;
+      if (found || compact.indexOf(needle, start + 1) >= 0) return '';
+      const end = offsets[start + needle.length - 1];
+      found = page.text.slice(offsets[start], end + (page.text.codePointAt(end) > 0xffff ? 2 : 1));
+    }
+    return found.length <= 2000 ? found : '';
+  };
+}
+
 function quoteMatches(source, quote) {
   const needle = normalize(quote || '');
   // Short symbols and common phrases cannot disambiguate a source.
   if (needle.length < 12) return [];
-  return [...new Set(source.filter(page => normalize(page.text).includes(needle)).map(page => page.number))];
+  const locate = sourceQuoteLocator(source);
+  return [...new Set(source.filter(page => locate(quote, [page.number])).map(page => page.number))];
 }
 
 export function repairQuotedReferences(request, result) {

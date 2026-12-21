@@ -58,6 +58,17 @@ test('bare TeX in a malformed review explanation retains commands including thos
   assert.equal(repairJSONSyntax(raw.replace('\\hat','\\unknowncommand'),{reviewText:true}),null);
 });
 
+test('review formulas with bare delimiters and a surplus finding closer keep both findings and evidence intact',()=>{
+  const raw=String.raw`{"findings":[{"id":"f1","problem":"\max\{x,\tilde y\} 的 \|V\|_\infty","sourceEvidenceIds":["S1"]}},{"id":"f2","instruction":"核对定义"}]}`;
+  const fixed=repairJSONSyntax(raw,{reviewText:true});
+  assert.deepEqual(JSON.parse(fixed.raw),{findings:[
+    {id:'f1',problem:String.raw`\max\{x,\tilde y\} 的 \|V\|_\infty`,sourceEvidenceIds:['S1']},
+    {id:'f2',instruction:'核对定义'}
+  ]});
+  assert.equal(repairJSONSyntax(raw,{noteText:true}),null);
+  for(const unsafe of [raw.replace('problem','sourceQuote'),raw+' further instructions',raw.replace('findings','other')])
+    assert.equal(repairJSONSyntax(unsafe,{reviewText:true}),null);
+});
 test('only a surplus terminal invisible fence after a math failure can be removed',()=>{
   const math=String.raw`\[\left[x\right]=0.\right.`+'\n\\]';
   const raw=JSON.stringify({text:math,sourceQuote:math});

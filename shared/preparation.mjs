@@ -1,7 +1,8 @@
 import { applyResult } from './document.mjs';
 import { defaultSettings, defaultKnowledge, learnerProfile, learningSettingsSchema } from './learning.mjs';
-import { preparationInterruption } from './note-recovery.mjs';
-import { startWorkflow, workflowRequest, acceptWorkflowReport } from './workflow-review.mjs';
+import { deferredChapterMessage, preparationInterruption } from './note-recovery.mjs';
+import { startWorkflow, workflowRequest, acceptWorkflowReport, workflowFailure } from './workflow-review.mjs';
+import { verifiedIndexTitle } from './navigation-index.mjs';
 
 export function remainingChapters(document) {
   const completed = new Set(document.preparation?.completedIds || []);
@@ -72,12 +73,12 @@ export async function prepareDocument({ document, settings = defaultSettings, kn
         preparation.currentErrorIds.push(chapter.id);
         break;
       }
+      const indexEvent = reply.generation?.find(event => ['bibliography-index','contents-index'].includes(event.phase));
+      const indexTitle = indexEvent && verifiedIndexTitle(indexEvent, result, chapter);
+      if (reply.workflow?.localIndex && !indexTitle) throw workflowFailure();
       if (audit) preparation.workflow = acceptWorkflowReport(preparation.workflow, audit, reply.workflow, 'accepted');
       current = applyResult(latest, { action: 'generate', chapterId: chapter.id, revision: before.revision }, result);
-      if (reply.generation?.some(event => event.phase === 'bibliography-index')) {
-        const entry = current.chapters.find(c => c.id === chapter.id);
-        entry.title = `参考文献 · 第 ${entry.sourcePages[0]}${entry.sourcePages.length > 1 ? '–' + entry.sourcePages.at(-1) : ''} 页`;
-      }
+      if (indexTitle) current.chapters.find(c => c.id === chapter.id).title = indexTitle;
       completed.add(chapter.id);
       consecutiveFailures = 0;
       delete preparation.errors[chapter.id];
@@ -87,13 +88,17 @@ export async function prepareDocument({ document, settings = defaultSettings, kn
         try { preparation.workflow = acceptWorkflowReport(preparation.workflow, audit, error.workflow, 'blocked'); }
         catch (invalidReport) { error = invalidReport; }
       }
-      preparation.errors[chapter.id] = String(error.message || '生成失败').slice(0, 2000);
+      const deferred = audit && deferredChapterMessage(error, chapter.id);
+      preparation.errors[chapter.id] = deferred || String(error.message || '生成失败').slice(0, 2000);
       preparation.currentErrorIds.push(chapter.id);
       // Keep user edits made while an unsuccessful request was in flight.
       const latest = getLatest?.();
       if (latest && !sameNotebook(latest)) return current;
       if (latest) current = latest;
-      preparation.interruption = preparationInterruption(error, ++consecutiveFailures, chapter.id);
+      // A finite queue visits each deferred chapter once. Never count different
+      // evidence gaps as repeated service failures or silently mark them done.
+      if (deferred) consecutiveFailures = 0;
+      else preparation.interruption = preparationInterruption(error, ++consecutiveFailures, chapter.id);
     }
     current = { ...current, preparation: { ...preparation, completedIds: [...completed], errors: { ...preparation.errors } } };
     await save(current);

@@ -18,9 +18,13 @@ Author: [Yankai-D](https://github.com/Yankai-D) · [Repository](https://github.c
 
 ## 下载与使用 / Download and use
 
-[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.60)。0.1.60 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
+[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.62)。0.1.62 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
 
-[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.60). Version 0.1.60 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
+[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.62). Version 0.1.62 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
+
+在资料库打开「批量管理」，勾选项目后选择「移动到」。选择文件夹可以批量归类，选择「未分类」可以移出原文件夹。此操作只更新资料库归属，原文件在磁盘上的位置保持不变。
+
+Open bulk management in the library, select items and choose Move to. Choose a folder to group items or Uncategorized to remove their folder assignment. This changes the library organization and leaves files in place on disk.
 
 首次引导可填写学习画像和 DeepSeek 连接，也可直接跳过，之后在设置中调整。“?”、F1 和桌面帮助菜单提供分主题指南。发行包仅附三份描述性统计公开选编及完整署名，不含作者的 Key、画像、个人资料或笔记。
 
@@ -145,9 +149,9 @@ npm run package:desktop
 
 `check` uses isolated data and mock providers without reading personal keys. Tests, authored calibration cases, public selections, and versioned development experiments are retained for replay. Historical local revision IDs identify evidence sources; those private commits are not included in public Git history.
 
-[0.1.60 版本说明](docs/releases/v0.1.60.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
+[0.1.62 版本说明](docs/releases/v0.1.62.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
 
-See the [0.1.60 release notes](docs/releases/v0.1.60.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
+See the [0.1.62 release notes](docs/releases/v0.1.62.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
 
 安装包放在 Releases，不进入 Git 历史；源码快照附来源清单，发行资产附 SHA-256。自用开发历史、运行数据与临时产物不属于公开仓库。
 

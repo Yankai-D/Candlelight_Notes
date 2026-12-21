@@ -56,7 +56,7 @@ function mathEscapes(token, start, edit, validJSON, reviewText) {
       if (/^[bfnrtu]/.test(name) && (name.length === 1 || !isMathCommand(name))) continue;
       open.commands.push(match.index);
     } else if (reviewText && !validJSON && !open && slashes.length === 1 &&
-               /^[A-Za-z]{2,}$/.test(name) && isMathCommand(name)) {
+               /^(?:[A-Za-z]{2,}|[{}|])$/.test(name) && isMathCommand(name)) {
       // Review explanations may cite bare TeX without a math wrapper.
       // Only repair a known command in that prose, never a quoted source.
       edit(start+match.index,'\\','\\\\','missing-math-command-escape');
@@ -170,6 +170,14 @@ export function repairJSONSyntax(raw, { noteText = false, reviewText = false, re
           edit(at,'}','',reviewRoot ? 'premature-review-close' : 'premature-array-object-close');at++;space();
         }
         if(raw[at]===end){at++;break;}
+        // A completed finding followed by a second } and the next labelled
+        // finding is still inside the same array. Keep every finding; a
+        // missing array terminator or any other ambiguity still fails.
+        if (reviewText && !object && field === 'findings' && depth === 2 &&
+            raw.slice(valueStart,at).trimStart().startsWith('{') &&
+            /^}\s*,\s*\{\s*"id"\s*:\s*"f[1-8]"/.test(raw.slice(at))) {
+          edit(at,'}','','surplus-finding-close');at++;space();
+        }
         // Block text is scalar. An array cannot close between that scalar
         // and a following citation in the same still-open object. All later
         // keys and the real container boundaries must still parse uniquely.

@@ -19,8 +19,27 @@ const plan = (conversation, strategy = 'reframe') => JSON.stringify({
   instruction: 'Reconstruct the three labels from the original input and check distinctness before returning.',
 });
 
-test('a reviewer diagnostic cannot demand user input while internal recovery paths remain',async()=>{
-  for(const stage of ['note-review','note-review-audit','note-review-patch']){
+test('broken diagnostic responses fall back to the source task without swallowing service failures',async()=>{
+  for(const code of ['MODEL_EMPTY','MODEL_RESPONSE','OUTPUT_TRUNCATED','MODEL_HTTP','MODEL_NETWORK']){
+    const calls=[];
+    const operation=runStage({stage:'note-review',messages,initialRaw:'{}',preferLocalRecovery:true,validate,
+      complete:async(_,action)=>{
+        calls.push(action);
+        if(action==='recovery-plan')throw Object.assign(new Error('diagnostic'),{code});
+        return JSON.stringify(valid);
+      }});
+    if(['MODEL_HTTP','MODEL_NETWORK'].includes(code)){
+      await assert.rejects(operation,{code});
+      assert.deepEqual(calls,['recovery-plan']);
+    }else{
+      assert.deepEqual((await operation).value,valid);
+      assert.deepEqual(calls,['recovery-plan','note-review']);
+    }
+  }
+});
+
+test('a diagnostic cannot demand user input while internal recovery paths remain',async()=>{
+  for(const stage of ['generate','reference-repair','chapter-analysis','note-review','note-review-audit','note-review-patch']){
     const calls=[];
     const result=await runStage({stage,messages,initialRaw:'{}',preferLocalRecovery:true, validate,
       complete:async (conversation,action)=>{

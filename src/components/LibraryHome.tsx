@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, BookOpen, Check, ChevronRight, FileText, Folder, Layers3, Library, ListChecks, MoreHorizontal, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, ChevronRight, FileText, Folder, FolderInput, Layers3, Library, ListChecks, MoreHorizontal, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2 } from 'lucide-react'
 import type { BulkRemovalResult, Collection, CollectionFolder, Knowledge, LearningDocument, RemovalMode, StudyStatus } from '../types'
 import { namingCategories, namingStatus } from '../../shared/note-naming.mjs'
 import { orderLibraryDocuments } from '../../shared/library.mjs'
-import { createFolder, deleteFolder, studyStatuses, updateCollectionItem, updateFolder } from '../../shared/collection.mjs'
+import { createFolder, deleteFolder, moveCollectionItems, studyStatuses, updateCollectionItem, updateFolder } from '../../shared/collection.mjs'
 import { bundleForDocument, bundleForFolder, folderAncestors, folderOutline, folderPath, descendantFolderIds } from '../../shared/folders.mjs'
 import { bundleMaterials, defaultBundleIntent } from '../../shared/bundle-context.mjs'
 import { WorkspaceBrand, WorkspaceHeader } from './AppShell'
@@ -67,12 +67,14 @@ export function LibraryHome(props: Props) {
   const [saving, setSaving] = useState(false), [error, setError] = useState('')
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [move, setMove] = useState<{ ids: string[]; target?: string; query: string } | null>(null)
+  const [moveNotice, setMoveNotice] = useState('')
   const [batch, setBatch] = useState<{ id: string; title: string; message?: string }[] | null>(null)
   const [batchBusy, setBatchBusy] = useState(false), [batchProgress, setBatchProgress] = useState(0)
   const [batchError, setBatchError] = useState('')
   const batchLock = useRef(false), selectAll = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    setSelectedIds(new Set()); setBatch(null); setBatchError('')
+    setSelectedIds(new Set()); setBatch(null); setBatchError(''); setMove(null); setMoveNotice('')
     if (view !== 'library') setSelecting(false)
   }, [folder, status, query, view])
   const managed = documents.find(document => document.id === managedId)
@@ -124,6 +126,22 @@ export function LibraryHome(props: Props) {
   const editItem = (changes: Partial<Collection['items'][string]>) => {
     if (managed) void perform(() => onSave(updateCollectionItem(collection, managed.id, changes) as Collection))
   }
+  const destinations = move ? [{ id: '', name: '未分类', bundle: false }, ...outline.map(item => ({
+    id: item.id, name: folderPath(collection, item.id) as string, bundle: !!bundleForFolder(collection, item.id),
+  }))] : []
+  const commonFolder = move && move.ids.every(id => collection.items[id]?.folderId === collection.items[move.ids[0]]?.folderId)
+    ? collection.items[move.ids[0]]?.folderId ?? '' : undefined
+  const destination = destinations.find(item => item.id === move?.target)
+  const matchingDestinations = move ? destinations.filter(item => item.name.toLowerCase().includes(move.query.trim().toLowerCase())) : []
+  const moveCount = move && destination ? move.ids.filter(id => (collection.items[id]?.folderId ?? '') !== destination.id).length : 0
+  const moveSelected = () => {
+    if (!move || !destination || !moveCount || batchLock.current) return
+    batchLock.current = true
+    void perform(() => onSave(moveCollectionItems(collection, move.ids, destination.id || null) as Collection), () => {
+      setMove(null); exitSelection()
+      setMoveNotice(`已将 ${moveCount} 项移至「${destination.name}」`)
+    }).finally(() => { batchLock.current = false })
+  }
   return <div className={`library-home ${props.sidebarOpen ? 'sidebar-open' : ''} ${view === 'tree' ? 'tree-browser' : ''} ${view==='tree'&&treeMode==='atlas'&&atlasFoldersHidden?'atlas-folders-hidden':''}`}>
     <aside className="collection-sidebar">
       <WorkspaceBrand onHome={() => onView('library')} />
@@ -155,7 +173,13 @@ export function LibraryHome(props: Props) {
         <div className="collection-tools"><div className="collection-status-tabs" role="tablist" aria-label="学习状态">
           {(['all', ...Object.keys(studyStatuses)] as (StudyStatus | 'all')[]).map(value => <button key={value} role="tab" aria-selected={status === value} onClick={() => setStatus(value)}>{value === 'all' ? '全部' : studyStatuses[value]}<span>{value === 'all' ? folderDocuments.length : folderDocuments.filter(document => collection.items[document.id]?.status === value).length}</span></button>)}
         </div><div className="collection-list-actions"><label className="collection-search"><Search size={15} /><input aria-label="搜索学习资料" value={query} placeholder="搜索标题、作者或文件名" onChange={event => setQuery(event.target.value)} /></label><button className="secondary collection-bulk-toggle" aria-pressed={selecting} disabled={!visible.length && !selecting} onClick={() => selecting ? exitSelection() : setSelecting(true)}><ListChecks size={16} />{selecting ? '退出多选' : '批量管理'}</button></div></div>
-        {selecting && <div className="collection-bulk-toolbar" role="region" aria-label="批量管理"><label className="collection-select-all"><input ref={selectAll} type="checkbox" aria-label="全选当前列表" checked={visible.length > 0 && selected.length === visible.length} disabled={!visible.length} onChange={event => setSelectedIds(event.target.checked ? new Set(visible.map(document => document.id)) : new Set())} />全选当前列表</label><span role="status">已选 {selected.length} 项</span><button className="secondary collection-bulk-delete" disabled={!selected.length} onClick={() => { setBatch(selected.map(document => ({ id: document.id, title: document.library?.label || document.title }))); setBatchError(''); setBatchProgress(0) }}><Trash2 size={15} />删除所选</button></div>}
+        {!selecting && moveNotice && <p className="field-help collection-move-notice" role="status">{moveNotice}</p>}
+        {selecting && <div className="collection-bulk-toolbar" role="region" aria-label="批量管理">
+          <label className="collection-select-all"><input ref={selectAll} type="checkbox" aria-label="全选当前列表" checked={visible.length > 0 && selected.length === visible.length} disabled={!visible.length} onChange={event => setSelectedIds(event.target.checked ? new Set(visible.map(document => document.id)) : new Set())} />全选当前列表</label>
+          <span role="status">已选 {selected.length} 项</span>
+          <button className="secondary collection-bulk-move" disabled={!selected.length} onClick={() => { setError(''); setMoveNotice(''); setMove({ ids: selected.map(item => item.id), query: '' }) }}><FolderInput size={15} />移动到</button>
+          <button className="secondary collection-bulk-delete" disabled={!selected.length} onClick={() => { setBatch(selected.map(document => ({ id: document.id, title: document.library?.label || document.title }))); setBatchError(''); setBatchProgress(0) }}><Trash2 size={15} />删除所选</button>
+        </div>}
         <div className="collection-table-heading"><span>资料与笔记</span><span>文件夹</span><span>学习状态</span><span /></div>
         <div className="collection-list paper-library" role="list" aria-label="已添加的资料">
           {visible.map(document => <div className={`collection-row ${selecting && selectedIds.has(document.id) ? 'is-selected' : ''}`} role="listitem" key={document.id}>
@@ -170,6 +194,23 @@ export function LibraryHome(props: Props) {
       </div>}
     </main>
     {props.sidebarOpen && <button className="mobile-shade" aria-label="收起文件夹导航" onClick={props.onCloseSidebar} />}
+    {move && <Modal title="移动到" subtitle={`已选 ${move.ids.length} 项 · 仅调整资料库归属`} onClose={() => { if (!batchLock.current) setMove(null) }}>
+      <div className="collection-form batch-move-form">
+        {outline.length > 8 && <input type="search" aria-label="搜索目标文件夹" placeholder="搜索文件夹或资料包" value={move.query} disabled={saving} onChange={event => setMove({ ...move, query: event.target.value, target: undefined })} />}
+        <div className="batch-move-list" role="group" aria-label="目标文件夹">
+          {matchingDestinations.map(item =>
+            <button key={item.id} type="button" data-destination={item.id} aria-pressed={move.target === item.id} disabled={saving || item.id === commonFolder} onClick={() => { setError(''); setMove({ ...move, target: item.id }) }}>
+              {item.bundle ? <Layers3 size={16} /> : <Folder size={16} />}<span>{item.name}</span>
+              {item.id === commonFolder ? <small>当前位置</small> : move.target === item.id ? <Check size={15} /> : !item.id && <small>移出文件夹</small>}
+            </button>)}
+          {!matchingDestinations.length && <p className="field-help">没有匹配的文件夹</p>}
+          {!outline.length && commonFolder === '' && <p className="field-help">请先在左侧新建文件夹。</p>}
+        </div>
+        {destination && (destination.bundle || moveCount < move.ids.length) && <p className="field-help">{destination.bundle ? '资料包中的文件不单独编入学习树。' : ''}{moveCount < move.ids.length && `已在目标位置的 ${move.ids.length - moveCount} 项将保留原位。`}</p>}
+        {error && <p className="inline-error" role="alert">{error}</p>}
+        <div className="modal-actions"><button className="secondary" disabled={saving} onClick={() => setMove(null)}>取消</button><button className="primary" disabled={saving || !moveCount} onClick={moveSelected}>{saving ? '正在移动…' : move.target === '' ? '移出文件夹' : '确认移动'}</button></div>
+      </div>
+    </Modal>}
     {batch && <Modal title="批量删除" subtitle={`${batch.length} 项资料与笔记`} explicitCancel onClose={() => { if (!batchLock.current) setBatch(null) }}>
       <div className="collection-form batch-removal-form">
         <p className="field-help">{props.recoverableRemoval ? '仅移除记录或移入回收站都会保留磁盘文件，可在「设置 → 资料存储 → 资料备份与恢复」中找回。' : '当前使用浏览器存储，删除后无法从回收站恢复，请先导出需要保留的笔记。'}仅处理下方所选项目，文件夹与其他笔记保持不变。</p>

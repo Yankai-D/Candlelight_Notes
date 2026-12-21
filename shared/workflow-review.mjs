@@ -11,6 +11,7 @@ export const workflowRequestSchema = z.object({
 export const workflowReportSchema = z.object({
   version: z.literal(1), id: z.string().uuid(), attempt: z.number().int().positive(), chapterId: z.string().min(1).max(100),
   outcome: z.enum(['accepted', 'blocked', 'cancelled']), totalSegments: z.number().int().min(1).max(1000),
+  localIndex: z.literal(true).optional(),
   reviewedSegments: z.number().int().min(0).max(1000), reviewCalls: z.number().int().nonnegative(),
   reusedReviewStages: z.number().int().nonnegative().default(0),
   repairsUsed: z.number().int().nonnegative(), diagnoses,
@@ -45,6 +46,8 @@ export function acceptWorkflowReport(state, request, raw, outcome) {
       || state.history.some(prior => prior.id === report.id && prior.attempt === report.attempt && prior.chapterId === report.chapterId)
       || report.reviewedSegments > report.totalSegments
       || report.reviewCalls + report.reusedReviewStages < report.reviewedSegments || report.requiredReviewSegments > report.totalSegments || outcome === 'accepted' && (report.reviewedSegments < report.requiredReviewSegments || report.reviewTriggers.length > 0 && !report.reviewedSegments)
-      || outcome === 'accepted' && request.reviewPolicy === 'always' && report.reviewedSegments !== report.totalSegments) throw workflowFailure();
+      || report.localIndex && (outcome !== 'accepted' || report.totalSegments !== 1 || report.execution?.calls !== 0 ||
+        report.execution.recoveryActions || report.repairsUsed || report.reviewCalls || report.reviewedSegments || report.reusedReviewStages || report.diagnoses.length)
+      || outcome === 'accepted' && !report.localIndex && request.reviewPolicy === 'always' && report.reviewedSegments !== report.totalSegments) throw workflowFailure();
   return workflowStateSchema.parse({ ...state, repairsUsed: state.repairsUsed + report.repairsUsed, history: [...state.history, report].slice(-900) });
 }

@@ -95,6 +95,29 @@ try {
       assert.equal(await page.$('.collection-row-select'), null);
       await page.click('[aria-label="展开文件夹 期末复习"]'); await page.click('[data-folder-id="math"] .collection-folder-link');
       await page.waitForFunction(() => document.querySelector('.collection-title h1')?.textContent === '数学');
+      // A standalone note and a file can leave a bundle together. Reload
+      // before moving them back into a collapsed branch to check persistence.
+      await click('批量管理');
+      assert.equal(await page.$eval('.collection-bulk-move', b => b.disabled), true);
+      for (const title of ['待删甲', '独立复习笔记']) await page.click(`[aria-label="选择 ${title}"]`);
+      await click('移动到');
+      assert.equal(await page.$eval('[data-destination="math"]', b => b.disabled), true);
+      await page.click('[data-destination=""]');
+      await page.click('.batch-move-form .modal-actions .secondary');
+      assert.equal((await page.$$('.collection-row.is-selected')).length, 2);
+      await click('移动到'); await page.click('[data-destination=""]'); await click('移出文件夹');
+      await page.waitForSelector('.collection-move-notice');
+      await page.reload(); await page.waitForSelector('[data-folder-id=""] .collection-folder-link');
+      await page.click('[data-folder-id=""] .collection-folder-link');
+      await page.waitForFunction(() => document.querySelectorAll('.collection-row').length === 2);
+      await click('批量管理'); await page.click('[aria-label="全选当前列表"]'); await click('移动到');
+      assert.match(await page.$eval('[data-destination="math"]', b => b.textContent), /期末复习.*数学/);
+      await page.click('[data-destination="math"]'); await click('确认移动');
+      await page.waitForSelector('.collection-move-notice');
+      if (await page.$('[aria-label="展开文件夹 期末复习"]')) await page.click('[aria-label="展开文件夹 期末复习"]');
+      await page.click('[data-folder-id="math"] .collection-folder-link');
+      await page.waitForFunction(() => document.querySelectorAll('.collection-row').length === 4);
+      checks.push('bulk move and restore ' + (fileStorage ? 'files' : 'browser'));
       await page.click('[role="tab"][aria-selected="false"]'); // Imported tab is the first inactive tab.
       await page.waitForFunction(() => document.querySelectorAll('.collection-row').length === 3);
       await click('批量管理'); await page.click('[aria-label="选择 待删甲"]');

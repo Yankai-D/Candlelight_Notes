@@ -52,7 +52,7 @@ export function validateFollowup(review, previous) {
     const related = review.findings.filter(f => f.priorFindingId === resolution.findingId);
     if ((resolution.status === 'unresolved') !== (related.length > 0))
       conflicts.push({ message: 'unresolved 必须有携带 priorFindingId 的当前问题；resolved 不能同时仍要求修订同一问题。', path: ['resolutions', index], expected: {
-        prior: previous.findings.find(f => f.id === resolution.findingId), relatedFindings: related.map(({ id, priorFindingId }) => ({ id, priorFindingId })),
+        prior: { id: resolution.findingId, status: resolution.status }, relatedFindings: related.map(({ id, priorFindingId }) => ({ id, priorFindingId })),
         rule: '依据当前正文核对是状态写错还是漏了问题关联；修正该字段或对应 finding.priorFindingId，不重新审查整章。',
       } });
   }

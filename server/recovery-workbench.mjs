@@ -192,7 +192,7 @@ export const noteRecoveryPrompt = `execution-recovery-plan-v1 / recovery-workben
 仅输出一个 JSON 对象，必填 {"failureId":"照抄","strategy":"从 strategies 选","cause":"简述根因","instruction":"具体办法"}，按策略在顶层追加以下字段，勿输出正文。
 patch 追加 targetDigest（照抄 toolState.targetDigest，不能用正文内的 candidateDigest）和 operations 数组，按序原子执行 1 至 16 项。每项有 op，path 是键或数字索引数组，禁止替换根。set 例 {"op":"set","path":["findings",0,"priorFindingId"],"expected":"当前完整值","value":"新值"}。缺失对象字段用 add(path,value)，remove(path,expected)，insert(数组path,index,expected该项或末尾null,value)。局部唯一文字用 text(before,after,可选path)，损坏JSON用原文唯一片段省略path。json-escape 只加 sequences 数组，选择 toolState.stringEscapes 中确认为字面反斜杠的精确序列，validJSONPrefix=true 有歧义。注意 JSON 双写反斜杠。
 需要证据才读。inspect 追加 target 为 candidate 或 context、path，可加 start、length(1至6000)、unit(characters或items)。context 是解码消息数组，例 [0,"content","blocks",2]，按 position 取项。损坏的 candidate 是字符串，path 为 []。search 追加 target 和字面 query。不得重复无效读取。复查时对照 obligations，逐项核实旧编号的状态与关联，不能凭编号推断是否解决。
-仅需完整重写时选 repair（修正）或 reframe（重推），partition 分单元处理，stop 仅在缺少必要外部输入或无法处理时使用。以上四种不追加字段。`;
+仅需完整重写时选 repair（修正）或 reframe（重推），partition 分单元处理。自行检查 context 和 candidate 定位所需段落、依据与原因，不向用户索取。仅当没有能带来新证据或进展的操作时建议 stop。以上四种不追加字段。`;
 
 export const workbenchPrompt = `恢复工作区 recovery-workbench-v1：修复无需总是重写整个结果。优先定位并修补有证据支持的字段；不要改动正确内容。你的操作仅作用于当前返回值，不能编辑软件、源资料、原任务或验收规则。每个候选都将交给同一个真实校验器试验；失败会带回新的诊断，继续据此修正，不能声称未经执行的修复已通过。
 repair/reframe 会重新调用原步骤并返回完整内容，不是执行你的文字补丁说明。若判断只需改标点、转义或字段，请选择 patch 并提交可执行 operations；只有确实需要重新推导内容时才选择完整重写。

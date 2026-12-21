@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDemo } from '../src/demo.ts';
 import { buildMessages, runModel, validateResult } from '../server/harness.mjs';
-import { buildNoteReview, normalizeReviewProtocol, validateNoteReview } from '../server/note-review.mjs';
+import { buildNoteReview, normalizeReviewProtocol, validateNoteReview, noteReviewTriggers } from '../server/note-review.mjs';
 import { reviewEvidence, applyReviewEvidenceRepair } from '../server/review-evidence.mjs';
 import { applyReviewAudit, buildReviewAudit } from '../server/note-review-audit.mjs';
-import { stageExchange } from '../server/evidence-exchange.mjs';
+import { stageExchange, compactReviewContext } from '../server/evidence-exchange.mjs';
+import { sourceQuoteLocator } from '../server/source-references.mjs';
 import { startWorkflow, workflowRequest } from '../shared/workflow-review.mjs';
 import { preparationErrors } from '../shared/note-recovery.mjs';
 import { prepareDocument } from '../shared/preparation.mjs';
@@ -35,6 +36,88 @@ function findingReview(context, revise = true) {
 }
 const response = value => new Response(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(value) } }] }));
 const config = { baseUrl: 'https://api.deepseek.com', model: 'test-only', apiKey: 'test-only' };
+
+test('physical PDF word breaks recover the original span only in an unambiguous cited source',()=>{
+  const quote='the gradient accumulated in the network';
+  const original='the gradient accu-\r\nmulated in the net- \n work';
+  const locate=sourceQuoteLocator([{number:4,text:'Start. '+original+'.'},{number:5,text:original},
+    {number:6,text:'the gradient accumulated in the net-work'}]);
+  assert.equal(locate(quote,[4]),original);
+  assert.equal(locate(quote,[5,4]),'');
+  assert.equal(locate(quote,[6]),'');
+  assert.equal(locate('the gradient accumulated outside the network',[4]),'');
+  assert.equal(locate('network',[4]),'');
+  assert.equal(sourceQuoteLocator([{number:1,text:'The expression is 150-\n100'}])('The expression is 150100',[1]),'');
+  const {request,raw}=fixture();
+  request.document.pages[0].text=original;
+  raw.blocks[0].sourceQuote=quote;
+  const bound=validateResult(request,raw);
+  assert.equal(bound.blocks[0].sourceQuote,original);
+  assert.deepEqual(noteReviewTriggers(request,bound,raw),[]);
+  request.workflow.priorDiagnoses=['UNSUPPORTED_CLAIM'];
+  assert.deepEqual(noteReviewTriggers(request,bound,raw),['ANALYSIS_RISK']);
+  raw.blocks[0].sourceQuote='a claim not made by the paper';
+  assert.deepEqual(noteReviewTriggers(request,validateResult(request,raw),raw),['SOURCE_QUOTE_MISMATCH']);
+});
+
+test('a missing-anchor review can restore references without extra calls or guessing unavailable excerpts',async()=>{
+  const {request,raw}=fixture();
+  request.document.pages[0].text=sourceText.repeat(8);
+  request.workflow.reviewPolicy='on-anomaly';
+  let calls=0;
+  const candidate={blocks:raw.blocks.map(({text,type})=>({text,type}))};
+  const result=JSON.parse(await runModel(config,buildMessages(request),undefined,async(_,options)=>{
+    const {messages}=JSON.parse(options.body),ctx=JSON.parse(messages[1].content);
+    if (++calls===1) return response(candidate);
+    assert.equal(calls,2);
+    assert.ok(ctx.reviewTriggers.includes('NO_SOURCE_ANCHORS'));
+    assert.match(messages[0].content,/anchors/);
+    return response({...findingReview(ctx,false),anchors:[
+      {index:0,sourceEvidenceIds:[ctx.source[0].excerpts[0].id]},
+      {index:1,sourceEvidenceIds:['S9999']},
+    ]});
+  }));
+  assert.equal(calls,2);
+  assert.deepEqual(result.blocks[0].sourcePages,[31]);
+  assert.ok(request.document.pages[0].text.includes(result.blocks[0].sourceQuote) && result.blocks[0].sourceQuote.length);
+  assert.deepEqual(result.blocks[1].sourcePages,[]);
+  assert.deepEqual(result.blocks.map(b=>b.text),candidate.blocks.map(b=>b.text));
+});
+
+test('compact review omits exact repetitions only; writing samples and changed evidence survive where needed',()=>{
+  const text='A sentence with an exact quote. '.repeat(30), prior='Earlier draft. '.repeat(30);
+  const context={learning:{writingTemplate:{sample:'style sample',organization:'keep'}},
+    blocks:[{index:5,text}],source:[{excerpts:[{id:'S1',text}]}],
+    settledIssues:[{id:'issue-1',problem:'p',instruction:'i',status:'open'}],
+    review:{findings:[{id:'f1',issueId:'issue-1',target:{index:5},sourceQuote:text,sourceEvidenceIds:['S1'],noteQuote:prior,problem:'p',instruction:'i'}]}};
+  const projected=compactReviewContext(structuredClone(context),'note-review-audit');
+  assert.equal(projected.review.findings[0].noteQuote,prior);
+  assert.equal(projected.review.findings[0].sourceQuote,undefined);
+  assert.equal(projected.source[0].excerpts[0].text,text);
+  assert.equal(projected.settledIssues[0].findingId,'f1');
+  assert.deepEqual(projected.learning.writingTemplate,{organization:'keep'});
+  context.review.verifyEvidence=['f1'];
+  assert.equal(compactReviewContext(structuredClone(context),'note-review-audit').review.findings[0].sourceQuote,text);
+  assert.equal(compactReviewContext(structuredClone(context),'note-review-patch').learning.writingTemplate.sample,'style sample');
+});
+
+test('review annotations retain instructions, reject conflicting evidence and never override the verdict',()=>{
+  const {request,candidate}=fixture(),exchange=stageExchange(buildNoteReview(request,candidate),'note-review');
+  const context=JSON.parse(exchange.messages[1].content), draft=findingReview(context);
+  const f=draft.findings[0];
+  f.sourceEvidenceIdsNote=f.sourceEvidenceIds.join(', ');
+  f.instructionNote='只修改原段。';
+  draft.summary_note='';
+  const normalize=()=>normalizeReviewProtocol(request,exchange.restore(JSON.stringify(draft))).value;
+  const accepted=validateNoteReview(request,candidate,normalize());
+  assert.equal(accepted.verdict,'revise');
+  assert.match(accepted.findings[0].instruction,/只修改原段/);
+  f.sourceEvidenceIdsNote='S999';
+  assert.throws(()=>validateNoteReview(request,candidate,normalize()));
+  delete f.sourceEvidenceIdsNote;
+  draft.summary_note='另有未解决的事实问题';
+  assert.throws(()=>validateNoteReview(request,candidate,normalize()));
+});
 
 test('a contradictory follow-up is decided by the reviewer, not accepted or reconstructed by a planner',async()=>{
   const {request,raw}=fixture();

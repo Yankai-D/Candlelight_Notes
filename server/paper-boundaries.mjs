@@ -1,9 +1,12 @@
+import { navigationIndex } from '../shared/navigation-index.mjs';
+
 // Bookmarks are page-level. A single page can contain the last paragraph,
 // acknowledgements and the start of a bibliography spanning several chunks.
 // Scope the evidence, never remove a PDF page or change a stored chapter ID.
 const fold = text => text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
 const referenceHeading = line => /^(?:references|bibliography|workscited|参考文献|參考文獻)[:：]?$/u.test(fold(line.replace(/^\s*\d+\.?\s+/, '')));
-const appendix = line => /^(?:appendi(?:x|ces)(?:[a-z]|\d+)?|supplementary(?:material|information)|附录[a-z\d]?)[:：]?$/u.test(fold(line)) ||
+const contentsHeading = line => /^(?:(?:appendix|appendices)?(?:tableof)?contents|(?:附录|附錄)?(?:目录|目錄))[:：]?$/u.test(fold(line));
+const appendix = line => contentsHeading(line) || /^(?:appendi(?:x|ces)(?:[a-z]|\d+)?|supplementary(?:material|information)|附录[a-z\d]?)[:：]?$/u.test(fold(line)) ||
   /^(?:Appendix|APPENDIX|附录)\s*[A-Z\d]+[.:：\s]/u.test(line.trim());
 
 function headingOffset(text, title) {
@@ -28,7 +31,7 @@ export function sectionAnchor(text, title) {
 }
 
 const continued = title => title.replace(/\s*·\s*续\s*\d+$/u, '').trim();
-const indexTitle = title => /^参考文献 · 第 \d+(?:–\d+)? 页$/u.test(title);
+const indexTitle = title => /^参考文献(?:与(?:附录)?目录| · 第 [\d、–]+ 页)$/u.test(title);
 const runningHeader = text => text.split('\n').every(line =>
   /^(?:\d{1,4}|published as a conference paper at .{1,70}|arxiv:\s*\d{4}\.\d+.*)?$/iu.test(line.trim()));
 function bibliographic(text, continuing = false) {
@@ -43,12 +46,28 @@ function firstLine(text, test) {
   return -1;
 }
 
+// A chapter boundary can include the next section's contents page and
+// just its running header. Require evidence on *every* line before treating
+// the page as navigation. A title alone must never suppress real prose.
+function contentsPage(text, priorLabel) {
+  const lines = text.split('\n').map(line => line.trim()).filter(line => !runningHeader(line));
+  let label = priorLabel;
+  const hasHeading = lines.length && contentsHeading(lines[0]);
+  if (hasHeading) {
+    label = /^(?:append|附)/u.test(fold(lines.shift())) ? '附录目录' : '目录';
+  }
+  if (!label || lines.length < 2) return;
+  const rows = lines.every(line => line.length <= 440 && /(?:\s|[.·…])\d{1,4}$/u.test(line) &&
+    ((hasHeading && /^(?:[A-Z]|\d+)(?:\.\d+)*[.:、]?\s+\S/iu.test(line)) || /(?:[.·…]\s*){3,}/u.test(line)));
+  if (rows) return label;
+}
+
 export function paperSource(request, chapter, selected) {
   const ordinary = { pages: selected };
   if (request.action !== 'generate' || request.composition || request.segment || request.scope !== 'chapter' ||
       request.learning.writingTemplate && request.learning.writingTemplate.layout !== 'narrative' ||
       request.learning.mode !== 'adaptive' || request.learning.template === 'guided-v1' ||
-      /参考文献|书目|致谢|作者贡献|逐字|逐页|references\b|bibliograph|acknowledg|author contributions/iu.test(
+      /参考文献|书目|致谢|作者贡献|逐字|逐页|目录|目錄|references\b|bibliograph|acknowledg|author contributions|table of contents|appendix contents/iu.test(
         [request.document.intent, request.learning.regenerationFeedback, request.instruction].join('\n'))) return ordinary;
   const { chapters, pages } = request.document;
   const base = continued(chapter.title);
@@ -60,7 +79,8 @@ export function paperSource(request, chapter, selected) {
   while (start > 0 && ((continued(chapters[start].title) !== chapters[start].title &&
     continued(chapters[start-1].title) === base) || (pageRange(chapters[start].title) && pageRange(chapters[start-1].title)))) start--;
   const lower = chapters[start].sourcePages[0], upper = selected.at(-1)?.number;
-  let inList = false, found = false;
+  let inList = false, contentsLabel;
+  const references = [], contents = [];
   const relevant = new Map(selected.map(page => [page.number, page]));
   const kept = [];
   for (const [position,page] of pages.entries()) {
@@ -83,17 +103,24 @@ export function paperSource(request, chapter, selected) {
         const front = firstLine(before, line => /^(?:acknowledg[e]?ments?|authorcontributions|致谢|作者贡献)[:：]?$/u.test(fold(line)));
         const prefix = front >= 0 ? before.slice(0, front) : before;
         text = [runningHeader(prefix) ? '' : prefix, end < 0 ? '' : tail.slice(end)].filter(Boolean).join('\n');
-        if (relevant.has(page.number)) found = true;
+        if (relevant.has(page.number)) references.push(page.number);
       } else inList = false;
     }
-    if (relevant.has(page.number) && text.trim()) kept.push(text === scoped.text ? scoped : { ...scoped, text });
+    if (!relevant.has(page.number) || !text.trim()) continue;
+    const label = contentsPage(text, contents.at(-1) === page.number - 1 ? contentsLabel : undefined);
+    if (label) {
+      contents.push(page.number);
+      contentsLabel = label;
+      inList = false;
+      continue;
+    }
+    if (page.number === upper && (references.length || contents.length) && runningHeader(text)) continue;
+    kept.push(text === scoped.text ? scoped : { ...scoped, text });
   }
-  if (!found) return ordinary;
+  if (!references.length && !contents.length) return ordinary;
   if (kept.length) return { pages: kept, trimmed: true };
   // No academic claims or summaries can be inferred from names alone.
   // Preserve navigation with an exact, locally produced page pointer.
-  const numbers = selected.map(p => p.number);
-  const range = numbers.length === 1 ? numbers[0] : `${numbers[0]}–${numbers.at(-1)}`;
-  return { pages: selected, index: { blocks: [{ type: 'paragraph', sourcePages: numbers, sourceQuote: '',
-    text: `参考文献见原文第 ${range} 页。` }], summary: '参考文献原文索引' } };
+  const navigation = { phase: references.length ? 'bibliography-index' : 'contents-index', pages: references, contents, contentsLabel };
+  return { pages: selected, index: navigationIndex(navigation), navigation };
 }

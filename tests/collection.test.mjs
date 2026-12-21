@@ -1,12 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileCollection, createFolder, updateCollectionItem, deleteFolder } from '../shared/collection.mjs';
+import { reconcileCollection, createFolder, moveCollectionItems, updateCollectionItem, deleteFolder } from '../shared/collection.mjs';
 import { organizationInput, treeFingerprint, treeBranches, treeDomains, validateTree } from '../shared/study-tree.mjs';
 import { organizationMessages, organizeTree } from '../server/organization-harness.mjs';
 import { classificationInput, decodeClassification } from '../server/organization-protocol.mjs';
 import { defaultKnowledge, learnerProfile, addReadMaterial, materialFromDocument } from '../shared/learning.mjs';
 import { buildMessages } from '../server/harness.mjs';
 import { createDemo } from '../src/demo.ts';
+
+test('bulk placement changes only selected folders atomically, including bundle and unclassified moves', () => {
+  const original = { version: 1, folders: [{ id: 'math', name: '数学', kind: 'bundle' }], items: {
+    a: { folderId: null, status: 'completed', inTree: true },
+    b: { folderId: 'math', status: 'studying', inTree: false },
+    c: { folderId: null, status: 'imported', inTree: true },
+  } };
+  const grouped = moveCollectionItems(original, ['a', 'b', 'a'], 'math');
+  assert.deepEqual(grouped.items.a, { ...original.items.a, folderId: 'math' });
+  assert.equal(grouped.items.b, original.items.b);
+  assert.equal(grouped.items.c, original.items.c);
+  assert.equal(moveCollectionItems(grouped, ['a', 'b'], 'math'), grouped);
+  const removed = moveCollectionItems(grouped, ['a', 'b'], null);
+  assert.deepEqual(removed.items.a, original.items.a);
+  assert.deepEqual(removed.items.b, { ...original.items.b, folderId: null });
+  assert.throws(() => moveCollectionItems(original, ['a', 'gone'], 'math'), /重新选择/);
+  assert.throws(() => moveCollectionItems(original, ['a'], 'gone'), /目标文件夹/);
+  assert.equal(original.items.a.folderId, null);
+});
 
 const paper = (id, title = id) => ({ ...createDemo(), id, title, filename: title + '.pdf', demo: false, revision: 0 });
 const docs = [paper('adam', 'Adam'), paper('batch', 'Batch Normalization'), paper('wk10', 'wk10')];

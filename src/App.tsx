@@ -49,7 +49,7 @@ import { defaultLearningIntent, normalizeLearningIntent } from '../shared/learni
 import { commitNotebook, ensureNotebooks, selectNotebook, reviseNotebook, restoreNotebookVersion, notebookSettings, notebookLabel, notebookKey, notebookStatus } from '../shared/notebooks.mjs'
 import { prepareDocument, remainingChapters } from '../shared/preparation.mjs'
 import { nameResultSchema, namingSample, namingStatus, originalName, setNoteName } from '../shared/note-naming.mjs'
-import { preparationErrors } from '../shared/note-recovery.mjs'
+import { deferredSummary, preparationErrors } from '../shared/note-recovery.mjs'
 import { localFetch, readLocalJSON } from '../shared/local-api.mjs'
 import { applyBundlePlan, bundlePlanRequest, bundleMaterials, captureBundleContext, contextForMaterial, createBundleNote } from '../shared/bundle-context.mjs'
 import { repairFormulaDocument } from '../shared/formula-layout.mjs'
@@ -810,7 +810,8 @@ export default function App() {
           return api('/api/edit', request, requestSignal, session.observe)
         },
       })
-      outcome = result.preparation.status === 'complete' ? 'complete' : 'failed'
+      const held = deferredSummary(result.preparation, result.chapters.length)
+      outcome = result.preparation.status === 'complete' ? 'complete' : held ? 'partial' : 'failed'
       session.chapter({ title: result.title, done: result.preparation.completedIds.length, total: result.chapters.length })
       if (result.preparation.status === 'complete') {
         // Naming is optional and begins only after the final notebook write.
@@ -824,7 +825,7 @@ export default function App() {
           }
         } else notify('全文笔记已就绪。之后的追问与修改会留在这份笔记里。')
       }
-      else if (!signal.aborted) notify(result.preparation.interruption?.message || (result.preparation.completedIds.length ? '已保存完成章节，未完成部分可继续生成。' : '尚未生成完成章节，请查看本次停止原因。'))
+      else if (!signal.aborted) notify(held || result.preparation.interruption?.message || (result.preparation.completedIds.length ? '已保存完成章节，未完成部分可继续生成。' : '尚未生成完成章节，请查看本次停止原因。'))
     } catch (e) { if ((e as Error).name !== 'AbortError') setError(`${(e as Error).message} 已完成章节已保留。`) }
     finally { session.finish(signal.aborted && outcome !== 'complete' ? 'paused' : outcome); setBusy(''); setPreparing(false); preparationJob.current = false; abort.current = null }
   }
@@ -934,7 +935,7 @@ export default function App() {
         onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) interruptChapterNavigation() }}>
         {(emptyCount > 0 || preparing) && <div className="preparation-banner" role="status">
           <div className="preparation-heading"><span>{preparing ? <LoaderCircle className="spin" size={18} /> : <Sprout size={20} />} 生成{notebookLabel(doc)}笔记</span><small>{doc.chapters.length - emptyCount} / {doc.chapters.length} 章</small></div>
-          <p>{preparing ? busy : doc.preparation?.interruption?.message || (doc.preparation ? '这份笔记尚未生成完。继续时只处理未完成章节。' : doc.readingPolicy === 'manual' ? '原件已保存。这份资料不会自动生成笔记；可在此开始，也可以只作为联合资料包的来源。' : '首次选择时生成全文，逐章保存。之后切换直接打开已保存的笔记。')}</p>
+          <p>{preparing ? busy : deferredSummary(doc.preparation, doc.chapters.length) || doc.preparation?.interruption?.message || (doc.preparation ? '这份笔记尚未生成完。继续时只处理未完成章节。' : doc.readingPolicy === 'manual' ? '原件已保存。这份资料不会自动生成笔记；可在此开始，也可以只作为联合资料包的来源。' : '首次选择时生成全文，逐章保存。之后切换直接打开已保存的笔记。')}</p>
           <progress aria-label="全文整理进度" max={doc.chapters.length} value={doc.chapters.length - emptyCount} />
           {!preparing && <button className="secondary" disabled={!!busy} onClick={() => void generateRemaining()}>{config.configured ? doc.preparation ? '继续未完成部分' : '生成这份笔记' : '连接模型，生成笔记'}</button>}
           {!preparing && generationErrors.current.length > 0 && <details className="current-generation-errors"><summary>本轮 {generationErrors.current.length} 个问题 · 查看原因</summary>{generationErrors.current.map(([id, message]) => <p key={id}><b>{id === '__plan' ? '整理规划' : id === '__template' ? '模板选择' : doc.chapters.find(c => c.id === id)?.title}</b> · {message}</p>)}</details>}

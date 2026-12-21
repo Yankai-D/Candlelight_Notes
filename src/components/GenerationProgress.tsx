@@ -18,7 +18,7 @@ export function GenerationProgress({ value }: { value: GenerationProgressValue }
   const seconds = Math.max(0, Math.floor(((value.state === 'running' ? now : value.updatedAt) - value.startedAt) / 1000))
   const elapsed = seconds >= 60 ? `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒` : `${seconds} 秒`
   const status = value.state === 'running' ? value.unavailable ? '进度暂不可用，生成仍在继续' : generationStageLabel(value.stage)
-    : value.state === 'complete' ? '本次处理完成' : value.state === 'paused' ? '本次已暂停' : '本次已停止'
+    : value.state === 'complete' ? '本次处理完成' : value.state === 'partial' ? '已处理到末章，部分章节未写入' : value.state === 'paused' ? '本次已暂停' : '本次已停止'
   const unknown = Math.max(0, value.requests - value.reportedCalls)
   const diagnoses = value.stages.find(row => row.stage === 'recovery-plan')?.requests || 0
   const revisions = value.stages.find(row => row.stage === 'note-review-patch')?.requests || 0

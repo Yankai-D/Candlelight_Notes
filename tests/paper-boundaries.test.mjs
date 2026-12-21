@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildMessages, quotesOnlyFromNotes, runModel, validateResult } from '../server/harness.mjs';
-import { executionIssue, runStage } from '../server/execution.mjs';
+import { executionIssue, executionScope, runStage } from '../server/execution.mjs';
 import { prepareDocument } from '../shared/preparation.mjs';
 import { startWorkflow, workflowRequest, acceptWorkflowReport } from '../shared/workflow-review.mjs';
+import { deferredSummary, noteFailureMetadata } from '../shared/note-recovery.mjs';
+import { readLocalJSON } from '../shared/local-api.mjs';
 
 const config = { baseUrl:'https://api.deepseek.com', apiKey:'mock', model:'test' };
 const conclusion = 'The control group held steady. The difference declined.';
@@ -122,6 +124,172 @@ test('a running header is not content when a bibliography starts on a fresh page
   const result=await run(r,()=>assert.fail('a header must not produce a second summary'));
   assert.deepEqual(result.actions,[]);
   assert.deepEqual(result.result.blocks[0].sourcePages,[10,11,12,13,14]);
+});
+
+function bibliographyAndContents() {
+  const r = input();
+  const header = 'Published as a conference paper at ICLR 2026\n';
+  const prefix = 'The preceding section ends here.\n';
+  r.document.pages = [prefix + 'R EFERENCES\n[1] One, 2021.\n[2] Two, 2022.', names, names, names,
+    header + 'A PPENDIX   C ONTENTS\nA   Further results   15\nB.1   Setup   . . . .   16\n14',
+    header + 'A   F URTHER RESULTS\nThe appendix starts here.'].map((text,i)=>({number:10+i,text}));
+  const [first, second] = r.document.chapters;
+  Object.assign(first,{title:'REFERENCES',sourcePages:[10,11,12,13,14,15],
+    sourceSpan:{start:prefix.length,end:header.length,firstLength:r.document.pages[0].text.length,lastLength:r.document.pages[5].text.length}});
+  Object.assign(second,{title:'Further results',sourcePages:[15]});
+  r.document.chapters.pop();
+  r.workflow.totalChapters=2;
+  return r;
+}
+
+test('a bibliography followed by appendix contents and a clipped header becomes two verified local links',async()=>{
+  for (const reviewPolicy of ['on-anomaly','always']) {
+    const r=bibliographyAndContents(), seen=[];
+    const document={...r.document,id:'paper',revision:0};
+    const saved=await prepareDocument({document,settings:r.learning,reviewPolicy,save:async()=>{},
+      request:async (doc,id,learning,k,s,workflow)=>{
+        seen.push(id);
+        const reply = await run({...r,document:doc,chapterId:id,workflow},(action,body)=>{
+          assert.equal(id,'sec1');
+          if(action==='review') return {candidateDigest:body.binding.candidateDigest,verdict:'accept',findings:[],summary:'OK'};
+          assert.match(body.source[0].text,/appendix starts here/);
+          return {blocks:[{type:'paragraph',text:'附录正文。',sourcePages:[15],sourceQuote:'The appendix starts here.'}]};
+        });
+        if(id==='sec0') {
+          assert.deepEqual(reply.actions,[]);
+          assert.deepEqual(reply.result.blocks.map(b=>b.sourcePages),[[10,11,12,13],[14]]);
+          assert.equal(reply.workflow.localIndex,true);
+          assert.equal(reply.workflow.reviewCalls,0);
+        }
+        return reply;
+      }});
+    assert.deepEqual(seen,['sec0','sec1']);
+    assert.equal(saved.preparation.status,'complete');
+    assert.equal(saved.chapters[0].title,'参考文献与附录目录');
+    assert.deepEqual(saved.chapters[0].sourcePages,document.chapters[0].sourcePages);
+    assert.deepEqual(saved.pages,document.pages);
+  }
+});
+
+test('headings, mixed substantive text and explicit requests do not silently lose content',async()=>{
+  const r=bibliographyAndContents();
+  r.document.intent='请逐条梳理附录目录';
+  assert.equal(context(buildMessages(r)).source.length,6);
+  r.document.intent='看懂这篇文章';
+  r.document.pages[4].text+='\nThe comparison shows a genuine effect.';
+  assert.match(context(buildMessages(r)).source[0].text,/genuine effect/);
+  r.document.pages[4].text='Contents\nAn actual paragraph, not an index.';
+  assert.match(context(buildMessages(r)).source[0].text,/actual paragraph/);
+});
+
+test('a short but correctly cited draft can be blocked, re-grounded and accepted without a continuation or quote mismatch',async()=>{
+  const r=input();
+  r.document.pages[0].text='7 Conclusions\n'+conclusion.repeat(32);
+  r.document.chapters[0].sourcePages=[10];
+  let rewritten;
+  const result=await run(r,(action,body,n)=>{
+    if(action==='generate')return paragraph(conclusion,'结论。');
+    if(action==='reground'){
+      rewritten=body;
+      return paragraph(conclusion);
+    }
+    return {candidateDigest:body.binding.candidateDigest,verdict:n===2?'blocked':'accept',findings:[],summary:'Verify the control group.'};
+  });
+  assert.deepEqual(result.actions,['generate','review','reground','review']);
+  assert.match(rewritten.evidenceGap,/control group/);
+  assert.equal(rewritten.chapters[0].currentNotes,undefined);
+  assert.ok(rewritten.source[0].text.includes(conclusion));
+  assert.deepEqual(result.workflow.reviewTriggers,['SHORT_RESPONSE']);
+  assert.equal(result.workflow.repairsUsed,1);
+  assert.equal(result.result.blocks[0].text,'对照组保持稳定，差距缩小。');
+});
+
+test('two stalled evidence checks are isolated over HTTP, preserve notes and do not prevent saving the last chapter',async()=>{
+  const r=input(), seen=[], calls=[];
+  const document={...r.document,id:'test',revision:0};
+  document.pages=document.chapters.map((c,i)=>{
+    c.title='Part '+i;c.sourcePages=[10+i];
+    return {number:10+i,text:conclusion};
+  });
+  document.chapters[0].content={type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'保留这句'}]}]};
+  const saved=await prepareDocument({document,settings:r.learning,reviewPolicy:'always',save:async()=>{},
+    request:async(doc,id,learning,k,s,workflow)=>{
+      seen.push(id);
+      try {
+        return await run({...r,document:doc,chapterId:id,workflow},(action,body)=>{
+          calls.push(action);
+          if(action==='review') return {candidateDigest:body.binding.candidateDigest,verdict:id==='sec2'?'accept':'blocked',findings:[],summary:'Please ask the reader for evidence.'};
+          return {blocks:[{type:'paragraph',text:action==='generate'?'有变化。':'差距缩小。',sourcePages:[body.source[0].number],sourceQuote:conclusion}]};
+        });
+      } catch(error) {
+        const payload={error:error.message,...noteFailureMetadata(error)};
+        assert.equal(payload.recovery.stopRun,false);
+        assert.doesNotMatch(JSON.stringify(payload),/Please ask/);
+        return readLocalJSON(Response.json(payload,{status:400}));
+      }
+    }});
+  assert.deepEqual(seen,['sec0','sec1','sec2']);
+  assert.equal(calls.length,10);
+  assert.equal(saved.preparation.status,'partial');
+  assert.equal(saved.preparation.interruption,undefined);
+  assert.deepEqual(saved.preparation.completedIds,['sec2']);
+  assert.deepEqual(saved.chapters.slice(0,2),document.chapters.slice(0,2));
+  assert.deepEqual(saved.preparation.workflow.history.map(h=>h.outcome),['blocked','blocked','accepted']);
+  assert.match(deferredSummary(saved.preparation,3),/全部 3 章.*2 章未通过核实/);
+  assert.doesNotMatch(JSON.stringify(saved.preparation.errors),/用户|补充|继续时|请|停止/);
+});
+
+test('account exhaustion and explicit limits stop the run even when the failure happens during review',async()=>{
+  for(const budget of [false,true]){
+    const r=input(),seen=[];
+    const saved=await prepareDocument({document:{...r.document,id:'paper',revision:0},settings:r.learning,reviewPolicy:'always',save:async()=>{},
+      request:async(doc,id,learning,k,s,workflow)=>{
+        seen.push(id);
+        let count=0;
+        try {
+          await executionScope({limits:budget ? {calls:1} : undefined},()=>runModel(config,buildMessages({...r,chapterId:id,workflow}),undefined,async()=>{
+            if(++count===1)return response(paragraph(conclusion));
+            return new Response(null,{status:402});
+          },{action:'generate'}));
+        } catch(error) {
+          return readLocalJSON(Response.json({error:error.message,...noteFailureMetadata(error)},{status:400}));
+        }
+      }});
+    assert.deepEqual(seen,['sec0']);
+    assert.equal(saved.preparation.interruption?.code,budget?'EXECUTION_LIMIT':'MODEL_HTTP');
+    assert.equal(deferredSummary(saved.preparation,3),undefined);
+    if(!budget)assert.match(saved.preparation.interruption.message,/余额不足/);
+  }
+});
+
+test('truncated reviews receive one concise recheck under the original token limit and must still pass',async()=>{
+  const r=input(), sent=[];
+  r.workflow.reviewPolicy='always';
+  const raw=await runModel(config,buildMessages(r),undefined,async(_,options)=>{
+    const req=JSON.parse(options.body);
+    sent.push(req);
+    if(sent.length===1)return response(paragraph(conclusion));
+    if(sent.length===2)return Response.json({choices:[{finish_reason:'length',message:{content:'{"verdict":"accept"'}}]});
+    return response({candidateDigest:context(req.messages).binding.candidateDigest,verdict:'accept',findings:[],summary:'OK'});
+  },{action:'generate'});
+  assert.equal(sent.length,3);
+  assert.equal(sent[1].max_tokens,sent[2].max_tokens);
+  assert.match(sent[2].messages.at(-1).content,/精简说明/);
+  assert.equal(JSON.parse(raw).blocks[0].text,paragraph(conclusion).blocks[0].text);
+});
+
+test('an unverified report cannot turn model prose into a local index or suppress a critical failure',async()=>{
+  const r=bibliographyAndContents();
+  const document={...r.document,id:'paper',revision:0};
+  const saved=await prepareDocument({document,settings:r.learning,reviewPolicy:'always',save:async()=>{},
+    request:async (doc,id,learning,k,s,workflow)=>{
+      const reply=await run({...r,document:doc,chapterId:id,workflow},()=>assert.fail());
+      reply.result.blocks[0].text='伪造的正文。';
+      return reply;
+    }});
+  assert.equal(saved.preparation.interruption.code,'WORKFLOW_REVIEW_FAILED');
+  assert.deepEqual(saved.chapters,document.chapters);
+  assert.equal(noteFailureMetadata({code:'WORKFLOW_REVIEW_FAILED',recovery:{reason:'missing-evidence'}}).recovery.stopRun,true);
 });
 
 test('copied cross-chapter prose is removed from a scoped rewrite and never accepted as evidence',async()=>{

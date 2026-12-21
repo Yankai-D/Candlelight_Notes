@@ -42,10 +42,54 @@ export function evidenceExchange(messages, enabled = true) {
       return { ...message, content: JSON.stringify(value) };
     }),
     restore(raw) {
-      try { return JSON.stringify(refs(JSON.parse(raw), reverseSource, reverseNote)); }
+      try {
+        const parsed = JSON.parse(raw);
+        // Discard an annotation only when it repeats the exact same local
+        // evidence list in the same order. Conflicts go to strict validation.
+        if (Array.isArray(parsed?.findings)) for (const f of parsed.findings) {
+          if (typeof f?.sourceEvidenceIdsNote !== 'string' || !Array.isArray(f.sourceEvidenceIds)) continue;
+          const ids = f.sourceEvidenceIdsNote.trim().split(/\s*[,，、]\s*/);
+          if (ids.length === f.sourceEvidenceIds.length && ids.every((id,i) => reverseSource.has(id) && id === f.sourceEvidenceIds[i]))
+            delete f.sourceEvidenceIdsNote;
+        }
+        return JSON.stringify(refs(parsed, reverseSource, reverseNote));
+      }
       catch { return raw; } // Malformed JSON belongs to the recovery workbench.
     },
   };
+}
+
+// Only the provider copy is projected. The checkpoint, patch permissions and
+// digest still bind the full inputs. Keep historical quotes if the underlying
+// text has changed or is outside the current evidence window.
+export function compactReviewContext(context, stage) {
+  if (stage !== 'note-review-patch' && context.learning?.writingTemplate)
+    delete context.learning.writingTemplate.sample;
+  const excerpts = new Map((context.source || []).flatMap(p => (p.excerpts || []).map(e => [e.id, e.text])));
+  const blocks = new Map((context.blocks || []).map(b => [b.index, b.text || b.items?.join('\n')]));
+  const issues = new Map((context.settledIssues || context.progress?.settledIssues || []).map(s => [s.id, s]));
+  for (const finding of context.review?.findings || context.revisionReview?.findings || []) {
+    const index = finding.target?.index;
+    if (finding.sourceQuote?.length > 128 && !context.review?.verifyEvidence?.includes(finding.id) &&
+        finding.sourceEvidenceIds?.some(id => excerpts.get(id) === finding.sourceQuote))
+      delete finding.sourceQuote;
+    if (finding.noteQuote?.length > 128 && blocks.get(index) === finding.noteQuote) delete finding.noteQuote;
+    const issue = issues.get(finding.issueId);
+    if (issue && issue.problem === finding.problem && issue.instruction === finding.instruction) {
+      delete issue.problem;
+      delete issue.instruction;
+      issue.findingId = finding.id;
+    }
+    // A grouped patch repeats its lead instruction and exact source span
+    // under relatedFindings. Preserve distinct constraints on the same edit.
+    for (const child of finding.relatedFindings || []) {
+      for (const field of ['problem','instruction','sourceQuote']) {
+        if (child[field] && child[field] === finding[field]) delete child[field];
+      }
+      if (child.noteQuote && blocks.get(index) === child.noteQuote) delete child.noteQuote;
+    }
+  }
+  return context;
 }
 
 // The transport and the post-syntax-repair path must decode the same wire
@@ -73,6 +117,7 @@ export function stageExchange(messages, stage) {
   // Bind the reference to this task as well as this draft. Separate patch
   // groups may refer to different targets on the same unchanged draft.
   const ref = 'D' + createHash('sha256').update(JSON.stringify([stage, { ...context, workflow: undefined }])).digest('hex').slice(0, 16);
+  compactReviewContext(context, stage);
   if (typeof binding === 'string') context.binding = ref;
   else binding.candidateDigest = ref;
   if (context.review) context.review.candidateDigest = ref;
@@ -98,7 +143,7 @@ export function stageExchange(messages, stage) {
   if (priorIds?.length) {
     const example = lines.findIndex(line=>line.startsWith('只输出 JSON：{"candidateDigest"'));
     const slots = priorIds.map(findingId=>({findingId,status:'resolved 或 unresolved',reason:'根据本次实际改动说明判断依据'}));
-    if (example !== -1) lines[example] = lines[example].replace(',"findings":',`,"resolutions":${JSON.stringify(slots)},"findings":`);
+    if (example !== -1) lines[example] = lines[example].replace(',"verdict":',`,"resolutions":${JSON.stringify(slots)},"verdict":`);
   }
   // Previously a recurring issue told the writer to consider deletion
   // even when the auditor had authorized only a replacement. Enforce the
@@ -118,6 +163,7 @@ export function stageExchange(messages, stage) {
     if (priorIds?.length && resolutions?.items?.properties?.findingId) {
       resolutions.minItems = resolutions.maxItems = priorIds.length;
       resolutions.items.properties.findingId.enum = priorIds;
+      v.properties = { candidateDigest: v.properties.candidateDigest, resolutions, ...v.properties };
     }
     const edits = v.properties.edits?.items;
     if (writing && !canDelete && Array.isArray(edits?.anyOf))
@@ -135,7 +181,8 @@ export function stageExchange(messages, stage) {
     : stage === 'note-review-audit'
       ? '引用原文时把每个片段的完整编号单独填入 sourceEvidenceIds，保留 S 前缀，不能只在 reason 里写范围。确认前检查 instruction 的动作及位置与 target 完全一致。若要求替换却指示删除，或要求修改别段，不能 confirm；用 refine 给出在原目标内可执行的正确修订。'
       : writing ? '本轮允许的操作仅为 ' + targets.map(t=>t.findingId+'='+t.target.type+'('+t.target.index+')').join('、') + '。' : '';
-  const rule = operation + 'candidateDigest 使用当前 binding 中 D 开头的短编号，逐字复制即可。不要自行计算或补全编号。';
+  const followup = priorIds?.length ? '本次先按旧编号逐项判定，输出顺序为 candidateDigest、resolutions、verdict、findings、summary。每个 unresolved 对应的当前问题必须写 priorFindingId，resolved 不得再被 priorFindingId 引用。' : '';
+  const rule = followup + operation + '只返回一个 JSON 对象。补充说明写入已有字段，不增添 Note 键，不在对象之后追加更正。candidateDigest 使用当前 binding 中 D 开头的短编号，逐字复制即可。不要自行计算或补全编号。';
   lines.splice(schemaLine, 1, rule, JSON.stringify(schema));
   const prior = rest.map(message => {
     if (message.role !== 'assistant') return message;
