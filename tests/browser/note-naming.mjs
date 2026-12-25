@@ -124,7 +124,9 @@ try {
   assert.equal(await page.$eval('.note-naming .startup-option input', i=>i.checked),false);
   await close(); await page.setViewport({width:1440,height:900});
   await page.click('[aria-label="打开 off"]');
-  await page.waitForFunction(()=>document.body.textContent.includes('全文笔记已就绪'));
+  await page.waitForFunction(()=>document.querySelector('.article-title')?.textContent==='off'
+    && document.querySelector('[data-note-chapter]')?.textContent.includes('新生成的均值笔记。')
+    && !document.querySelector('.preparation-banner'));
   assert.equal(await page.$eval('.article-title',el=>el.textContent),'off');
   await page.click('[aria-label="资料库"]'); await page.waitForSelector('[aria-label="打开 off"]');
   await settings();
