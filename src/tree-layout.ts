@@ -32,7 +32,11 @@ export function layoutTree(domains: TreeDomain[], width: number, availableHeight
       return { items, leaves, height: leaves + labels + density.gap }
     })
     const baseHeight = density.base + folderExtra
-    const required = rows.reduce((n, row) => n + row.height, 24 + baseHeight)
+    const contentHeight = rows.reduce((n, row) => n + row.height, baseHeight)
+    // System font metrics affect the height left by the toolbar. Use the
+    // crown's spare padding before making an otherwise complete tree scroll.
+    const padding = density.name === 'tight' ? Math.min(24, Math.max(12, availableHeight - contentHeight)) : 24
+    const required = contentHeight + padding
     return { density, columns, rows, baseHeight, required }
   }
   const options = densities.map(measure)

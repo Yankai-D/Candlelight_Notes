@@ -16,9 +16,9 @@ Copy overview places the publication details and original title above the prose,
 
 ## 阅读与整理 / Reading and organization
 
-章节检查可发现编号缺口。双栏 PDF 的原文对照按阅读进度平滑前移。未生成笔记的资料置顶，最近导入的排在前面。已生成笔记按生成时间排序。
+窗口高度不足时，学习树会先收紧顶部留白。章节检查可发现编号缺口。双栏 PDF 的原文对照按阅读进度平滑前移。未生成笔记的资料置顶，最近导入的排在前面。已生成笔记按生成时间排序。
 
-Chapter checks detect missing section numbers. Source tracking follows reading progress across two-column PDFs. Materials without generated notes come first, newest imports first. Generated notes are ordered by generation time.
+In shorter windows, the study tree trims the upper margin before adding a scrollbar. Chapter checks detect missing section numbers. Source tracking follows reading progress across two-column PDFs. Materials without generated notes come first, newest imports first. Generated notes are ordered by generation time.
 
 小纸条跟随发出请求时选中的段落，等待时移动光标不会改变插入位置。小纸条支持 Markdown 强调。展开已完成的处理面板后可以关闭它，右上角仍可查阅调用记录。
 

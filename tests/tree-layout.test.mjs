@@ -2,6 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutTree } from '../src/tree-layout.ts';
 
+test('a short viewport absorbs toolbar height differences before scrolling the crown', () => {
+  const counts = [2,4,4,2,2,1,3,2,2,1,1,1,1,2];
+  const topics = counts.map((count,i) => ({ id:String(i),label:'Topic '+i,description:'',
+    documentIds:Array.from({length:count},(_,j)=>i+'-'+j) }));
+  const domains=[{id:'folder',label:'Folder',topics,documentIds:topics.flatMap(t=>t.documentIds)}];
+  for (const height of [348,354]) {
+    const tree=layoutTree(domains,639,height);
+    assert.equal(tree.height,height);
+    const leaves=tree.domains[0].boughs.flatMap(b=>b.leaves);
+    assert.equal(leaves.length,28);
+    assert.ok(leaves.every(l=>l.y>=12 && l.y+21<=tree.crownHeight));
+  }
+  assert.ok(layoutTree(domains,639,204).height>204);
+});
+
 test('tree layout exposes every document at readable size without placeholder categories or a camera', () => {
   const domain = { id: 'ml', label: '机器学习', documentIds: Array.from({ length: 12 }, (_, index) => `paper-${index}`), topics: [] };
   domain.topics = [{ id: 'pending', label: '', description: '', unclassified: true, documentIds: domain.documentIds }];
