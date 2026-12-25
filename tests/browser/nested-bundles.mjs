@@ -113,12 +113,17 @@ try {
   assert.equal(requests.filter(r => r.action === 'bundle-plan').length, 1);
   const plan = requests.find(r => r.action === 'bundle-plan');
   assert.deepEqual(plan.units.map(unit => unit.sourceId), ['source-0', 'source-1', 'source-3']);
-  assert.equal(requests.filter(r => r.chapterId === 'note-section-3').length, 0, 'The semantic failure must stop the cascade');
-  assert.match(await page.$eval('.preparation-banner>p', el => el.textContent), /已停止后续章节/);
+
   assert.equal(await page.$('[aria-label="阅读方式"]'), null);
   // An error can render before the pending checkpoint finishes. Resume is
   // available only after generation has settled and released its busy state.
   await page.waitForFunction(() => [...document.querySelectorAll('.preparation-banner button')].some(button => button.textContent.trim() === '继续未完成部分' && !button.disabled));
+  assert.equal(requests.filter(r => r.chapterId === 'note-section-3').length, 1, 'A blocked chapter must not prevent the subsequent chapter');
+  assert.match(await page.$eval('.preparation-banner>p', el => el.textContent), /已处理全部 3 章，其中 1 章未通过核实/);
+  const partial = (await state()).documents.find(d=>d.entryType==='note');
+  assert.deepEqual(partial.preparation.completedIds, ['note-section-1','note-section-3']);
+  assert.deepEqual(partial.chapters.map(c=>c.status),['ready','empty','ready']);
+  assert.equal(partial.generatedAt,undefined);
   await click('继续未完成部分');
   await page.waitForFunction(() => !document.querySelector('.preparation-banner'));
   assert.equal(requests.filter(r => r.chapterId === 'note-section-1').length, 1);
@@ -127,6 +132,8 @@ try {
   const note = (await state()).documents.find(d => d.entryType === 'note');
   assert.equal(note.sourceContext.sources.length, 3); assert.equal(note.preparation.status, 'complete');
   assert.equal(note.preparation.workflow.history.length, 4);
+  assert.equal(requests.filter(r => r.chapterId === 'note-section-3').length, 1);
+  assert.ok(note.generatedAt > 0);
   assert.ok(requests.find(r => r.chapterId === 'note-section-3').workflow.priorDiagnoses.includes('ORIGINAL_PAGE_AS_ID'));
   const formula = note.chapters[0].content.content.flatMap(node => node.content || []).find(node => node.type === 'math');
   assert.match(formula.attrs.latex, /\\prime/);
@@ -217,6 +224,6 @@ try {
   assert.deepEqual(regenerated.versions[0].chapters, failed.chapters);
   assert.deepEqual((await state()).documents.find(d => d.id === note.id).chapters, note.chapters, 'Other notes are untouched');
   assert.deepEqual(errors, []);
-  await writeFile(`${output}/report.json`, JSON.stringify({ passed: true, calls: requests.map(r => ({ action: r.action, chapterId: r.chapterId })), checks: ['nested navigation', 'create child bundle', 'source scope excludes siblings', 'standalone note creation', 'completed prose visible while generating next chapter', 'exhausted semantic recovery stops subsequent chapters', 'resume without duplicate chapters', 'shared math renderer', 'source switch', 'rename notes and materials', 'reload without calls', 'source snapshot retained', 'regenerate after first-chapter failure', 'regeneration locked while active', 'cancel preserves goal without calls', 'new goal and feedback reach replan and generation', 'regeneration retains sources, history and other notes'] }, null, 2));
+  await writeFile(`${output}/report.json`, JSON.stringify({ passed: true, calls: requests.map(r => ({ action: r.action, chapterId: r.chapterId })), checks: ['nested navigation', 'create child bundle', 'source scope excludes siblings', 'standalone note creation', 'completed prose visible while generating next chapter', 'failed section deferred without losing later chapters', 'resume without duplicate chapters', 'shared math renderer', 'source switch', 'rename notes and materials', 'reload without calls', 'source snapshot retained', 'regenerate after first-chapter failure', 'regeneration locked while active', 'cancel preserves goal without calls', 'new goal and feedback reach replan and generation', 'regeneration retains sources, history and other notes'] }, null, 2));
 } catch (error) { await page.screenshot({ path: `${output}/failure.png` }).catch(() => {}); throw error; }
 finally { await browser.close(); }
