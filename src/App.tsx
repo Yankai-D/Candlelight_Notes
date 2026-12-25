@@ -9,6 +9,7 @@ import { Onboarding } from './components/Onboarding'
 import { BrandMark } from './components/BrandMark'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { legacyPaperRoute, legacySections, routePosition } from '../shared/paper-route.mjs'
+import { paperGaps } from '../shared/paper-gaps.mjs'
 import { brand } from '../shared/brand.mjs'
 import { materialAccept, richMaterial } from '../shared/material-formats.mjs'
 import './import.css'
@@ -46,7 +47,7 @@ import { collectionSchema, reconcileCollection, updateCollectionItem } from '../
 import { organizationInput, treeFingerprint, validateTree } from '../shared/study-tree.mjs'
 import { defaultEditInstruction, defaultGenerationInstruction } from '../shared/learning-templates.mjs'
 import { defaultLearningIntent, normalizeLearningIntent } from '../shared/learning-intent.mjs'
-import { commitNotebook, ensureNotebooks, selectNotebook, reviseNotebook, restoreNotebookVersion, notebookSettings, notebookLabel, notebookKey, notebookStatus } from '../shared/notebooks.mjs'
+import { commitNotebook, ensureNotebooks, selectNotebook, reviseNotebook, repairPaperNotebook, restoreNotebookVersion, notebookSettings, notebookLabel, notebookKey, notebookStatus } from '../shared/notebooks.mjs'
 import { prepareDocument, remainingChapters } from '../shared/preparation.mjs'
 import { nameResultSchema, namingSample, namingStatus, originalName, setNoteName } from '../shared/note-naming.mjs'
 import { deferredSummary, preparationErrors } from '../shared/note-recovery.mjs'
@@ -148,6 +149,7 @@ export default function App() {
   const desktopBusy = useRef(false); desktopBusy.current = importing || removing || !!busy || preparing || organizing || exporting || !!pending || onboardingBusy
   const oldOutline = useMemo(() => legacySections(doc), [doc?.pages, doc?.activeNotebookId, doc?.chapters[0]?.title])
   const projection = useMemo(() => legacyPaperRoute(doc, oldOutline), [oldOutline, doc?.chapters])
+  const gaps = useMemo(() => paperGaps(doc), [doc?.pages, doc?.chapters, doc?.storageIssue])
   const chapterIndex = doc ? Math.max(0, doc.chapters.findIndex(c => c.id === doc.currentChapter)) : 0
   const displayChapters = (projection?.chapters || doc?.chapters) as LearningDocument['chapters'] | undefined
   const positionInRoute = routePosition(projection?.route, chapterIndex, doc?.chapters[chapterIndex], doc?.readingAnchor, chapterProgress)
@@ -739,10 +741,10 @@ export default function App() {
       setPending(null); setInstruction(''); setContext(initialContext); notify('已写入学习笔记 · 可在修改记录中撤销')
     } catch (e) { setError((e as Error).message) }
   }
-  async function generateRemaining(target?: LearningDocument) {
+  async function generateRemaining(target?: LearningDocument, repairSections = false) {
     let current = target || docRef.current
     if (current?.storageIssue) return
-    if (!current || busy || preparationJob.current || current.preparation?.status === 'complete') return
+    if (!current || busy || preparationJob.current || (!repairSections && current.preparation?.status === 'complete')) return
     if (!configRef.current.configured) { setModal('settings'); return }
     preparationJob.current = true; setPreparing(true)
     abort.current = new AbortController(); setError(''); setPending(null); setBusy(`正在生成${notebookLabel(current)}笔记…`)
@@ -757,6 +759,15 @@ export default function App() {
       const folders = collectionRef.current
       let sources = members
       await readerWrites.flush({id:current.id})
+      if (repairSections) {
+        signal.throwIfAborted()
+        const latest = docRef.current
+        if (!latest || notebookKey(latest) !== notebookKey(current)) return
+        current = repairPaperNotebook(latest) as LearningDocument
+        if (current === latest) return
+        clearSelection()
+        restoredDocument.current = ''
+      }
       if (current.entryType !== 'note' && !current.preparation) {
         const folder = bundleForDocument(folders, current.id)
         if (folder) for (const source of bundleMaterials(members, folders, folder.id)) {
@@ -933,6 +944,11 @@ export default function App() {
       <section className="article-scroll" ref={article} onScroll={scheduleReading}
         onWheel={interruptChapterNavigation} onTouchStart={interruptChapterNavigation} onPointerDown={interruptChapterNavigation}
         onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) interruptChapterNavigation() }}>
+        {gaps && !preparing && <div className="preparation-banner">
+          <div className="preparation-heading"><span>原文第 {gaps.missing.join('、')} 章被合并到了前一章</span></div>
+          <p>修复会重新生成第 {gaps.affected.join('、')} 章{emptyCount ? '，并继续未完成的章节' : ''}。其余已完成章节不变。修复前的正文和小纸条会保存在修改记录中。</p>
+          <button className="secondary" disabled={!!busy || !!pending} onClick={() => void generateRemaining(undefined,true)}>{config.configured ? '修复章节并生成' : '连接模型后修复章节'}</button>
+        </div>}
         {(emptyCount > 0 || preparing) && <div className="preparation-banner" role="status">
           <div className="preparation-heading"><span>{preparing ? <LoaderCircle className="spin" size={18} /> : <Sprout size={20} />} 生成{notebookLabel(doc)}笔记</span><small>{doc.chapters.length - emptyCount} / {doc.chapters.length} 章</small></div>
           <p>{preparing ? busy : deferredSummary(doc.preparation, doc.chapters.length) || doc.preparation?.interruption?.message || (doc.preparation ? '这份笔记尚未生成完。继续时只处理未完成章节。' : doc.readingPolicy === 'manual' ? '原件已保存。这份资料不会自动生成笔记；可在此开始，也可以只作为联合资料包的来源。' : '首次选择时生成全文，逐章保存。之后切换直接打开已保存的笔记。')}</p>

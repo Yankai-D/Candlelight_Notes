@@ -27,6 +27,7 @@ const named = /^(?:abstract|summary|introduction|background|relatedwork|prelimin
 const endMatter = /^(?:references|bibliography|参考文献|appendix|appendices|附录)$/u;
 const contents = /^(?:contents|tableofcontents|目录)$/u;
 const notHeading = /(?:[.。…·]{3,}\s*\d*|[。；;!?！？,，]|[a-z]\.)$|https?:|arxiv:|[=≤≥∑∫%]|^\d+\s*[:/]/iu;
+const question = /[?!？！]$/u;
 const numeral = /^(?:(\d{1,3})(?:[.、．]\s*|\s+)|([IVX]{1,5})[.、]?\s+|([一二三四五六七八九十百]+)、\s*|((?:第[一二三四五六七八九十百\d]+[章篇])|(?:Chapter\s+\d+))[\s:：.]*)[\p{L}]/u;
 // A cross-reference ("Appendix A.1. We then ...") isn't an appendix heading.
 const appendix = /^(?:appendix\s+[A-Z\d]|附录\s*[A-Z\d])(?:[.](?!\d)|[:：、\s]|$)/iu;
@@ -68,13 +69,17 @@ function detect(pages, bookmarks, heights) {
       const title = separated ? row.title + ' ' + next.title : row.title;
       const match = numeral.exec(title);
       const k = key(title);
-      if (notHeading.test(title)) continue;
+      // A numbered research question is common in an outline. Keep it as
+      // a candidate, still subject to the font, sequence and TOC checks below.
+      const punctuated = question.test(title) && !!(match || /^[A-Z]\.\s+\p{Lu}/u.test(title));
+      if (notHeading.test(punctuated ? title.slice(0,-1) : title)) continue;
       const styled = !toc && row.size > 0 && !match && row.length >= 3 && row.length <= 75 &&
         /^[\p{Lu}\p{Script=Han}]/u.test(title) && !/^(?:fig(?:ure)?|table|图|表|page|vol\.?)\s*[.\d]/iu.test(title) &&
         !/[,，;；|@]|\s\d+$/u.test(title);
       if (styled) styles.set(row.size, (styles.get(row.size) || 0) + 1);
       if (styled || match || named.test(k) || appendix.test(title) || /^[A-Z]\.?\s+[A-Z]/u.test(title)) {
-        candidates.push({ title, page: page.number, offset: row.offset, size: row.size, k, styled,
+        candidates.push({ title, page: page.number, offset: row.offset, size: row.size, k, styled, punctuated,
+          continuation: rows[i+(separated ? 2 : 1)],
           pairedOffset:separated ? next.offset : undefined,
           number: match?.[1] ? Number(match[1]) : undefined, numbered: !!match, spaced:row.spaced, edge: i < 2 || i >= rows.length - 2 });
       }
@@ -101,6 +106,11 @@ function detect(pages, bookmarks, heights) {
   const used = new Set(), starts = [];
   let lastNumber = 0, inReferences = false, dotted = false, spaced = false, letter = 65;
   const hasHeadingSize = candidates.some(row => row.number === 1 && row.size > bodySize);
+  // A missed heading must not invalidate every later section in a stored
+  // text-only outline. Resume on a matching, consecutive pair of numbers.
+  const numberedStyle = row => /^\d+\./u.test(row.title) ? 'dot' : row.spaced ? 'space' : '';
+  const following = new Set(candidates.filter(row => row.number && numberedStyle(row) &&
+    /^[\p{Lu}\p{Script=Han}]/u.test(plain(row.title))).map(row => numberedStyle(row) + row.number));
   const abstract = candidates.find(row => row.page === 1 && /^(abstract|摘要)$/u.test(row.k));
   // Unnumbered section titles must share a distinct, recurring display size.
   // Do not promote every bold subheading in an already numbered paper.
@@ -115,16 +125,21 @@ function detect(pages, bookmarks, heights) {
     if (page===1 && abstract && row.offset < abstract.offset && number) continue;
     if (used.has(k) || row.edge && repeats.get(k) >= 3) continue;
     const larger = row.size > bodySize;
+    if (row.punctuated && row.size && !larger && !named.test(key(plain(title).slice(0,-1))) &&
+        !(number === lastNumber + 1 && lastNumber && (dotted || spaced) && row.size === bodySize && !hasHeadingSize)) continue;
     const explicit = named.test(k) || appendix.test(title) || /^(?:第.+[章篇]|Chapter\s+\d+)/u.test(title) ||
       row.styled && row.size === displaySize && !inReferences;
     const lettered = lastNumber && title.charCodeAt(0) === letter && (larger || !bodySize && (inReferences || row.spaced)) &&
+      !/^[A-Z](?:\s+[A-Z](?:\+[A-Z])?){3,}$/u.test(title) &&
       /^[A-Z]\.?\s+[A-Z]/u.test(title) && !/[,;]|\b(?:19|20)\d\d\b|\.\s/.test(title.slice(2));
     if (!explicit && !row.numbered && !lettered) continue;
-    if (number !== undefined && (number <= lastNumber || number > lastNumber + 3)) continue;
+    const resumes = number && lastNumber && number > lastNumber+1 && (dotted || spaced) &&
+      numberedStyle(row) === (dotted ? 'dot' : 'space') && following.has(numberedStyle(row) + (number+1));
+    if (number !== undefined && (number <= lastNumber || number > lastNumber + 3 && !resumes)) continue;
     if (number && !explicit && !larger && (hasHeadingSize || (dotted && !/^\d+\./.test(title)) || (spaced && !row.spaced))) continue;
     if (!explicit && !lettered && !larger && !named.test(key(plain(title))) &&
         (row.size && row.size < bodySize || title.length > 85 || !/^[\p{Lu}\p{Script=Han}]/u.test(plain(title)) ||
-         number && number !== lastNumber + 1)) continue;
+         number && number !== lastNumber + 1 && !resumes)) continue;
     if (inReferences && !lettered && !appendix.test(title) && !/^(?:append|附录)/u.test(key(plain(title))) && !larger) continue;
     if (number === 1) { dotted = /^1\./.test(title); spaced = row.spaced; }
     if (number) lastNumber = number;
@@ -135,7 +150,15 @@ function detect(pages, bookmarks, heights) {
     paired = row;
     const marks = byPage.get(page);
     if (marks?.some(mark => mark.matched && mark.offset === row.offset)) continue;
-    starts.push(row);
+    // A display heading may wrap inside a narrow column. Do not merge a
+    // following heading, caption, or a regular line of paragraph text.
+    const tail = row.continuation;
+    if ((row.numbered || lettered) && larger && tail?.size === row.size && !row.punctuated &&
+        tail.length <= 100 && !/^(?:\d|[A-Z]\.\s|Figure\b|Table\b)/u.test(tail.title) &&
+        !named.test(key(tail.title)) && !notHeading.test(tail.title.replace(question,'')) &&
+        !numeral.test(tail.title) && !appendix.test(tail.title))
+      starts.push({...row,title: title + ' ' + tail.title});
+    else starts.push(row);
   }
   for (const marks of byPage.values()) {
     for (const mark of marks) {

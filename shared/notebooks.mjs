@@ -1,6 +1,7 @@
 import { defaultNotebookId, templateSettings, noteTemplates } from './learning-templates.mjs';
 import { textOf } from './document.mjs';
 import { hasPageTitles, pageTitle, pdfSections } from './pdf-outline.mjs';
+import { paperGaps, splitPaperChapters } from './paper-gaps.mjs';
 
 const fields = ['chapters','revision','updatedAt','currentChapter','currentPage','readingAnchor','versions','preparation','formulaLayoutVersion','mathTypesetVersion','noteFormatVersion'];
 function stateOf(document) { return Object.fromEntries(fields.map(field => [field, document[field]])); }
@@ -19,6 +20,10 @@ export function commitNotebook(document) {
 }
 export function ensureNotebooks(document, now = Date.now()) {
   const hasWork = state => Boolean(state.preparation || state.versions?.length || state.chapters.some(chapter => chapter.status === 'ready' || textOf(chapter.content).trim() || chapter.content.content?.some(node => node.type === 'explanation')));
+  if (!hasWork(document)) {
+    const plan = paperGaps(document);
+    if (plan) document = {...document, chapters:splitPaperChapters(document.chapters,plan)};
+  }
   // All editions and undo snapshots share the same chapter identities. Only
   // rebuild an untouched document. Edited books use a read-only projection.
   const untouched = state => state.chapters.every(pageTitle) && !hasWork(state);
@@ -53,7 +58,7 @@ export function ensureNotebooks(document, now = Date.now()) {
   return { ...document, notebookDefaultsVersion: 1, activeNotebookId: id, notebooks: { [id]: notebook } };
 }
 function emptyState(document, now) {
-  const chapters = document.chapters.map(chapter => ({ ...chapter, status: 'empty', content: { type: 'doc', content: [] } }));
+  const chapters = splitPaperChapters(document.chapters, paperGaps(document)).map(chapter => ({ ...chapter, status: 'empty', content: { type: 'doc', content: [] } }));
   return { chapters, revision: 0, updatedAt: now, currentChapter: chapters[0].id, currentPage: chapters[0].sourcePages[0],
     readingAnchor: undefined, versions: [], preparation: undefined, formulaLayoutVersion: undefined, mathTypesetVersion: undefined, noteFormatVersion: undefined };
 }
@@ -67,7 +72,22 @@ export function selectNotebook(document, id, now = Date.now()) {
     if (!template) throw new Error('这份笔记不存在。');
     target = { id, label: template.label, settings: templateSettings(id), createdAt: now, ...emptyState(current, now) };
   }
-  return { ...current, ...stateOf(target), activeNotebookId: id, notebooks: { ...current.notebooks, [id]: target } };
+  return ensureNotebooks({ ...current, ...stateOf(target), activeNotebookId: id, notebooks: { ...current.notebooks, [id]: target } },now);
+}
+export function repairPaperNotebook(document, now = Date.now()) {
+  const plan = paperGaps(document);
+  if (!plan) return document;
+  const chapters = splitPaperChapters(document.chapters,plan);
+  const first = chapters.find(c=>plan.groups.has(c.id));
+  const previous = {id:crypto.randomUUID(), time:now, label:`${notebookLabel(document)} · 修复章节之前`, chapters:structuredClone(document.chapters)};
+  const settings = notebookSettings(document);
+  // A fresh workflow reviews the new boundaries. Do not reuse receipts for
+  // a chapter whose ID stayed the same but whose source has changed.
+  const preparation = {startedAt:now, status:'partial', settings, knowledge:document.preparation?.knowledge,
+    sourceContext:document.preparation?.sourceContext, completedIds:chapters.filter(c=>c.status==='ready').map(c=>c.id),
+    errors:{}, currentErrorIds:[]};
+  return commitNotebook({...document, chapters, preparation, currentChapter:first.id, currentPage:first.sourcePages[0],
+    readingAnchor:undefined, revision:document.revision+1, updatedAt:now, versions:[previous,...document.versions].slice(0,20)});
 }
 export function regenerateNotebook(document, now = Date.now()) {
   const current = commitNotebook(ensureNotebooks(document, now));
@@ -91,6 +111,8 @@ export function restoreNotebookVersion(document, chapters, now = Date.now()) {
   const current = chapters.find(chapter => chapter.id === document.currentChapter);
   const chapter = current || chapters[0];
   const { completedAt: _completedAt, ...preparation } = document.preparation || {};
+  if (preparation.workflow?.history.some(report => !chapters.some(c=>c.id===report.chapterId))) delete preparation.workflow;
+  delete preparation.interruption;
   return commitNotebook({ ...document, chapters: structuredClone(chapters), revision: document.revision + 1, updatedAt: now,
     currentChapter: chapter.id, currentPage: current?.sourcePages.includes(document.currentPage) ? document.currentPage : chapter.sourcePages[0],
     readingAnchor: undefined,

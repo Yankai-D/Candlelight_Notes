@@ -1,5 +1,26 @@
 import { navigationIndex } from '../shared/navigation-index.mjs';
 
+// Keep 4.1, 4.2, ... inside chapter 4. Surface their actual text to the
+// writer even when a double-column PDF interleaves tables with the prose.
+export function paperSubsections(title, pages) {
+  const parent = /^(\d{1,3})(?:\.(?!\d)|\s)/u.exec(title)?.[1];
+  if (!parent) return;
+  const labels = [];
+  for (const page of pages) {
+    for (const line of page.text.split('\n')) {
+      const text = line.trim().replace(/\s+/gu,' ');
+      const heading = /^(\d{1,3})\.(\d{1,2})\.?\s+[\p{Lu}\p{Script=Han}]/u.exec(text);
+      if (!heading || heading[1] !== parent || text.length > 110 ||
+          /[=≤≥%]|[。，,;；.]$|\.{3,}\s*\d+$/u.test(text) || !Number(heading[2])) continue;
+      if (labels.length && Number(heading[2]) <= labels.at(-1).index) continue;
+      labels.push({index:Number(heading[2]), text});
+      if (labels.length === 24) break;
+    }
+    if (labels.length === 24) break;
+  }
+  if (labels.length > 1) return labels.map(row=>row.text);
+}
+
 // Bookmarks are page-level. A single page can contain the last paragraph,
 // acknowledgements and the start of a bibliography spanning several chunks.
 // Scope the evidence, never remove a PDF page or change a stored chapter ID.

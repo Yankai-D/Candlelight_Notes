@@ -1,5 +1,6 @@
 import { brand } from './brand.mjs';
 import { sourceSpanSchema } from './pdf-outline.mjs';
+import { compatiblePaperChapters } from './paper-gaps.mjs';
 import sourceLimits from './source-limits.json' with { type: 'json' };
 import { z } from 'zod';
 import { teachingRecordSchema } from './teaching-plan.mjs';
@@ -59,8 +60,11 @@ export function restoreBackup(raw) {
   }
   function restoreState(state) {
     const ids = state.chapters.map(c => c.id);
-    const validChapters = chapters => new Set(chapters.map(c => c.id)).size === chapters.length && chapters.every(c => c.sourcePages.every(p => p <= result.pages.length));
-    if (!validChapters(state.chapters) || state.versions.some(v => !validChapters(v.chapters) || result.entryType !== 'note' && (v.chapters.length !== ids.length || v.chapters.some(c => !ids.includes(c.id))))) throw new Error('备份中的章节或原文页码不完整。');
+    const validChapters = chapters => new Set(chapters.map(c => c.id)).size === chapters.length && chapters.every(c =>
+      c.sourcePages.every(p => p <= result.pages.length));
+    if (!validChapters(state.chapters) || state.versions.some(v => !validChapters(v.chapters) || result.entryType !== 'note' &&
+        !(v.chapters.length === ids.length && v.chapters.every(c => ids.includes(c.id))) &&
+        !compatiblePaperChapters(result,state.chapters,v.chapters))) throw new Error('备份中的章节或原文页码不完整。');
     if (state.preparation) {
       if (state.preparation.currentErrorIds?.some(id => !Object.hasOwn(state.preparation.errors, id))) throw new Error('备份中的本轮错误记录与错误列表不一致。');
       const completed = state.preparation.completedIds;
@@ -76,7 +80,7 @@ export function restoreBackup(raw) {
   if (result.notebooks || result.activeNotebookId) {
     if (!result.notebooks?.[result.activeNotebookId]) throw new Error('备份中的当前阅读方式不存在。');
     for (const [key, value] of Object.entries(result.notebooks)) {
-      if (key !== value.id || (key === 'translation' ? value.settings.mode !== 'translation' : value.settings.mode !== 'adaptive') || value.chapters.length !== result.chapters.length || value.chapters.some((c, i) => c.id !== result.chapters[i].id)) throw new Error('备份中的独立笔记与资料不一致。');
+      if (key !== value.id || (key === 'translation' ? value.settings.mode !== 'translation' : value.settings.mode !== 'adaptive') || !compatiblePaperChapters(result,value.chapters,result.chapters)) throw new Error('备份中的独立笔记与资料不一致。');
       result.notebooks[key] = restoreState(value);
     }
   }
