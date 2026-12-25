@@ -1,3 +1,4 @@
+import { insertionDepth } from '../slipSelection'
 import { useContext, useEffect, useRef } from 'react'
 import { SourceLabels } from './SourceLabels'
 import { sourceLabel } from '../../shared/bundle-context.mjs'
@@ -22,8 +23,9 @@ function PaperNote({ node, updateAttributes, deleteNode, editor, getPos }: NodeV
     if (position === undefined) return
     const resolved = editor.state.doc.resolve(position)
     const index = resolved.index()
-    if (direction < 0 && index === 0 || direction > 0 && index >= editor.state.doc.childCount - 1) return
-    const neighbor = editor.state.doc.child(index + direction)
+    const parent = resolved.parent
+    if (direction < 0 && index <= (parent.type.name === 'listItem' ? 1 : 0) || direction > 0 && index >= parent.childCount - 1) return
+    const neighbor = parent.child(index + direction)
     const target = direction < 0 ? position - neighbor.nodeSize : position + neighbor.nodeSize
     const transaction = editor.state.tr.delete(position, position + node.nodeSize).insert(target, node)
     editor.view.dispatch(transaction)
@@ -73,6 +75,15 @@ const BlockIdentity = Extension.create({
   } })] },
 })
 
+function editorSelection(editor: Editor): SelectionContext {
+  const { from, to, $from } = editor.state.selection
+  const anchor = $from.depth ? $from.node(1) : editor.state.doc.firstChild
+  const depth = insertionDepth($from)
+  return { from, to, text: editor.state.doc.textBetween(from, to, '\n', mathText),
+    anchorId: anchor?.attrs.id || '', paragraphId: depth > 1 ? $from.node(depth).attrs.id : undefined,
+    label: $from.parent.textContent.slice(0, 46) || '当前段落' }
+}
+
 type Props = { content: JSONContent; identity: string; onChange: (content: JSONContent) => void; onSelection: (context: SelectionContext) => void; onReady: (editor: Editor) => void; onAddNote: () => void; onFocus?: () => void; readOnly?: boolean; toolbar?: boolean; highlight?: { from: number; to: number } }
 export function NoteEditor({ content, identity, onChange, onSelection, onReady, onAddNote, onFocus, readOnly, toolbar = true, highlight, figures }: Props & {figures?:SourceFigure[]}) {
   const callbacks = useRef({ onChange, onSelection, onReady, onFocus })
@@ -84,15 +95,11 @@ export function NoteEditor({ content, identity, onChange, onSelection, onReady, 
     onUpdate: ({ editor, transaction }) => { if (transaction.docChanged) callbacks.current.onChange(editor.getJSON()) },
     onFocus: ({ editor }) => {
       callbacks.current.onFocus?.()
-      const { from, to, $from } = editor.state.selection
-      const anchor = $from.depth > 0 ? $from.node(1) : editor.state.doc.firstChild
-      callbacks.current.onSelection({ from, to, text: editor.state.doc.textBetween(from, to, '\n', mathText), anchorId: anchor?.attrs.id || '', label: anchor?.textContent.slice(0, 46) || '当前段落' })
+      callbacks.current.onSelection(editorSelection(editor))
     },
     onSelectionUpdate: ({ editor, transaction }) => {
       if (transaction.getMeta('reading-tree-clear-selection') || transaction.getMeta('preventUpdate')) return
-      const { from, to, $from } = editor.state.selection
-      const anchor = $from.depth > 0 ? $from.node(1) : editor.state.doc.firstChild
-      callbacks.current.onSelection({ from, to, text: editor.state.doc.textBetween(from, to, '\n', mathText), anchorId: anchor?.attrs.id || '', label: anchor?.textContent.slice(0, 46) || '当前段落' })
+      callbacks.current.onSelection(editorSelection(editor))
     },
   })
   useEffect(() => { if (editor) callbacks.current.onReady(editor) }, [editor])

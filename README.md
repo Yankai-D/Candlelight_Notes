@@ -18,21 +18,33 @@ Author: [Yankai-D](https://github.com/Yankai-D) · [Repository](https://github.c
 
 ## 下载与使用 / Download and use
 
-[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.64)。0.1.64 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
+[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.65)。0.1.65 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
 
-[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.64). Version 0.1.64 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
+[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.65). Version 0.1.65 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
 
 改进编号问句、跨行标题和同页章节的识别。旧笔记存在跳号且能从原文确认边界时，打开笔记可选择「修复章节并生成」。程序先保存历史版本，再重新生成拆分涉及的章节，并继续尚未完成的章节。修复需要模型连接。
 
 The reader recognizes numbered questions, wrapped headings and sections sharing a page. When the source confirms a gap in an older outline, choose Repair chapters and generate. The app saves a snapshot, regenerates the affected sections and continues any unfinished work. Repair requires a model connection.
 
-资料库显示笔记最近一次成功生成的本地时间。资料和同级文件夹按最近生成时间排序，父文件夹计入下属资料。手动编辑、添加小纸条、恢复历史和切换版本都不刷新时间。阅读侧栏简化为阅读方式选择，模板仍在设置中。
+章节检查可发现编号缺口。双栏 PDF 的原文对照按阅读进度平滑前移。未生成笔记的资料置顶，最近导入的排在前面。已生成笔记按生成时间排序。
 
-The library shows local completion times. Documents and sibling folders are ordered by the latest successful generation across editions and nested folders. Edits, annotations, restores and switching editions preserve that time. Reading controls now focus on mode selection. Templates remain in Settings.
+Chapter checks detect missing section numbers. Source tracking follows reading progress across two-column PDFs. Materials without generated notes come first, newest imports first. Generated notes are ordered by generation time.
+
+小纸条跟随发出请求时选中的段落，等待时移动光标不会改变插入位置。小纸条支持 Markdown 强调。展开已完成的处理面板后可以关闭它，右上角仍可查阅调用记录。
+
+Inline notes stay with the passage selected when the request was sent, even if the cursor moves. They support Markdown emphasis. You can dismiss the expanded completion panel and reopen the records from the top right.
 
 适用的适应学习笔记在全文保存后，结合论文原题、摘要、首版笔记和各章证据生成一篇可独立复制的短文。通常额外请求一次模型，校验未通过时至多再修订一次。失败时保留已保存的正文，首版可从修改记录找回。纯翻译和独立讲义不执行这一步。
 
 After an eligible adaptive paper is saved, the app combines the original title, abstract, initial draft and evidence from across the notes into a short article you can copy. This normally uses one extra model request and at most one correction. A failed overview leaves the saved notes intact. The first draft remains in history. Translation and standalone study guides skip synthesis.
+
+速览结合摘要和全文证据，从研究问题讲到关键观察、推理和结论。新生成的速览用文字解释数学关系，保留有依据的数值与单位。正文和小纸条仍支持公式。
+
+Overviews draw on the abstract and evidence across the paper to explain the question, key observations, reasoning and conclusions. New overviews describe mathematical relationships in words and retain supported measurements and units. Regular notes and annotations still support equations.
+
+「复制速览」首行保留发表信息和原题，随后是正文，末行附上可核实的 arXiv 链接。复制时会去掉重复标题、公式和个人小纸条，原笔记保持不变。若 PDF 缺少本地编号，应用可用原题关键词查询 arXiv，在本机核对标题与作者。无法确认时省略链接。
+
+Copy overview places the publication details and original title above the prose, followed by a verified arXiv link. Copying omits duplicate titles, formulas and personal annotations and leaves saved notes intact. For PDFs without a local identifier, the app can query arXiv using title keywords and check the title and authors locally. It omits unverified links.
 
 经典论文匹配原题和作者时可使用 BatchNorm 等通用名称。其他自动题名保留可核对的论文原题和发表信息。
 
@@ -165,9 +177,9 @@ npm run package:desktop
 
 `check` uses isolated data and mock providers without reading personal keys. Tests, authored calibration cases, public selections, and versioned development experiments are retained for replay. Historical local revision IDs identify evidence sources; those private commits are not included in public Git history.
 
-[0.1.64 版本说明](docs/releases/v0.1.64.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
+[0.1.65 版本说明](docs/releases/v0.1.65.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
 
-See the [0.1.64 release notes](docs/releases/v0.1.64.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
+See the [0.1.65 release notes](docs/releases/v0.1.65.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
 
 安装包放在 Releases，不进入 Git 历史；源码快照附来源清单，发行资产附 SHA-256。自用开发历史、运行数据与临时产物不属于公开仓库。
 

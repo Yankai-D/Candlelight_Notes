@@ -18,7 +18,7 @@ export const atlasNoteContent=z.unknown().transform((value,ctx)=>{
 }).pipe(node).superRefine((value,ctx)=>{
   const inline=new Set(['text','math','hardBreak']);
   const visit=(n,parent)=>{
-    const allowed=parent==='doc'||parent==='blockquote'||parent==='explanation'?['paragraph','heading','bulletList','orderedList','blockquote','explanation','horizontalRule']:parent==='bulletList'||parent==='orderedList'?['listItem']:parent==='listItem'?['paragraph','heading','bulletList','orderedList','blockquote']:parent==='paragraph'||parent==='heading'?['text','math','hardBreak']:[];
+    const allowed=parent==='doc'||parent==='blockquote'||parent==='explanation'?['paragraph','heading','bulletList','orderedList','blockquote','explanation','horizontalRule']:parent==='bulletList'||parent==='orderedList'?['listItem']:parent==='listItem'?['paragraph','heading','bulletList','orderedList','blockquote','explanation']:parent==='paragraph'||parent==='heading'?['text','math','hardBreak']:[];
     if(parent&&!allowed.includes(n.type))ctx.addIssue({code:'custom',message:'不兼容的笔记节点层次'});
     if((n.type==='text'&&!n.text)||(n.type==='math'&&!n.attrs?.latex))ctx.addIssue({code:'custom',message:'文字或公式内容为空'});
     if(!inline.has(n.type)&&n.type!=='horizontalRule'&&n.type!=='paragraph'&&!n.content?.length)ctx.addIssue({code:'custom',message:'笔记容器不能为空'});

@@ -31,7 +31,7 @@ const safeTitle = value => {
 const year = value => /^(?:19|20)\d{2}$/.test(String(value)) ? String(value) : '';
 const frontMatter = header => header.split(/(?:^|\n)\s*(?:abstract\b|摘要)/iu,1)[0];
 
-function matchPaper(original, title, surnames, header) {
+export function matchPaper(original, title, surnames, header) {
   if (!original || key(original) !== key(title)) return false;
   const names = surnames.map(clean).filter(name => key(name).length >= 2);
   const byline = clean(frontMatter(header)).toLowerCase().replace(clean(original).toLowerCase(), '');
@@ -78,12 +78,17 @@ function crossref(data, original, header) {
   }
 }
 
-async function identify(original, header, signal, read, local) {
+export function searchablePaperTitle(original, header, local) {
   // Only send a title independently located in the source header. Do not send
   // notes, filenames, prompts, user profiles or model credentials to indexes.
   if (key(original).length < 12 || original.length > 260 ||
       (!local && !/(?:\babstract\b|arxiv\s*:|摘要|doi\s*:|published as a conference paper)/iu.test(header)) ||
-      /@|https?:|www\.|[\\/<>{}"]|\b(?:abstract|email|university|student id)\b|摘要|学号|姓名|密码|(?:sk-|ghp_)\w{8}/iu.test(original)) return;
+      /@|https?:|www\.|[\\/<>{}"]|\b(?:abstract|email|university|student id)\b|摘要|学号|姓名|密码|(?:sk-|ghp_)\w{8}/iu.test(original)) return false;
+  return true;
+}
+
+async function identify(original, header, signal, read, local) {
+  if (!searchablePaperTitle(original, header, local)) return;
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(6500)]);
   const lookups = [
     ['https://api2.openreview.net/notes/search?', { term: '"' + original + '"', content: 'title', limit: '8' }, openReview],

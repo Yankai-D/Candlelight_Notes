@@ -22,7 +22,7 @@ if (process.argv.includes('--live')) {
   try {
     const result = await paperOverview(sample.input,complete,signal);
     const updated = applyOverview(document,sample,result);
-    console.log(JSON.stringify({source, model, text:overviewText(updated.chapters[0]), refs:result.paragraphs.map(p=>p.refs)},null,2));
+    console.log(JSON.stringify({source, model, text:overviewText(updated.chapters[0],updated), refs:result.paragraphs.map(p=>p.refs)},null,2));
   } finally {
     console.log(JSON.stringify({calls:trace.length,usage:trace.map(item=>item.response?.usage?.total_tokens || item.status)}));
   }

@@ -3,7 +3,7 @@ import { textOf } from './document.mjs';
 import { hasPageTitles, pageTitle, pdfSections } from './pdf-outline.mjs';
 import { paperGaps, splitPaperChapters } from './paper-gaps.mjs';
 
-const fields = ['chapters','revision','updatedAt','generatedAt','currentChapter','currentPage','readingAnchor','versions','preparation','formulaLayoutVersion','mathTypesetVersion','noteFormatVersion'];
+const fields = ['chapters','revision','updatedAt','generatedAt','currentChapter','currentPage','readingAnchor','versions','preparation','formulaLayoutVersion','mathTypesetVersion','noteFormatVersion','slipFormatVersion'];
 function stateOf(document) { return Object.fromEntries(fields.map(field => [field, document[field]])); }
 export function notebookSettings(document) {
   if (document.preparation?.settings?.writingTemplate) return document.preparation.settings;
@@ -60,7 +60,7 @@ export function ensureNotebooks(document, now = Date.now()) {
 function emptyState(document, now) {
   const chapters = splitPaperChapters(document.chapters, paperGaps(document)).map(({overview: _overview, ...chapter}) => ({ ...chapter, status: 'empty', content: { type: 'doc', content: [] } }));
   return { chapters, revision: 0, updatedAt: now, currentChapter: chapters[0].id, currentPage: chapters[0].sourcePages[0],
-    readingAnchor: undefined, versions: [], preparation: undefined, formulaLayoutVersion: undefined, mathTypesetVersion: undefined, noteFormatVersion: undefined };
+    readingAnchor: undefined, versions: [], preparation: undefined, formulaLayoutVersion: undefined, mathTypesetVersion: undefined, noteFormatVersion: undefined, slipFormatVersion: undefined };
 }
 export function selectNotebook(document, id, now = Date.now()) {
   if (document.entryType === 'note' && id !== 'adaptive') throw new Error('独立笔记按整理要求生成，无需切换翻译版本。');

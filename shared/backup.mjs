@@ -29,6 +29,7 @@ const notebookState = {
   formulaLayoutVersion: z.number().int().min(0).max(1).optional(),
   mathTypesetVersion: z.number().int().min(0).max(1).optional(),
   noteFormatVersion: z.number().int().min(0).max(1).optional(),
+  slipFormatVersion: z.literal(1).optional(),
 };
 const notebook = z.object({ ...notebookState, id: z.string().max(80), label: z.string().max(120), createdAt: z.number(), settings: learningSettingsSchema });
 const schema = z.object({ format: z.literal('reading-tree-v1'), document: z.object({

@@ -20,6 +20,53 @@ function request(action) {
   return { action, scope: 'chapter', revision: document.revision, chapterId: chapter.id, anchorId: chapter.content.content[0].attrs.id, selection: '当前选区', instruction: '解释这一处', document };
 }
 
+test('CJK emphasis next to punctuation keeps neighboring spans, escaped stars, code and formulas intact',()=>{
+  const text='**结论：**这一步要比较**误差（MAE）**和**“基线”**。**公式**：\\(x_i\\)。`**示例：**代码`';
+  const html=renderNoteHTML({type:'doc',content:noteBlocks(text)});
+  assert.ok(html.includes('<strong>结论：</strong>这一步要比较<strong>误差（MAE）</strong>和<strong>“基线”</strong>。<strong>公式</strong>：'));
+  assert.ok(html.includes('<code>**示例：**代码</code>'));
+  for(const next of ['AdamW','5%','α']) {
+    const slip=renderNoteHTML({type:'doc',content:noteBlocks('**结论：**'+next)});
+    assert.ok(slip.includes('<strong>结论：</strong>'+next),slip);
+  }
+  assert.ok(html.includes('math-render'));
+  assert.ok(!noteInline('\\*\\*结论：\\*\\*文字').some(n=>n.marks));
+  assert.equal(textOf({type:'doc',content:noteInline('**单边标记：留在这里')}),'**单边标记：留在这里');
+});
+
+test('existing v1 AI explanations can recover CJK bold without touching the author, code or previous snapshot',()=>{
+  const raw='**结论：**这一步';
+  const slip=origin=>({type:'explanation',attrs:{id:origin,origin,title:'**标题**'},content:[
+    {type:'paragraph',attrs:{id:'p-'+origin},content:[{type:'text',text:raw},{type:'text',text:raw,marks:[{type:'code'}]}]}]});
+  const doc={...createDemo(),noteFormatVersion:1,generatedAt:30};
+  doc.chapters[0].content.content=[slip('ai'),slip('user')];
+  const copy=structuredClone(doc);
+  const fixed=upgradeNoteFormat(doc);
+  const [ai,user]=fixed.chapters[0].content.content;
+  assert.equal(ai.attrs.title,'标题');
+  assert.equal(ai.attrs.id,'ai');
+  assert.match(renderNoteHTML(ai),/<strong>结论：<\/strong>这一步<code>\*\*结论：\*\*这一步<\/code>/);
+  assert.deepEqual(user,slip('user'));
+  assert.equal(fixed.generatedAt,30);
+  assert.deepEqual(fixed.versions[0].chapters,copy.chapters);
+  assert.equal(upgradeNoteFormat(fixed),fixed);
+  assert.deepEqual(doc,copy);
+});
+
+test('a submitted nested paragraph stays the insertion target, even with identical text elsewhere',()=>{
+  const doc=createDemo(),chapter=doc.chapters[0];
+  const nodes=['first','second','third'].map(id=>({type:'paragraph',attrs:{id},content:[{type:'text',text:'重复'}]}));
+  chapter.content.content=[{type:'blockquote',attrs:{id:'quote'},content:nodes}];
+  const request={action:'explain',documentId:doc.id,chapterId:chapter.id,anchorId:'quote',revision:doc.revision};
+  const result={title:'说明',paragraphs:['纸条'],sourcePages:[]};
+  const updated=applyResult(doc,request,result,'second');
+  const contents=updated.chapters[0].content.content[0].content;
+  assert.deepEqual(contents.map(c=>c.type),['paragraph','paragraph','explanation','paragraph']);
+  assert.equal(contents[3].attrs.id,'third');
+  assert.throws(()=>applyResult(doc,request,result,'gone'),/原段落/);
+  assert.throws(()=>applyResult(doc,{...request,documentId:'another'},result,'first'),/切换笔记/);
+});
+
 test('one compiler accepts Markdown math variants and paired extra delimiter escapes without touching aligned row breaks', () => {
   const variants = [`\\(${formula}\\)`, `$${formula}$`, `\\\\(${formula}\\\\)`];
   for (const source of variants) {

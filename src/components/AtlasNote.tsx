@@ -81,35 +81,45 @@ export function AtlasNote({job,noteKey,call,configured,onSettings,onSaved,regist
     window.addEventListener('beforeunload',leave)
     return()=>{mounted.current=false;register(noteKey,null);window.removeEventListener('beforeunload',leave);if(timer.current)clearTimeout(timer.current);void finish(true).catch(()=>{})}
   },[])
-  function anchorRange():{from:number;to:number}|null{
+  function anchorRange(selection:SelectionContext):{from:number;to:number}|null{
     const ed=editor.current;if(!ed||ed.isDestroyed)return null
-    let found:{from:number;to:number}|null=null
-    ed.state.doc.descendants((node,pos)=>{if(node.attrs.id===context.anchorId){found={from:pos,to:pos+node.nodeSize};return false}})
-    return found
+    const target=selection.paragraphId||selection.anchorId
+    const ranges:{from:number;to:number}[]=[]
+    ed.state.doc.descendants((node,pos)=>{
+      if(!target||node.attrs.id!==target)return
+      if(selection.paragraphId && ed.state.doc.resolve(pos).node(1)?.attrs.id!==selection.anchorId)return
+      ranges.push({from:pos,to:pos+node.nodeSize})
+      return false
+    })
+    return ranges.length===1?ranges[0]:null
   }
-  function addPaper(body?:JSONContent[],title='我的小纸条'){
-    const ed=editor.current,range=anchorRange();if(!ed)return
-    ed.chain().focus().insertContentAt(range?.to??ed.state.doc.content.size,{type:'explanation',attrs:{id:crypto.randomUUID(),title,origin:body?'ai':'user'},content:body||[{type:'paragraph'}]}).run()
+  function addPaper(body?:JSONContent[],title='我的小纸条',selection=context){
+    const ed=editor.current,range=anchorRange(selection);if(!ed)return false
+    if(!range&&(body||selection.anchorId)){setError('原段落已变化，请重新选择。');return false}
+    return ed.chain().focus().insertContentAt(range?.to??ed.state.doc.content.size,{type:'explanation',attrs:{id:crypto.randomUUID(),title,origin:body?'ai':'user'},content:body||[{type:'paragraph'}]}).run()
   }
   async function ask(){
     if(!configured){onSettings();return}if(!instruction.trim()||!context.anchorId||thinking)return
+    const selection={...context}
     setThinking(true);setError('')
     try{
       await flush()
-      const current=JSON.stringify(latest.current),selection={...context}
-      const result=await callbacks.current.call({command:'note-edit',id:job.id,key:noteKey,revision:revision.current,mode,anchorId:selection.anchorId,selection:selection.text,instruction:instruction.trim()})
+      const current=JSON.stringify(latest.current)
+      const result=await callbacks.current.call({command:'note-edit',id:job.id,key:noteKey,revision:revision.current,mode,anchorId:selection.text?selection.anchorId:selection.paragraphId||selection.anchorId,selection:selection.text,instruction:instruction.trim()})
       if(mounted.current)setProposal({...result.proposal,selectionContext:selection,base:current})
     }catch(e){if(mounted.current)setError((e as Error).message)}finally{if(mounted.current)setThinking(false)}
   }
   function apply(){
     const ed=editor.current;if(!ed||!proposal)return
     if(JSON.stringify(latest.current)!==proposal.base){setError('正文已变化，建议未写入；请关闭预览后重新提问。');return}
-    if(proposal.mode==='question')addPaper(proposal.content.content,proposal.title)
+    if(proposal.mode==='question'){
+      if(!addPaper(proposal.content.content,proposal.title,proposal.selectionContext))return
+    }
     else if(proposal.selectionContext.text){
       const {from,to,text}=proposal.selectionContext
       if(ed.state.doc.textBetween(from,to,'\n',mathText)!==text){setError('选区已变化，请重新选择。');return}
       ed.chain().focus().command(({tr})=>{const marks=tr.doc.resolve(from).marks().map(mark=>mark.toJSON());tr.replaceWith(from,to,proposal.content.content[0].content.map((node:JSONContent)=>ed.schema.nodeFromJSON(node.type==='text'?{...node,marks:[...marks.filter(mark=>!node.marks?.some(m=>m.type===mark.type)),...(node.marks||[])]}:node)));return true}).run()
-    }else{const range=anchorRange();if(!range){setError('段落已变化，请重新选择。');return}const target=ed.state.doc.nodeAt(range.from)?.type.name==='explanation'?{from:range.from+1,to:range.to-1}:range;ed.chain().focus().insertContentAt(target,proposal.content.content).run()}
+    }else{const range=anchorRange(proposal.selectionContext);if(!range){setError('段落已变化，请重新选择。');return}const target=ed.state.doc.nodeAt(range.from)?.type.name==='explanation'?{from:range.from+1,to:range.to-1}:range;ed.chain().focus().insertContentAt(target,proposal.content.content).run()}
     setProposal(null);setComposer(false);setInstruction('');setContext(empty)
     ed.commands.setTextSelection(ed.state.selection.to)
     ed.commands.command(({tr,dispatch})=>{dispatch?.(tr.setMeta('reading-tree-clear-selection',true).setMeta('addToHistory',false));return true})

@@ -174,11 +174,20 @@ function SingleSourceReader({ document, position, expanded = false, onExpand, ch
     opened.current = document.id
     follower.current?.to(() => {
       const pageTop = target.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop
-      const withinPage = target.getBoundingClientRect().height * fraction
+      const height = target.getBoundingClientRect().height
+      if (pdfMode && manualPage === null && position.readingOffset !== undefined && !position.quote) {
+        const margin = root.clientHeight * 0.24
+        const next = target.nextElementSibling
+        const nextTop = next ? pageTop + next.getBoundingClientRect().top - target.getBoundingClientRect().top : pageTop + height
+        const from = Math.max(0, pageTop-margin)
+        const to = Math.min(root.scrollHeight-root.clientHeight, nextTop-margin)
+        return from + (to-from)*fraction
+      }
+      const withinPage = height * fraction
       const context = Math.min(withinPage, root.clientHeight * 0.24)
       return pageTop + withinPage - context
     }, first, { readingOffset: manualPage === null ? position.readingOffset : undefined })
-  }, [document.id, page, fraction, position.readingOffset, manualPage, width, viewportHeight, renderEpoch, expanded])
+  }, [document.id, page, fraction, position.readingOffset, position.quote, pdfMode, manualPage, width, viewportHeight, renderEpoch, expanded])
   // Stable page slots prevent removal of the preceding page from shifting the
   // scroll origin at every page boundary. Only nearby PDF canvases are painted.
   const pages = document.pages

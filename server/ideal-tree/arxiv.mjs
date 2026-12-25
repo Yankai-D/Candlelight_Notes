@@ -54,10 +54,12 @@ async function limited(read,url,signal) {
 }
 export function createArxivSearch(read, sourceId) {
   const cache=new Map();
-  return async ({query='',ids=[]},signal) => {
+  return async ({query='',ids=[],title=''},signal) => {
     const valid=[...new Set(ids.map(arxivId).filter(Boolean))].slice(0,2);
-    const terms=(query.match(/[\p{L}\p{N}_-]+/gu)||[]).slice(0,12);
-    const key=JSON.stringify([terms,valid]);
+    const field=title?'ti':'all';
+    const terms=title ? [...new Set(title.match(/[\p{L}\p{N}]{3,}/gu))].sort((a,b)=>b.length-a.length).slice(0,6)
+      : (query.match(/[\p{L}\p{N}_-]+/gu)||[]).slice(0,12);
+    const key=JSON.stringify([field,terms,valid]);
     if(cache.has(key)&&Date.now()-cache.get(key).checkedAt<86400000) return structuredClone(cache.get(key));
     const sources=[],problems=[];
     const collect=items=>items.forEach(item=>{
@@ -79,7 +81,7 @@ export function createArxivSearch(read, sourceId) {
       }
     }
     if(terms.length) {
-      try { await api({search_query:terms.map(t=>`all:"${t}"`).join(' AND '),start:'0',max_results:'5',sortBy:'relevance',sortOrder:'descending'}); }
+      try { await api({search_query:terms.map(t=>`${field}:"${t}"`).join(' AND '),start:'0',max_results:'5',sortBy:'relevance',sortOrder:'descending'}); }
       catch { signal?.throwIfAborted(); problems.push('arXiv 关键词检索暂不可用，可稍后重新查找。'); }
     }
     const result={sources,problems,checkedAt:Date.now()};

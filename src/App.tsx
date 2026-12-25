@@ -9,7 +9,7 @@ import { Onboarding } from './components/Onboarding'
 import { BrandMark } from './components/BrandMark'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { legacyPaperRoute, legacySections, routePosition } from '../shared/paper-route.mjs'
-import { paperGaps } from '../shared/paper-gaps.mjs'
+import { paperGaps, unresolvedPaperGaps } from '../shared/paper-gaps.mjs'
 import { brand } from '../shared/brand.mjs'
 import { materialAccept, richMaterial } from '../shared/material-formats.mjs'
 import './import.css'
@@ -17,7 +17,9 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Library, Check, ChevronDown, ChevronRight, CircleHelp, Clock3, FilePlus2, FileText, Focus, History, Leaf, LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Sparkles, Sprout, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { SourceReader } from './components/SourceContext'
 import { ContinuousNotes } from './components/ContinuousNotes'
-import { applyOverview, canMakeOverview, overviewSample } from '../shared/paper-overview.mjs'
+import { insertionDepth } from './slipSelection'
+import { applyOverview, canMakeOverview, overviewSample, overviewText } from '../shared/paper-overview.mjs'
+import { localArxivLink } from '../shared/overview-copy.mjs'
 import { ReadingToolbar } from './components/ReadingToolbar'
 import { applyVisualTheme, readVisualTheme, saveVisualTheme, type VisualTheme } from './theme'
 import { ReadingRoute } from './components/ReadingRoute'
@@ -64,7 +66,7 @@ type ModalName = 'import' | 'discover' | 'maintenance' | 'records' | 'conflict' 
 const NotePreview = lazy(() => import('./components/NotePreview').then(module => ({ default: module.NotePreview })))
 type Pending = { request: EditRequest; result: any; selection: SelectionContext | null; model: string }
 const initialConfig: ModelConfig = { baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', configured: false, token: '' }
-const initialContext: SelectionContext = { from: 1, to: 1, text: '', anchorId: '', label: '' }
+const initialContext: SelectionContext & { chapterId: string } = { chapterId: '', from: 1, to: 1, text: '', anchorId: '', label: '' }
 
 function download(name: string, content: string, mime = 'text/markdown;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
@@ -120,7 +122,7 @@ export default function App() {
   const [missingDocument, setMissingDocument] = useState<{ id: string; title: string; paths: string[]; canRead: boolean } | null>(null)
   const [importLocation, setImportLocation] = useState<{ title: string; directory: string; resolve: (path: string | null) => void } | null>(null)
   const [toast, setToast] = useState('')
-  const [context, setContext] = useState<SelectionContext>(initialContext)
+  const [context, setContext] = useState(initialContext)
   const [instruction, setInstruction] = useState('')
   const [action, setAction] = useState<EditRequest['action']>('explain')
   const [scope, setScope] = useState<EditRequest['scope']>('selection')
@@ -148,7 +150,6 @@ export default function App() {
   const [preparing, setPreparing] = useState(false)
   const preparationJob = useRef(false)
   const editors = useRef(new Map<string, Editor>())
-  const contextChapter = useRef('')
   const restoredDocument = useRef('')
   const scrollFrame = useRef(0)
   const chapterNavigation = useRef<{ id: string; top: number; blockId?: string } | null>(null)
@@ -164,10 +165,17 @@ export default function App() {
   const doc = documents.find(d => d.id === activeId)
   const canRegenerate = Boolean(doc?.preparation || doc?.chapters.some(c => c.status === 'ready'))
   const docRef = useRef(doc); docRef.current = doc
+  const overviewCopyRequest = useRef<AbortController | null>(null)
   const desktopBusy = useRef(false); desktopBusy.current = importing || removing || !!busy || preparing || organizing || exporting || !!pending || onboardingBusy
   const oldOutline = useMemo(() => legacySections(doc), [doc?.pages, doc?.activeNotebookId, doc?.chapters[0]?.title])
   const projection = useMemo(() => legacyPaperRoute(doc, oldOutline), [oldOutline, doc?.chapters])
   const gaps = useMemo(() => paperGaps(doc), [doc?.pages, doc?.chapters, doc?.storageIssue])
+  const missingNumbers = useMemo(() => unresolvedPaperGaps(doc && projection ? { ...doc, chapters:projection.route } : doc, gaps), [doc?.chapters, projection, gaps])
+  const noteCount = useMemo(() => {
+    const count = (node: JSONContent): number => node.type === 'explanation' ? 1 :
+      node.content?.reduce((total,child) => total + count(child), 0) || 0
+    return doc?.chapters.reduce((total,c) => total + count(c.content), 0) || 0
+  }, [doc?.chapters])
   const chapterIndex = doc ? Math.max(0, doc.chapters.findIndex(c => c.id === doc.currentChapter)) : 0
   const displayChapters = (projection?.chapters || doc?.chapters) as LearningDocument['chapters'] | undefined
   const positionInRoute = routePosition(projection?.route, chapterIndex, doc?.chapters[chapterIndex], doc?.readingAnchor, chapterProgress)
@@ -270,7 +278,7 @@ export default function App() {
     return () => window.removeEventListener('source-page', handler)
   }, [])
   useEffect(() => {
-    setContext(initialContext); contextChapter.current = ''; setPending(null); setError(''); setSourceOverride(null)
+    setContext(initialContext); setPending(null); setError(''); setSourceOverride(null)
     const root = article.current
     if (root && chapterNavigation.current) root.scrollTo({ top: root.scrollTop, behavior: 'instant' })
     chapterNavigation.current = null
@@ -333,7 +341,7 @@ export default function App() {
   function followReading() {
     const root = article.current, current = docRef.current
     if (!root || !current || restoredDocument.current !== notebookKey(current) || root.clientHeight <= 0) return
-    const location = locateReading(current.chapters, collectReadingLayout(root), root.scrollTop, root.clientHeight, root.scrollHeight)
+    const location = locateReading(current.chapters, collectReadingLayout(root), root.scrollTop, root.clientHeight, root.scrollHeight, current.kind === 'pdf')
     if (!location) return
     setProgress(location.progress * 100)
     const navigation = chapterNavigation.current
@@ -347,9 +355,11 @@ export default function App() {
       chapterNavigation.current = null
     }
     setChapterProgress(location.chapterProgress)
-    setSourcePosition({ ...location.source, fraction: Math.round(location.source.fraction * 100) / 100, readingOffset: root.scrollTop })
+    setSourcePosition({ ...location.source, readingOffset: root.scrollTop })
     setSourceOverride(null)
-    if (contextChapter.current && contextChapter.current !== location.chapterId) { setContext(initialContext); contextChapter.current = '' }
+    // Reading position can lag behind a pointer selection at a chapter boundary.
+    // A highlighted passage belongs to its own editor until submitted or cleared.
+    setContext(prev => prev.chapterId && !prev.text && prev.chapterId !== location.chapterId ? initialContext : prev)
     const anchor = root.scrollTop <= 1 && location.chapterId === current.chapters[0].id ? undefined :
       { chapterId: location.chapterId, blockId: location.blockId, fraction: Math.round(location.withinBlock * 100) / 100 }
     mutate(d => d.currentChapter === location.chapterId && d.currentPage === location.source.page && JSON.stringify(d.readingAnchor) === JSON.stringify(anchor) ? d : ({ ...d, currentChapter: location.chapterId, currentPage: location.source.page, readingAnchor: anchor }), 'position')
@@ -365,9 +375,8 @@ export default function App() {
     if (root) root.scrollTo({ top: root.scrollTop, behavior: 'instant' })
     scheduleReading()
   }
-  function selectInChapter(id: string, selection?: SelectionContext) {
-    contextChapter.current = id
-    if (selection) setContext(selection)
+  function selectInChapter(id: string, selection: SelectionContext) {
+    setContext({ ...selection, chapterId: id })
     const target = docRef.current?.chapters.find(c => c.id === id)
     if (target) {
       const source = sourceAt(target, selection?.anchorId || docRef.current?.readingAnchor?.blockId, 0)
@@ -507,6 +516,26 @@ export default function App() {
     if (!current) throw new Error('资料或笔记已不存在。')
     if (title !== null && (!title.trim() || title.length > (current.library ? 200 : 400))) throw new Error('名称为空或过长。')
     await saveTitle(current, title)
+  }
+  async function copyPaperOverview(current: LearningDocument, chapter: LearningDocument['chapters'][number]) {
+    overviewCopyRequest.current?.abort()
+    const request = new AbortController()
+    overviewCopyRequest.current = request
+    const workspaceToken = configRef.current.workspaceToken
+    const title = typeof chapter.overview === 'object' && chapter.overview.title || current.naming?.originalTitle
+    let url = localArxivLink(current)
+    if (!url && title && current.kind === 'pdf') {
+      const first = current.pages[0]?.text.slice(0,3200) || ''
+      const header = first.match(/^[\s\S]*?\n\s*(?:abstract\b|摘要)/iu)?.[0] || first
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(4500)])
+      const result = await api('/api/overview-link', { title, header, workspaceToken }, signal).catch(()=>null)
+      url = result?.url || ''
+    }
+    if (request.signal.aborted || workspaceToken !== configRef.current.workspaceToken ||
+        !docRef.current || notebookKey(docRef.current) !== notebookKey(current)) return
+    const text = overviewText(chapter,current,url)
+    if (!text) return notify('没有可复制的速览正文。')
+    notify(await copyOverview(text) ? '已复制原文速览' : '无法访问剪贴板，请选中速览正文复制。')
   }
   async function suggestName(current: LearningDocument, signal: AbortSignal, runId: string = crypto.randomUUID()) {
     const sample = namingSample(current)
@@ -706,7 +735,7 @@ export default function App() {
     const top = Math.max(0, Math.min(root.scrollHeight - root.clientHeight, root.scrollTop + (block || target).getBoundingClientRect().top - root.getBoundingClientRect().top - offset))
     cancelAnimationFrame(scrollFrame.current)
     chapterNavigation.current = { id, top, blockId }
-    setContext(initialContext); contextChapter.current = ''; setSourceOverride(null); setChapterProgress(0)
+    setContext(initialContext); setSourceOverride(null); setChapterProgress(0)
     const chapter = docRef.current!.chapters.find(c => c.id === id)!
     const source = sourceAt(chapter, blockId, 0)
     setSourcePosition(source)
@@ -715,13 +744,13 @@ export default function App() {
     scheduleReading()
     setShowSidebar(false)
   }
-  function addNote(targetChapter = docRef.current?.currentChapter) {
+  function addNote(targetChapter = context.chapterId || docRef.current?.currentChapter) {
     if (docRef.current?.storageIssue) return
     const editor = doc && editors.current.get(notebookKey(doc, targetChapter))
     if (!editor || !doc || !chapter) return
     const { $from } = editor.state.selection
-    let position = $from.depth ? $from.after(1) : editor.state.doc.content.size
-    if (contextChapter.current !== targetChapter && doc.readingAnchor?.chapterId === targetChapter) {
+    let position = $from.depth ? $from.after(insertionDepth($from)) : editor.state.doc.content.size
+    if (context.chapterId !== targetChapter && doc.readingAnchor?.chapterId === targetChapter) {
       editor.state.doc.forEach((node, offset) => { if (node.attrs.id === doc.readingAnchor?.blockId) position = offset + node.nodeSize })
     }
     mutate(d => snapshot(d, '添加小纸条之前'))
@@ -734,7 +763,7 @@ export default function App() {
     const chapters = sources && requestedAction !== 'generate' && requestedScope !== 'document'
       ? current.chapters.map(c => c !== target ? c : { ...c, sourceSpan: undefined, sourcePages: [...new Set([...c.sourcePages, ...sources])].sort((a,b) => a-b) })
       : current.chapters
-    const selection = contextChapter.current === target.id ? context : initialContext
+    const selection = context.chapterId === target.id ? context : initialContext
     const readingBlock = current.readingAnchor?.chapterId === target.id ? current.readingAnchor.blockId : ''
     return { action: requestedAction, scope: requestedScope, instruction: prompt, revision: current.revision, notebookId: current.activeNotebookId, chapterId: target.id, anchorId: selection.anchorId || readingBlock || target.content.content?.[0]?.attrs?.id, selection: selection.text,
       learning: settings, documentId: current.id, ...(settings.mode === 'adaptive' ? { knowledge: learnerProfile(background) } : {}),
@@ -750,8 +779,11 @@ export default function App() {
     const selectedAction = override || action
     if (selectedAction === 'generate') return
     if (selectedAction === 'rewrite' && !context.text) { setError('先在正文中选中要改写的文字，再告诉 AI 你的想法。'); return }
-    const request = makeRequest(doc, selectedAction, selectedAction === 'style' ? scope === 'document' ? 'document' : 'chapter' : 'selection', prompt || instruction.trim() || defaultEditInstruction(notebookSettings(doc), selectedAction), targetChapter)
     const submittedSelection = { ...context }
+    const selectedChapter = selectedAction === 'explain' || selectedAction === 'rewrite' ? submittedSelection.chapterId : ''
+    const destination = selectedChapter || targetChapter || doc.currentChapter
+    const request = makeRequest(doc, selectedAction, selectedAction === 'style' ? scope === 'document' ? 'document' : 'chapter' : 'selection', prompt || instruction.trim() || defaultEditInstruction(notebookSettings(doc), selectedAction), destination)
+    if (selectedChapter && !submittedSelection.anchorId) { setError('无法定位所选段落，请重新选择。'); return }
     clearSelection()
     setBusy('正在结合原文思考…'); setError(''); setPending(null)
     abort.current = new AbortController()
@@ -760,24 +792,26 @@ export default function App() {
     let completed = false
     try {
       const data = await api('/api/edit', request, signal, session.observe)
+      signal.throwIfAborted()
+      if (!docRef.current || notebookKey(docRef.current) !== notebookKey(doc)) return
       setPending({ request, result: data.result, selection: submittedSelection, model: data.model })
       completed = true
     } catch (e) { if ((e as Error).name !== 'AbortError') setError((e as Error).message) }
     finally { session.finish(signal.aborted ? 'paused' : completed ? 'complete' : 'failed'); setBusy(''); abort.current = null }
   }
   function clearSelection() {
-    const editor = doc && editors.current.get(notebookKey(doc, contextChapter.current))
+    const editor = doc && editors.current.get(notebookKey(doc, context.chapterId))
     if (editor && !editor.isDestroyed) {
       editor.chain().setMeta('reading-tree-clear-selection', true).setMeta('addToHistory', false).setTextSelection(editor.state.selection.to).run()
       const native = window.getSelection()
       if (native?.anchorNode && editor.view.dom.contains(native.anchorNode)) native.removeAllRanges()
     }
-    setContext(initialContext); contextChapter.current = ''
+    setContext(initialContext)
   }
   function applyPending() {
     if (!pending || !doc) return
     try {
-      if (doc.activeNotebookId !== pending.request.notebookId || doc.revision !== pending.request.revision) throw new Error('笔记已在生成期间发生变化。为保留你的编辑，请重新发起修改。')
+      if (doc.id !== pending.request.documentId || doc.activeNotebookId !== pending.request.notebookId || doc.revision !== pending.request.revision) throw new Error('笔记已在生成期间发生变化。为保留你的编辑，请重新发起修改。')
       const before = snapshot(doc, `${pending.request.action === 'explain' ? '添加 AI 纸条' : pending.request.action === 'rewrite' ? '选区改写' : pending.request.action === 'style' ? '风格调整' : '生成本章'}之前`)
       if (pending.request.action === 'rewrite') {
         const editor = editors.current.get(notebookKey(doc, pending.request.chapterId))
@@ -791,7 +825,7 @@ export default function App() {
           tr.replaceWith(from, to, nodes); return true
         }).run()
       } else {
-        const updated = applyResult(before, pending.request, pending.result) as LearningDocument
+        const updated = applyResult(before, pending.request, pending.result, pending.selection?.paragraphId) as LearningDocument
         mutate(() => updated)
       }
       setPending(null); setInstruction(''); setContext(initialContext); notify('已写入学习笔记 · 可在修改记录中撤销')
@@ -881,7 +915,7 @@ export default function App() {
       outcome = result.preparation.status === 'complete' ? 'complete' : held ? 'partial' : 'failed'
       session.chapter({ title: result.title, done: result.preparation.completedIds.length, total: result.chapters.length })
       if (result.preparation.status === 'complete') {
-        let saved = result, message = '全文笔记已就绪。之后的追问与修改会留在这份笔记里。'
+        let saved = result, message = '笔记已保存。'
         // Naming is optional and begins only after the final notebook write.
         if (automaticNaming && configRef.current.noteNamingVersion === 1 && !signal.aborted && namingStatus(result) === 'new') {
           setBusy('笔记已保存，正在提炼标题并核对出处…')
@@ -895,7 +929,7 @@ export default function App() {
         if (!signal.aborted && canMakeOverview(saved, true)) {
           try {
             if (await writeOverview(saved, signal, result.preparation.workflow?.id)) message = '全文与原文速览已保存。'
-          } catch { message = '全文已保存。可在摘要处单独生成速览。' }
+          } catch { /* Optional overview failure is recorded separately. Keep the notebook's save status. */ }
         }
         if (!signal.aborted) notify(message)
       }
@@ -910,7 +944,7 @@ export default function App() {
   }
   async function finishReading() {
     if (!doc) return
-    try { await saveCollection(updateCollectionItem(collectionRef.current, doc.id, { status: 'completed' }) as Collection); notify('已移入「已完成」，学习画像保持不变。') }
+    try { await saveCollection(updateCollectionItem(collectionRef.current, doc.id, { status: 'completed' }) as Collection); notify('已完成') }
     catch { setError('学习状态保存失败，请检查本机存储空间与写入权限后重试。') }
   }
   const cancelRequest = () => { abort.current?.abort(); notify('已取消。已保存的笔记不受影响。') }
@@ -951,7 +985,6 @@ export default function App() {
   const emptyCount = doc ? remainingChapters(doc).length : 0
   const generationErrors = preparationErrors(doc?.preparation)
   const wordCount = doc?.chapters.reduce((total, c) => total + textOf(c.content).replace(/\s/g, '').length, 0) || 0
-  const noteCount = doc?.chapters.reduce((total, c) => total + (c.content.content?.filter(n => n.type === 'explanation').length || 0), 0) || 0
   const contextLabel = context.text ? `已选中 ${context.text.length} 字` : context.label ? `光标所在段落 · ${context.label.slice(0, 18)}…` : '在正文中选择一句话，或将光标放在一个段落'
   const conflictDocument = documents.find(d=>d.id===resolving)
   function reviewConflict(id:string) { setResolving(id); setModal('conflict') }
@@ -1006,6 +1039,10 @@ export default function App() {
       <section className="article-scroll" ref={article} onScroll={scheduleReading}
         onWheel={interruptChapterNavigation} onTouchStart={interruptChapterNavigation} onPointerDown={interruptChapterNavigation}
         onKeyDown={event => { if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) interruptChapterNavigation() }}>
+        {missingNumbers.length > 0 && <div className="preparation-banner chapter-number-warning" role="status">
+          <div className="preparation-heading"><span>章节编号不连续，缺少第 {missingNumbers.join('、')} 章</span></div>
+          <p>未能从原文确认这些章节的起止位置。相邻正文已保留，请对照原文核查。</p>
+        </div>}
         {gaps && !preparing && <div className="preparation-banner">
           <div className="preparation-heading"><span>原文第 {gaps.missing.join('、')} 章被合并到了前一章</span></div>
           <p>修复会重新生成第 {gaps.affected.join('、')} 章{emptyCount ? '，并继续未完成的章节' : ''}。其余已完成章节不变。修复前的正文和小纸条会保存在修改记录中。</p>
@@ -1022,15 +1059,15 @@ export default function App() {
         {!!doc.sourceWarnings?.length && <details className="source-import-notice"><summary>资料读取说明</summary>{doc.sourceWarnings.map(message=><p key={message}>{message}</p>)}</details>}
         <ContinuousNotes document={projection ? { ...doc, chapters: projection.chapters } : doc} fontSize={fontSize} readOnly={readOnly || preparing || !!doc.storageIssue}
           onMakeOverview={!busy && !pending && !readOnly && canMakeOverview(doc) ? () => void makeOverview() : undefined}
-          onCopyOverview={async text => notify(await copyOverview(text) ? '已复制原文速览' : '无法访问剪贴板，请选中速览正文复制。')}
-          highlight={context.text && !busy && !pending ? { chapterId: contextChapter.current, from: context.from, to: context.to } : undefined}
+          onCopyOverview={chapter => void copyPaperOverview(doc, chapter)}
+          highlight={context.text && !busy && !pending ? { chapterId: context.chapterId, from: context.from, to: context.to } : undefined}
           onChange={(id, content) => changeContent(id, content, notebookKey(doc))} onSelection={(id, selection) => { if (docRef.current && notebookKey(docRef.current) === notebookKey(doc)) selectInChapter(id, selection) }}
           onReady={(id, editor) => { editors.current.set(notebookKey(doc, id), editor); setEditorEpoch(n => n + 1) }}
           onAddNote={addNote} onFinish={() => void finishReading()} finished={collection.items[doc.id]?.status === 'completed'}
           onSource={id => { setSourceOverride(doc.chapters.find(c => c.id === id)!.sourcePages[0]); setModal('source') }} />
       </section>
       <div className="composer-dock">
-        {generationProgress?.key === notebookKey(doc) && <GenerationProgress value={generationProgress.value} />}
+        {generationProgress?.key === notebookKey(doc) && <GenerationProgress key={generationProgress.value.startedAt} value={generationProgress.value} onDismiss={() => setGenerationProgress(current => current === generationProgress ? null : current)} />}
         {context.text && !pending && !busy && <div className="selection-bar"><span>“{context.text.slice(0, 42)}{context.text.length > 42 ? '…' : ''}”</span><button onClick={() => { setAction('explain'); void requestEdit('explain', defaultEditInstruction(notebookSettings(doc), 'explain')) }}><LightbulbIcon /> 人话讲解</button><button onClick={() => { setAction('rewrite'); promptInput.current?.focus() }}>改写这句</button><button aria-label="清除选区" onClick={clearSelection}><X size={13} /></button></div>}
         {pending && <div className="suggestion-panel"><div className="suggestion-heading"><span><Sparkles size={15} /> {pending.request.action === 'explain' ? '一张新的讲解纸条' : pending.request.action === 'generate' ? '本章笔记已整理' : '修改建议已就绪'}</span><button aria-label="放弃建议" onClick={() => setPending(null)}><X size={16} /></button></div><p className="suggestion-summary">{doc.chapters.find(c => c.id === pending.request.chapterId)?.title} · {pending.result.summary}</p><div className="suggestion-preview">{pending.result.title && <strong>{pending.result.title}</strong>}<Suspense fallback={<span>...</span>}><NotePreview action={pending.request.action} result={pending.result} /></Suspense></div><div className="suggestion-footer"><span>{pending.request.action === 'generate' && doc.chapters.find(c => c.id === pending.request.chapterId)?.status === 'ready' ? '应用后替换本章 · 原版本会保留' : pending.request.action === 'explain' ? '将插入所选段落之后' : '修改可通过历史记录恢复'}</span><button className="quiet-button" onClick={() => setPending(null)}>放弃</button><button className="primary" onClick={applyPending}><Check size={14} /> 写入笔记</button></div></div>}
         <div className={`ai-composer ${busy ? 'is-busy' : ''}`}>

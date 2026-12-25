@@ -6,6 +6,32 @@ export const NOTE_FORMAT = 'reading-tree-note-v1';
 export const noteFormatPrompt = `统一内容格式 ${NOTE_FORMAT}：正文、讲解小纸条、改写和风格编辑使用同一规则。字段仍是 JSON 字符串，段落由数组/blocks 表达；可用 **重点**、*术语*、行内代码，不生成 HTML、图片或 Markdown 表格。公式只用配对的 \\(…\\) 和 \\[...\\]；不要使用美元定界符、公式代码围栏或裸 LaTeX 环境，不要把数学公式包进行内代码。JSON 解析后每个定界符仅有一个反斜杠，公式内部 aligned 的 \\\\ 换行保留。不要额外转义整段字符串。title/summary 是普通文字，公式放在正文。输出会先由统一编译器转成文本、强调、列表和 math(latex,display) 节点，校验通过后才能写入；不要自行输出渲染节点或 SVG。`;
 
 const md = new MarkdownIt({ html: false, linkify: false, typographer: false, breaks: true }).disable(['table', 'image']);
+// CommonMark punctuation flanking leaves e.g. **结论：**这一步 literal.
+// Change only ambiguous CJK boundaries, after code and escape processing.
+// Keep markdown-it's pair balancing, nesting, and unmatched-marker handling.
+function cjkBoundary(text, punctuation) {
+  return /\p{P}/u.test(punctuation) && (/\p{Script=Han}/u.test(text) ||
+    /[\u3001-\u303f\uff01-\uff65“”‘’]/u.test(punctuation) && /[\p{L}\p{N}]/u.test(text));
+}
+md.inline.ruler.before('emphasis', 'cjk_emphasis', (state, silent) => {
+  if (silent || state.src[state.pos] !== '*') return false;
+  const {length,can_open,can_close} = state.scanDelims(state.pos,true);
+  if (length>2) return false;
+  const left=state.src[state.pos-1] || '', right=state.src[state.pos+length] || '';
+  const open=cjkBoundary(left,right);
+  const close=cjkBoundary(right,left);
+  if (!open && !close) return false;
+  for (let i=0;i<length;i++) {
+    state.push('text','',0).content='*';
+    state.delimiters.push({marker:42,length,token:state.tokens.length-1,end:-1,open:open || can_open,close:close || can_close});
+  }
+  state.pos+=length;
+  return true;
+});
+
+export function plainSlipTitle(title) {
+  return title?.replace(/\*\*([^*\n]+)\*\*/gu,'$1').replace(/__([^_\n]+)__/gu,'$1');
+}
 // Some providers omit the ATX separator on a standalone subquestion label.
 // Recognize only this narrow shape at block level, so code, formulas, ordinary
 // hashes and inline text keep their literal meaning in every rendering path.
@@ -108,16 +134,37 @@ export function resultRendering(action, result) {
 // Conservative one-time compatibility pass for stored raw text. Existing math
 // and code nodes, source quotes, IDs and historical versions remain intact.
 export function upgradeNoteFormat(document, now = Date.now()) {
-  if (document.noteFormatVersion >= 1) return document;
-  const upgrade = node => {
+  // No new node types. Keep v1 notebooks readable by older installations.
+  if (document.noteFormatVersion === 1 && document.slipFormatVersion === 1) return document;
+  const slipsOnly = document.noteFormatVersion === 1;
+  const upgrade = (node, inSlip = false) => {
     if (node.type === 'math' || node.type === 'codeBlock' || node.marks?.some(m => m.type === 'code')) return node;
     if (!node.content) return node;
-    const content = node.content.flatMap(child => child.type === 'text' && !child.marks?.some(mark => mark.type === 'code') && /\\{1,2}[([]|\$|\*\*|`/.test(child.text)
-      ? noteInline(child.text, child.marks || []) : [upgrade(child)]);
-    return JSON.stringify(content) === JSON.stringify(node.content) ? node : { ...node, content };
+    const aiSlip = node.type === 'explanation' && node.attrs?.origin === 'ai';
+    const inside = aiSlip || inSlip;
+    if (slipsOnly && !inside && (node.type === 'paragraph' || node.type === 'heading')) return node;
+    const title = aiSlip ? plainSlipTitle(node.attrs.title) : node.attrs?.title;
+    let changed = title !== node.attrs?.title;
+    const content = node.content.flatMap(child => {
+      if (child.type !== 'text') {
+        const next = upgrade(child,inside);
+        if (next !== child) changed=true;
+        return [next];
+      }
+      if (child.marks?.some(mark=>mark.type==='code')) return [child];
+      if (slipsOnly ? !inside || child.marks?.length || !/\*\*[^*\n]+\*\*/u.test(child.text)
+                    : !/\\{1,2}[([]|\$|\*\*|`/.test(child.text)) return [child];
+      const nodes=noteInline(child.text, child.marks || []);
+      if (slipsOnly && !nodes.some(n=>n.marks?.some(m=>m.type==='bold'))) return [child];
+      if (JSON.stringify(nodes)===JSON.stringify([child])) return [child];
+      changed=true;
+      return nodes;
+    });
+    return !changed ? node : { ...node, ...(aiSlip ? {attrs:{...node.attrs,title}} : {}), content };
   };
   const chapters = document.chapters.map(chapter => ({ ...chapter, content: upgrade(chapter.content) }));
   const changed = chapters.some((chapter, i) => chapter.content !== document.chapters[i].content);
-  return { ...document, noteFormatVersion: 1, ...(changed ? { chapters, revision: document.revision + 1, updatedAt: now,
+  if (!changed && slipsOnly) return document;
+  return { ...document, noteFormatVersion: 1, slipFormatVersion: 1, ...(changed ? { chapters, revision: document.revision + 1, updatedAt: now,
     versions: [{ id: crypto.randomUUID(), time: now, label: '统一笔记与小纸条格式之前', chapters: structuredClone(document.chapters) }, ...(document.versions || [])].slice(0, 20) } : {}) };
 }

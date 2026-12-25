@@ -12,11 +12,17 @@ await mkdir(output,{recursive:true});
 const longTitle='从假设检验到方差分析：适用条件、操作流程、例题与课内变体的系统复习—'+'LongUnbrokenChapterTitle'.repeat(12);
 const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
 for(let n=1;n<=6;n++)pdf.addPage([400,550]).drawText(`Original source page ${n}. A complete synthetic example.`,{font,x:20,y:500,size:10});
+const quotes=Array.from({length:12},(_,i)=>'Column '+(i<6?'left':'right')+' line '+i);
+quotes.forEach((quote,i)=>pdf.getPage(0).drawText(quote,{font,x:i<6?20:220,y:460-83*(i%6),size:10}));
 const pdfData=Buffer.from(await pdf.save()).toString('base64');
 const material=id=>({id,title:`${id} ${longTitle}`,subtitle:'Synthetic source',filename:`${id}.pdf`,kind:'pdf',intent:'看懂这篇文章',createdAt:1,updatedAt:1,revision:0,currentPage:1,currentChapter:`${id}-1`,versions:[],
   pages:Array.from({length:6},(_,i)=>({number:i+1,text:`Original source page ${i+1}. A complete synthetic example.`})),
   chapters:Array.from({length:6},(_,i)=>({id:`${id}-${i+1}`,title:`${i+1}. ${longTitle}`,sourcePages:[i+1],status:'ready',content:{type:'doc',content:[paragraph('阅读笔记中的完整讲解。'.repeat(35))]}}))});
 const sources=[material('source-a'),material('source-b')];
+sources[0].chapters[0].content.content=quotes.map(sourceQuote=>paragraph('双栏页的原文需要连续对照。'.repeat(9),{sourcePages:[1],sourceQuote}));
+sources[0].pages[0].text=quotes.join('\n');
+sources[0].generatedAt=100;
+sources[1].createdAt=10;
 const collection={version:1,folders:[{id:'final',name:'期末复习',kind:'bundle'},{id:'math',name:'数学',kind:'bundle',parentId:'final'}],items:{'source-a':{folderId:'final',status:'imported',inTree:false},'source-b':{folderId:'math',status:'imported',inTree:false}}};
 const note=createBundleNote(captureBundleContext(sources,collection,'final'),'期末复习讲义 '+longTitle);
 note.chapters=Array.from({length:6},(_,i)=>({id:`note-${i+1}`,title:`${i+1}. ${longTitle}`,subtitle:longTitle,sourcePages:[i*2+1,i*2+2],status:'ready',content:{type:'doc',content:[paragraph('先识别问题的条件，再选择方法并检查结果。'.repeat(40))]}}));
@@ -80,6 +86,12 @@ try {
     assert.equal(result.titleEllipsis,'ellipsis');assert.equal(result.titleTruncated,true);assert.ok(result.fullTitle.includes('LongUnbrokenChapterTitle'));
     checks.push({kind,...size,...result});
   }
+  await page.waitForSelector('.collection-document');
+  const rows=await page.$$eval('.collection-document',items=>items.map(el=>[el.getAttribute('aria-label'),el.querySelector('time')?.innerText]));
+  const positions=sources.map(source=>rows.findIndex(r=>r[0]==='打开 '+source.title));
+  assert.ok(positions[1]>=0 && positions[1]<positions[0],JSON.stringify(positions));
+  assert.match(rows[positions[1]][1],/导入于/);
+  assert.match(rows[positions[0]][1],/生成于/);
   await open(note.title);
   for(const size of [{width:1920,height:1080},{width:1440,height:900},{width:1280,height:720},{width:1000,height:700},{width:390,height:844}])await fitted('bundle',size);
   await page.setViewport({width:1440,height:900});await page.select('select[aria-label="选择参考原文"]','source-b');
@@ -124,6 +136,26 @@ try {
   // Also verify an ordinary paper with equally long chapter titles.
   for(const button of await page.$$('.collection-folder-link'))if(await button.evaluate(el=>el.textContent.includes('期末复习'))){await button.click();break;}
   await open(sources[0].title);await fitted('paper',{width:1280,height:720});
+  const samples=[];
+  for(const step of [1,2,3,4,5,6,7,8,9,8,7]){
+    await page.evaluate(step=>{
+      const root=document.querySelector('.article-scroll'),rect=root.getBoundingClientRect();
+      const [first,next]=root.querySelectorAll('[data-note-chapter]');
+      const start=first.getBoundingClientRect().top,end=next.getBoundingClientRect().top;
+      root.dispatchEvent(new WheelEvent('wheel',{deltaY:5,bubbles:true}));
+      root.scrollTo({top:root.scrollTop+start-rect.top- Math.min(88,root.clientHeight*.18)+(end-start)*step/10,behavior:'instant'});
+    },step);
+    await new Promise(resolve=>setTimeout(resolve,285));
+    const sample=await page.$eval('.sidebar-source .source-context-viewport',el=>[+el.dataset.followPage,+el.dataset.followFraction,el.scrollTop]);
+    assert.equal(sample[0],1);
+    assert.ok(Math.abs(sample[1]-step/10)<.01,JSON.stringify({step,sample}));
+    samples.push(sample[2]);
+  }
+  const stride=(samples[8]-samples[0])/8;
+  assert.ok(stride>0 && samples.every((y,i)=>Math.abs(y-samples[0]-(i<=8?i:16-i)*stride)<3),JSON.stringify(samples));
+  console.log('Two-column PDF scroll positions',samples);
+  await page.click('.reading-finished');
+  await page.waitForFunction(()=>document.querySelector('.toast')?.textContent==='已完成');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
   await writeFile(`${output}/report.json`,JSON.stringify({passed:true,checks,actualModelCalls:0},null,2));
   console.log(JSON.stringify({passed:true,checks:checks.length,actualModelCalls:0,output}));

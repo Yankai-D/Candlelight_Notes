@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, Check, ChevronRight, FileText, Folder, FolderInput, Layers3, Library, ListChecks, MoreHorizontal, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2 } from 'lucide-react'
 import type { BulkRemovalResult, Collection, CollectionFolder, Knowledge, LearningDocument, RemovalMode, StudyStatus } from '../types'
 import { canNameWithoutModel, namingCategories, namingStatus } from '../../shared/note-naming.mjs'
-import { latestGeneration, orderLibraryDocuments, orderLibraryFolders } from '../../shared/library.mjs'
+import { importedAt, latestGeneration, orderLibraryDocuments, orderLibraryFolders } from '../../shared/library.mjs'
 import { createFolder, deleteFolder, moveCollectionItems, studyStatuses, updateCollectionItem, updateFolder } from '../../shared/collection.mjs'
 import { bundleForDocument, bundleForFolder, folderAncestors, folderOutline, folderPath, descendantFolderIds } from '../../shared/folders.mjs'
 import { bundleMaterials, defaultBundleIntent } from '../../shared/bundle-context.mjs'
@@ -36,12 +36,14 @@ type Props = {
 }
 
 function GenerationTime({ document }: { document: LearningDocument }) {
-  const time = latestGeneration(document)
+  const generated = latestGeneration(document)
+  const time = generated || importedAt(document)
   if (!time) return null
+  const label = generated ? '生成于' : '导入于'
   const date = new Date(time)
   const pad = (n: number) => String(n).padStart(2, '0')
   const local = `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-  return <><time dateTime={date.toISOString()} title={`最近生成于 ${local}:${pad(date.getSeconds())}`}>生成于 {local}</time> · </>
+  return <><time dateTime={date.toISOString()} title={`${label} ${local}:${pad(date.getSeconds())}`}>{label} {local}</time> · </>
 }
 
 export function LibraryHome(props: Props) {

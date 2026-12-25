@@ -19,7 +19,7 @@ import { sourceSpanSchema } from '../shared/pdf-outline.mjs';
 import { parseMath, renderMath } from '../shared/math.mjs';
 import { templateFor, templatePrompt, isContinuousTemplate } from '../shared/learning-templates.mjs';
 import { reviewedSourceContext } from './reviewed-source.mjs';
-import { compileResult, noteFormatPrompt } from '../shared/note-format.mjs';
+import { compileResult, noteFormatPrompt, plainSlipTitle } from '../shared/note-format.mjs';
 import { learningGoalPrompt } from '../shared/learning-goal.mjs';
 import { defaultLearningIntent } from '../shared/learning-intent.mjs';
 import { bundleContextSchema, sourcePageSchema, bundlePlanInputSchema, validateBundlePlan, relatedBundleEvidence } from '../shared/bundle-context.mjs';
@@ -232,6 +232,8 @@ export function validateResult(input, raw, { references = true } = {}) {
     }
   }
   if (request.action === 'explain') {
+    result.title = plainSlipTitle(result.title);
+    result.summary = plainSlipTitle(result.summary);
     if (references) validateReferences(request, result);
   }
   if (request.action === 'generate') {

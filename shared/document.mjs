@@ -93,16 +93,37 @@ export function editableBlocks(chapters) {
 
 // Apply validated block operations to an immutable document snapshot. Selection
 // replacement uses ProseMirror's transaction so it can preserve rich-text marks.
-export function applyResult(document, request, result) {
+function insertionPoint(content, anchorId, paragraphId) {
+  const index = content.findIndex(node => node.attrs?.id === anchorId);
+  if (!anchorId || index < 0 || content.some((n,i)=>i !== index && n.attrs?.id === anchorId))
+    throw new Error('原段落已移动，请重新选择插入位置。');
+  if (!paragraphId) return { content, index };
+  const matches = [];
+  function visit(node) {
+    if (node.type === 'explanation') return;
+    node.content?.forEach((child,i) => {
+      if (['paragraph','heading','explanation'].includes(child.type) && child.attrs?.id === paragraphId)
+        matches.push({content:node.content,index:i});
+      else visit(child);
+    });
+  }
+  visit(content[index]);
+  if (matches.length !== 1) throw new Error('原段落已移动，请重新选择插入位置。');
+  return matches[0];
+}
+
+/** @param {string} [paragraphId] */
+export function applyResult(document, request, result, paragraphId) {
+  if ((request.documentId && request.documentId !== document.id) ||
+      (request.notebookId && request.notebookId !== document.activeNotebookId)) throw new Error('已切换笔记，未写入修改。');
   if (document.revision !== request.revision) throw new Error('笔记已发生变化。请重新发起修改，以免覆盖刚才的编辑。');
   const copy = structuredClone(document);
   const chapter = copy.chapters.find(c => c.id === request.chapterId);
   if (!chapter) throw new Error('找不到目标章节。');
   const rendering = resultRendering(request.action, result);
   if (request.action === 'explain') {
-    const index = chapter.content.content.findIndex(b => b.attrs?.id === request.anchorId);
-    if (index < 0) throw new Error('原段落已移动，请重新选择插入位置。');
-    chapter.content.content.splice(index + 1, 0, withIds({
+    const {content,index} = insertionPoint(chapter.content.content,request.anchorId,paragraphId);
+    content.splice(index + 1, 0, withIds({
       type: 'explanation', attrs: { title: result.title, sourcePages: result.sourcePages, origin: 'ai' },
       content: structuredClone(rendering.blocks),
     }));

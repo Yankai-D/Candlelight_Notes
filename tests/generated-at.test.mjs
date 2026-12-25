@@ -52,9 +52,19 @@ test('library and nested folders use the newest completed edition, never edit ti
   const docs=[{id:'a',generatedAt:20,library:{order:0}},{id:'b',notebooks:{adaptive:{preparation:{completedAt:30}}}},
     {id:'c',updatedAt:1000,createdAt:90}];
   const sorted=orderLibraryFolders(collection,docs);
-  assert.deepEqual(folderOutline({...collection,folders:sorted}).map(f=>f.id),['parent','child','early','old','empty']);
-  assert.deepEqual(orderLibraryDocuments(docs).map(d=>d.id),['b','a','c']);
+  assert.deepEqual(folderOutline({...collection,folders:sorted}).map(f=>f.id),['empty','parent','child','early','old']);
+  assert.deepEqual(orderLibraryDocuments(docs).map(d=>d.id),['c','b','a']);
   assert.equal(collection.folders[0].id,'old');
   collection.items.b.folderId='old';
-  assert.equal(orderLibraryFolders(collection,docs)[0].id,'old');
+  assert.equal(orderLibraryFolders(collection,docs)[1].id,'old');
+});
+
+test('every ungenerated import leads the generated group even when older, including partial tasks',()=>{
+  const docs=[{id:'old',createdAt:1,updatedAt:9000,library:{order:1}},
+    {id:'recent',createdAt:10,preparation:{status:'partial'}},
+    {id:'done',createdAt:50,generatedAt:100},{id:'other',createdAt:70,generatedAt:90}];
+  const order=()=>orderLibraryDocuments(docs).map(d=>d.id);
+  assert.deepEqual(order(),['recent','old','done','other']);
+  docs[1].generatedAt=120;
+  assert.deepEqual(order(),['old','recent','done','other']);
 });

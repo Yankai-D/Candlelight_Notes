@@ -19,11 +19,11 @@ const model = createServer(async (req,res) => {
   const body = JSON.parse(text), system = body.messages[0].content;
   let result;
   if (system.includes('template-routing-v2')) result = {task:'understand', material:'argument',fit:'direct',adaptation:'',templateId:'narrative',reason:'论文论证'};
-  else if (system.includes('paper-overview-v2')) {
+  else if (system.includes('paper-overview-v3')) {
     overviewCalls++;
     calls.push({ stage: 'overview', input: JSON.parse(body.messages[1].content) });
     result = overviewCalls === 2 || overviewCalls === 3 ? {} : {title, paragraphs:[
-      {text:'《原题》这篇论文从优化器的选择切入。',refs:[0]},
+      {text:'训练目标变了，优化器的选择是否也要改变？',refs:[0]},
       {text:'固定对照条件，才能判断结论的适用范围。',refs:[2,1]},
     ]};
   } else result = { kind:'research', originalTitle:title, title:'比较优化器', descriptor:'比较优化器' };
@@ -38,7 +38,7 @@ try {
   const store = new FileLibrary({ profile: join(app.directory,'profile'), defaultDirectory:join(app.directory,'documents') });
   const pages = [title+'\nAuthor Name\nAbstract\nTwo claims.','Method\nControlled.','Results\nLimited.'].map((text,i)=>({number:i+1,text}));
   for (const id of ['overview','fallback']) {
-    const document = ensureNotebooks({...createDemo(), id, demo:false, kind:'text', title:id, filename:'fixture.txt', subtitle:'', pages,
+    const document = ensureNotebooks({...createDemo(), id, demo:false, kind:'text', title:id, filename:'fixture.txt', subtitle:'ICML 2026 Spotlight：'+title+' · 来源：https://arxiv.org/pdf/2602.07729v1.pdf', pages,
       currentPage:1, currentChapter:'part0', chapters:chapters.map((title,i)=>({title,id:'part'+i,status:'empty',sourcePages:[i+1],content:{type:'doc',content:[]}}))});
     await store.command({action:'import',document,source:{name:document.filename,data:Buffer.from(pages.map(p=>p.text).join('\n')).toString('base64')}});
   }
@@ -77,7 +77,7 @@ try {
   assert.deepEqual(calls.map(v=>v.stage),[...chapters,'overview']);
   assert.deepEqual(calls[3].input.evidence.map(row=>row.text),notes);
   await page.click('.overview-action');
-  assert.equal(await page.evaluate(()=>window.copied),'《'+title+'》这篇论文从优化器的选择切入。\n\n固定对照条件，才能判断结论的适用范围。');
+  assert.equal(await page.evaluate(()=>window.copied),'ICML 2026 Spotlight：'+title+'\n\n训练目标变了，优化器的选择是否也要改变？\n\n固定对照条件，才能判断结论的适用范围。\n\nhttps://arxiv.org/abs/2602.07729');
   await page.waitForSelector('.preparation-banner',{hidden:true});
   const records=await store.command({action:'records-list',id:'overview'});
   assert.ok(records.some(r=>r.action==='paper-overview' && r.runId===runId && r.calls===1));
@@ -93,12 +93,13 @@ try {
     };
   });
   await page.click('.overview-action');
-  await page.waitForFunction(()=>window.copied?.startsWith('《Do We Need Adam?'));
+  await page.waitForFunction(()=>window.copied?.startsWith('ICML 2026 Spotlight：Do We Need Adam?'));
   assert.equal(overviewCalls,1);
   await page.click('[aria-label="资料库"]');
   await open('fallback');
   await waitForAction('生成速览');
   assert.equal(overviewCalls,3);
+  assert.doesNotMatch(await page.evaluate(()=>document.body.innerText),/可在摘要处单独生成速览/);
   assert.match(await page.$eval('[data-note-chapter="part0"]',el=>el.textContent),/论文的标题直接抛出两个判断/);
   await page.click('.overview-action');
   await waitForAction('复制速览');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pdfSections, chapterPages } from '../shared/pdf-outline.mjs';
-import { paperGaps } from '../shared/paper-gaps.mjs';
+import { paperGaps, unresolvedPaperGaps } from '../shared/paper-gaps.mjs';
 import { ensureNotebooks, repairPaperNotebook, regenerateNotebook, selectNotebook, restoreNotebookVersion, commitNotebook } from '../shared/notebooks.mjs';
 import { restoreBackup } from '../shared/backup.mjs';
 import { prepareDocument, remainingChapters } from '../shared/preparation.mjs';
@@ -76,6 +76,32 @@ test('unused books and full regeneration repair the outline, numbering alone can
   const incomplete=structuredClone(legacy());
   incomplete.pages[1].text=incomplete.pages[1].text.replace('3. Do','   Do');
   assert.deepEqual(paperGaps(incomplete).missing,[7]);
+  assert.deepEqual(unresolvedPaperGaps(incomplete,paperGaps(incomplete)),[3,4]);
   assert.equal(paperGaps({...incomplete,entryType:'note'}),undefined);
   assert.equal(paperGaps({...incomplete,kind:'text'}),undefined);
+});
+
+test('audit the full sequence even if no text offset, usable source or automatic split exists',()=>{
+  const check=(...titles)=>unresolvedPaperGaps({kind:'pdf',chapters:titles.map(title=>({title}))});
+  assert.deepEqual(check('1. Introduction','2. Model','2.1. Test','Discussion','5. Results','7. End'),[3,4,6]);
+  assert.deepEqual(check('第一章 引言','第三章 方法','第六章 讨论'),[2,4,5]);
+  assert.deepEqual(check('Chapter 3: Test','Chapter 5: Summary'),[4]);
+  assert.deepEqual(check('Chapter II: Test','Chapter IV: Summary'),[3]);
+  assert.deepEqual(check('第1章','第999999999999999999章'),[]);
+  assert.deepEqual(check('II. Method','IV. Analysis'),[3]);
+  assert.deepEqual(check('1 Introduction','1.3 Wrong depth','2 Results','References','8. Citation'),[]);
+  assert.deepEqual(check('第 1–3 页','第 7–9 页'),[]);
+});
+
+test('a second, bounded pass recovers missed heading styles but never guesses between duplicates',()=>{
+  const source = middle => [{number:1,text:'1. Introduction\nText.\n2. Background\nBody.\n'+middle+'\n5. Results\nExperiments.\n6. Discussion\nConclusion.'}];
+  const raw=source('3: New Method\nMethod details.\n4 — Ablations\nMeasurements.');
+  const result=pdfSections(raw);
+  assert.deepEqual(numbers(result),[1,2,3,4,5,6]);
+  assert.equal(result.map(c=>chapterPages(raw,c.sourceSpan)[0].text).join(''),raw[0].text);
+  const uncertain=pdfSections(source('3: One\n3: Two\n4: Experiment\nBody.'));
+  assert.deepEqual(unresolvedPaperGaps({kind:'pdf',chapters:uncertain}),[3,4]);
+  assert.deepEqual(numbers(pdfSections(source('3.1 Earlier\n3:1 ratio\n4:2 ratio\n4.1 Later'))),[1,2,5,6]);
+  const last=pdfSections([{number:1,text:'1. Introduction\nContext.\n2. Method\nDetails.\n6. Conclusions\nFindings.'}]);
+  assert.deepEqual(unresolvedPaperGaps({kind:'pdf',chapters:last}),[3,4,5]);
 });

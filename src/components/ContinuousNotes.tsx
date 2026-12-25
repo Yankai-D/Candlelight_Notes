@@ -3,7 +3,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { BookOpen, FileText, Leaf, Copy, Check } from 'lucide-react'
 import type { LearningDocument, SelectionContext } from '../types'
 import { chapterHeading, noteCover, textOf } from '../../shared/document.mjs'
-import { overviewChapter, overviewText } from '../../shared/paper-overview.mjs'
+import { overviewChapter } from '../../shared/paper-overview.mjs'
 import { notebookKey } from '../../shared/notebooks.mjs'
 import { brand } from '../../shared/brand.mjs'
 import { SourceLabels } from './SourceLabels'
@@ -20,7 +20,7 @@ type Props = {
   onFinish: () => void;
   onSource: (chapterId: string) => void;
   onMakeOverview?: () => void;
-  onCopyOverview: (text: string) => void;
+  onCopyOverview: (chapter: LearningDocument['chapters'][number]) => void;
 }
 
 export function ContinuousNotes({ document, fontSize, readOnly, finished, highlight, onChange, onSelection, onReady, onAddNote, onFinish, onSource, onMakeOverview, onCopyOverview }: Props) {
@@ -40,7 +40,7 @@ export function ContinuousNotes({ document, fontSize, readOnly, finished, highli
         <span className="flow-chapter-index">{String(index + 1).padStart(2, '0')}</span>
         <div>{heading.title && <h2 id={`chapter-title-${chapter.id}`}>{heading.title}</h2>}{heading.subtitle && <p>{heading.subtitle}</p>}</div>
         {chapter.overview && chapter.overview !== 'draft'
-          ? <button className="chapter-source-link overview-action" title="仅复制速览正文，不包含小纸条" onClick={() => onCopyOverview(overviewText(chapter))}><Copy size={12} />复制速览</button>
+          ? <button className="chapter-source-link overview-action" title="复制副标题、速览正文和 arXiv 链接" onClick={() => onCopyOverview(chapter)}><Copy size={12} />复制速览</button>
           : abstract?.id === chapter.id && <button className="chapter-source-link overview-action" title="结合全篇重写摘要，首版保留在修改记录中" onClick={onMakeOverview}>生成速览</button>}
         <button className="chapter-source-link" title="查看本章原文" onClick={() => onSource(chapter.id)}><FileText size={12} /> {document.entryType === 'note' ? '来源' : `p.${chapter.sourcePages[0]}`}</button>
       </header>

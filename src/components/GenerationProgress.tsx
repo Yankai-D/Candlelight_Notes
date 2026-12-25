@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { generationStageLabel } from '../../shared/generation-progress.mjs'
 
 export type GenerationProgressValue = {
@@ -8,7 +9,7 @@ export type GenerationProgressValue = {
   cacheHitTokens: number; cacheReportedCalls: number; repairs: number; indexReused: number;
   stages: { stage: string; requests: number; reportedCalls: number; inputTokens: number; outputTokens: number }[];
 }
-export function GenerationProgress({ value }: { value: GenerationProgressValue }) {
+export function GenerationProgress({ value, onDismiss }: { value: GenerationProgressValue; onDismiss: () => void }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     if (value.state !== 'running') return
@@ -23,7 +24,10 @@ export function GenerationProgress({ value }: { value: GenerationProgressValue }
   const diagnoses = value.stages.find(row => row.stage === 'recovery-plan')?.requests || 0
   const revisions = value.stages.find(row => row.stage === 'note-review-patch')?.requests || 0
   return <details className="generation-progress">
-    <summary><span role="status">{status}</span><span>{elapsed}{value.observed && ` · ${value.requests} 次调用`}</span></summary>
+    <summary><span role="status">{status}</span><span>{elapsed}{value.observed && ` · ${value.requests} 次调用`}</span>
+      {value.state !== 'running' && <button type="button" className="progress-dismiss" aria-label="关闭本次处理详情" title="关闭，可在调用记录中查看"
+        onClick={event => { event.preventDefault(); event.stopPropagation(); onDismiss() }}><X size={14} /></button>}
+    </summary>
     {value.chapter && <p>已完成 {value.chapter.done}/{value.chapter.total} 章 · {value.chapter.title}</p>}
     {value.observed ? <>
       <div className="generation-usage"><span>已报告输入 <strong>{value.inputTokens.toLocaleString()}</strong></span><span>已报告输出 <strong>{value.outputTokens.toLocaleString()}</strong></span></div>

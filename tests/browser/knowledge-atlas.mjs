@@ -45,13 +45,17 @@ try{
   await page.waitForSelector('[data-note-key="topic/T1"] .note-prose');assert.ok(await page.$eval('.atlas-reading .note-prose',e=>e.textContent.includes('相似度衡量')));
   const width=await page.$eval('.atlas-reading',e=>e.clientWidth);await page.click('[aria-label="折叠资料夹"]');assert.ok(await page.$eval('.atlas-reading',e=>e.clientWidth)>width);assert.equal(await page.$eval('.collection-sidebar',e=>getComputedStyle(e).visibility),'hidden');await page.click('[aria-label="展开资料夹"]');
   const editor='[data-note-key="topic/T1"] .note-prose';
-  await page.click(editor);await page.keyboard.press('End');await page.keyboard.type(' 手动补充。');await page.waitForFunction(()=>document.querySelector('[data-note-key="topic/T1"] [role="status"]')?.textContent==='已保存');
+  await page.click(editor);await page.keyboard.press('End');await page.keyboard.type(' 手动补充。');await page.keyboard.press('Enter');await page.keyboard.type('原来的下一段。');await page.waitForFunction(()=>document.querySelector('[data-note-key="topic/T1"] [role="status"]')?.textContent==='已保存');
   assert.ok(JSON.stringify(job.notes['topic/T1']).includes('手动补充'));
   const initialWrites=requests.filter(r=>r.command==='note-save');
   assert.equal(initialWrites.length,2);
   assert.deepEqual(initialWrites[1],initialWrites[0],'Retry must preserve both the payload and mutation ID');
   const selectText=async()=>{await page.$eval(editor,e=>{e.focus();const n=e.querySelector('p').firstChild;const r=document.createRange();r.setStart(n,0);r.setEnd(n,3);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'))});await page.waitForFunction(()=>document.querySelector('.ai-selection-highlight'))};
-  await selectText();await page.click('[data-note-key="topic/T1"] .atlas-note-tools button');await page.type('[aria-label="知识笔记要求"]','解释选中概念');assert.ok(await page.$('.ai-selection-highlight'));await click('发送请求');await page.waitForSelector('.atlas-note-preview .math-inline');assert.equal((await page.$$(editor+' .paper-note')).length,0);await click('贴入小纸条');await page.waitForSelector(editor+' .paper-note .math-inline');
+  await selectText();await page.click('[data-note-key="topic/T1"] .atlas-note-tools button');await page.type('[aria-label="知识笔记要求"]','解释选中概念');assert.ok(await page.$('.ai-selection-highlight'));await click('发送请求');await page.waitForSelector('.atlas-note-preview .math-inline');assert.equal((await page.$$(editor+' .paper-note')).length,0);
+  await page.click(editor+' > p:last-of-type');
+  await click('贴入小纸条');await page.waitForSelector(editor+' .paper-note .math-inline');
+  assert.ok(await page.$eval(editor,e=>e.firstElementChild.nextElementSibling.querySelector('.paper-note') &&
+    e.firstElementChild.nextElementSibling.nextElementSibling.textContent.includes('原来的下一段')));
   await page.waitForFunction(()=>document.querySelector('[data-note-key="topic/T1"] [role="status"]')?.textContent==='已保存');assert.ok(JSON.stringify(job.notes['topic/T1']).includes('explanation'));
   await selectText();await page.click('[data-note-key="topic/T1"] .atlas-note-tools button');await page.select('[aria-label="知识笔记操作"]','rewrite');await page.type('[aria-label="知识笔记要求"]','只替换这几个字');await click('发送请求');await page.waitForSelector('.atlas-note-preview');await click('写入正文');await page.waitForFunction(()=>document.querySelector('[data-note-key="topic/T1"] .note-prose')?.textContent.includes('任务相关性'));await page.waitForFunction(()=>document.querySelector('[data-note-key="topic/T1"] [role="status"]')?.textContent==='已保存');
   assert.equal((await page.$$(editor+' .paper-note')).length,1);await page.screenshot({path:output+'/collaborative-note.png'});

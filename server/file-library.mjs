@@ -155,7 +155,18 @@ export class FileLibrary {
     }
     const scanDirectories = [...new Set([...(this.index.scanDirectories || []), ...(remember ? [scan.directory] : [])])];
     if (scanDirectories.length > 32) throw new Error('最多记住 32 个识别目录。');
-    await this.persist({ ...this.index, entries, scanDirectories, ignoredNotes: (this.index.ignoredNotes || []).filter(path => !selectedPaths.has(path)) });
+    const next = { ...this.index, entries, scanDirectories, ignoredNotes: (this.index.ignoredNotes || []).filter(path => !selectedPaths.has(path)) };
+    // An explicit scan can reattach the same file previously removed from the
+    // library. Do not leave an active document in the removal/migration queue.
+    const returned = (this.index.retired || []).filter(item => selectedPaths.has(item.entry.notePath) &&
+      selected.some(candidate => candidate.entry.id === item.entry.id && candidate.entry.notePath === item.entry.notePath));
+    if (returned.length) {
+      const preferences = await json(join(this.profile, 'preferences.json'), {});
+      const ids = new Set(returned.map(item => item.entry.id));
+      next.retired = next.retired.filter(item => !returned.includes(item));
+      preferences['removed-library-papers'] = (preferences['removed-library-papers'] || []).filter(id => !ids.has(id));
+      await commitWorkspaceState(this, next, preferences);
+    } else await this.persist(next);
     for (const candidate of selected) { this.removedIds.delete(candidate.entry.id); this.fileSnapshots.set(candidate.entry.id, candidate.hash); }
     return { ids: added, count: added.length };
   }

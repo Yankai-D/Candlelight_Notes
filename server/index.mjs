@@ -150,6 +150,16 @@ const server = http.createServer(async (req, res) => {
         if (input.workspaceToken && input.workspaceToken !== workspaceToken) return send(res, 409, { error: '学习空间已切换，请刷新窗口。' });
         return send(res, 200, generationProgress.get(input.id, workspaceToken));
       }
+      if (path === '/api/overview-link' && req.method === 'POST') {
+        const input = z.object({title:z.string().trim().min(1).max(400), header:z.string().max(3200),
+          workspaceToken:z.string()}).strict().parse(await body(req, 24 * 1024));
+        if (input.workspaceToken !== workspaceToken) return send(res, 409, { error: '学习空间已切换，请刷新窗口。' });
+        const {resolveOverviewLink} = await import('./overview-link.mjs');
+        const controller = new AbortController();
+        res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+        const signal = AbortSignal.any([AbortSignal.timeout(4000),controller.signal]);
+        return send(res, 200, {url:await resolveOverviewLink(input, signal)});
+      }
       if (['/api/note-name', '/api/paper-overview'].includes(path) && req.method === 'POST') {
         const overview = path === '/api/paper-overview';
         const action = overview ? 'paper-overview' : 'note-name';

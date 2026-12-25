@@ -112,6 +112,11 @@
 .generation-progress { color: var(--muted); background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; font: 11px/1.6 var(--sans); max-height: 220px; overflow: auto; }
 .generation-progress summary { cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 .generation-progress summary>span:first-child { color: var(--green); }
+.generation-progress .progress-dismiss { display:none; }
+.generation-progress[open] .progress-dismiss { display:inline-grid; place-items:center; width:23px; height:23px; border-radius:5px; padding:0; color:var(--muted); }
+.generation-progress[open] .progress-dismiss:hover { color:var(--green); background:var(--line); }
+.generation-progress[open] summary { align-items:center; }
+.generation-progress[open] summary>span:nth-child(2) { margin-left:auto; }
 .generation-progress summary>span:first-child::before { content: '›'; display: inline-block; margin-right: 7px; }
 .generation-progress[open] summary>span:first-child::before { transform: rotate(90deg); }
 .generation-progress p { margin: 7px 0 0; font: inherit; overflow-wrap: anywhere; }

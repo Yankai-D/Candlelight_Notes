@@ -26,7 +26,7 @@ export type CollectionFolder = { id: string; name: string; kind?: 'folder' | 'bu
 export type Collection = { version: 1; folders: CollectionFolder[]; items: Record<string, { folderId: string | null; status: StudyStatus; inTree: boolean }>; tree?: StudyTreeData }
 export type Chapter = {
   id: string; title: string; subtitle?: string; sourcePages: number[];
-  overview?: 'draft' | { pages: number[] };
+  overview?: 'draft' | { pages: number[]; title?: string };
   sourceSpan?: { start: number; end: number; firstLength: number; lastLength: number };
   content: JSONContent; status: 'empty' | 'ready';
   teachingRecord?: import('zod').infer<typeof import('../shared/teaching-plan.mjs').teachingRecordSchema>;
@@ -49,17 +49,18 @@ export type LearningDocument = {
   formulaLayoutVersion?: number;
   mathTypesetVersion?: number;
   noteFormatVersion?: number;
+  slipFormatVersion?: number;
   activeNotebookId?: string;
   notebookDefaultsVersion?: number;
   notebooks?: Record<string, Notebook>;
 }
-export type Notebook = Pick<LearningDocument, 'chapters' | 'revision' | 'updatedAt' | 'generatedAt' | 'currentChapter' | 'currentPage' | 'readingAnchor' | 'versions' | 'preparation' | 'formulaLayoutVersion' | 'mathTypesetVersion' | 'noteFormatVersion'> & { id: string; label: string; createdAt: number; settings: LearningSettings }
+export type Notebook = Pick<LearningDocument, 'chapters' | 'revision' | 'updatedAt' | 'generatedAt' | 'currentChapter' | 'currentPage' | 'readingAnchor' | 'versions' | 'preparation' | 'formulaLayoutVersion' | 'mathTypesetVersion' | 'noteFormatVersion' | 'slipFormatVersion'> & { id: string; label: string; createdAt: number; settings: LearningSettings }
 export type StudyTreeEntry = Pick<LearningDocument, 'id' | 'title' | 'subtitle' | 'library' | 'pages' | 'chapters'> & {
   kind: 'pdf' | 'text' | 'bundle'; bundleFolderId?: string; members?: { id: string; title: string; pageCount: number }[];
 }
 export type ReaderStartupMode = 'manual' | 'translation' | 'adaptive'
 export type ModelConfig = { baseUrl: string; model: string; configured: boolean; token: string; workspaceToken?: string; startupMode?: ReaderStartupMode; storage?: 'env'; fileStorage?: boolean; generationProgressVersion?: number; noteNamingVersion?: number }
-export type SelectionContext = { from: number; to: number; text: string; anchorId: string; label: string }
+export type SelectionContext = { from: number; to: number; text: string; anchorId: string; paragraphId?: string; label: string }
 export type SourcePosition = { page: number; fraction: number; quote: string; approximate: boolean; readingOffset?: number }
 export type EditRequest = {
   action: 'explain' | 'rewrite' | 'generate' | 'style';

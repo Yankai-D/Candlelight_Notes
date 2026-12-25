@@ -74,6 +74,7 @@ try {
   pollingFailure=false;
   const v=snapshots.get(held.body.progressId);snapshots.set(v.id,{...v,updatedAt:Date.now(),stage:'note-review',requests:2,reportedCalls:1,inputTokens:200,outputTokens:80,stages:[{stage:'generate',requests:1,reportedCalls:1,inputTokens:200,outputTokens:80},{stage:'note-review',requests:1,reportedCalls:0,inputTokens:0,outputTokens:0}]});
   await page.waitForFunction(()=>document.querySelector('.generation-progress')?.textContent.includes('复查正文'));
+  assert.equal(await page.$('.generation-progress .progress-dismiss'),null);
   for(const theme of ['sage','dark','light']) {
     await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
     const overflow=await page.$eval('.generation-progress',el=>el.scrollWidth>el.clientWidth+1);assert.equal(overflow,false);
@@ -97,6 +98,11 @@ try {
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/3 次调用/);
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/400/);
   assert.match(await page.$eval('.generation-progress',el=>el.textContent),/已完成 1\/1 章/);
+  if(await page.$('.generation-progress[open]'))await page.click('.generation-progress summary');
+  assert.equal(await page.$eval('.progress-dismiss',el=>el.getClientRects().length),0);
+  await page.click('.generation-progress summary');
+  await page.click('.generation-progress .progress-dismiss');
+  await page.waitForSelector('.generation-progress',{hidden:true,timeout:3000});
   await page.click('[aria-label="资料库"]');await page.waitForSelector('[aria-label="打开 暂停测试"]');await page.click('[aria-label="打开 暂停测试"]');
   await page.waitForFunction(()=>document.querySelector('.generation-progress summary')?.textContent.includes('2 次调用'));
   await page.click('[aria-label="取消生成"]');await page.waitForFunction(()=>document.querySelector('.generation-progress')?.textContent.includes('本次已暂停'));

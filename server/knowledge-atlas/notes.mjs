@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { atlasNote, atlasNoteContext } from '../../shared/atlas-notes.mjs';
 import { parseAtlas } from '../../shared/knowledge-atlas.mjs';
-import { noteBlocks, noteFormatPrompt } from '../../shared/note-format.mjs';
+import { noteBlocks, noteFormatPrompt, plainSlipTitle } from '../../shared/note-format.mjs';
 import { withIds } from '../../shared/document.mjs';
 import { withOutputContract } from '../output-contract.mjs';
 import { runStage } from '../execution.mjs';
@@ -19,7 +19,7 @@ export async function editAtlasNote(job,req,complete){
   const result=await runStage({stage:'atlas-note-edit',messages,signal,complete:(messages,stage)=>complete(messages,{stage,signal}),validate:raw=>{
     const value=parseAtlas(contract,raw),content=withIds({type:'doc',content:value.paragraphs.flatMap(p=>noteBlocks(p,{}, {strict:true}))});
     if(req.mode==='rewrite'&&req.selection&&(content.content.length!==1||content.content[0].type!=='paragraph'))throw new Error('选中文字改写只能返回一段可替换的行内正文，不得加入标题或列表');
-    return {...value,content};
+    return {...value,title:plainSlipTitle(value.title),content};
   }});
   return {proposal:{...result.value,mode:req.mode,key:req.key,revision:req.revision,anchorId:req.anchorId,selection:req.selection}};
 }

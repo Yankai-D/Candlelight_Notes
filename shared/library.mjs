@@ -18,18 +18,24 @@ export function latestGeneration(document) {
   return time;
 }
 
+export function importedAt(document) {
+  const date = document.createdAt;
+  return Number.isSafeInteger(date) && date > 0 && date <= 8640000000000000 ? date : 0;
+}
+
 export function orderLibraryDocuments(documents) {
   const times = new Map(documents.map(d => [d, latestGeneration(d)]));
-  return [...documents].sort((a, b) => times.get(b) - times.get(a)
+  return [...documents].sort((a, b) => Number(!!times.get(a)) - Number(!!times.get(b))
+    || (times.get(b) || importedAt(b)) - (times.get(a) || importedAt(a))
     || (a.library?.order ?? 10000) - (b.library?.order ?? 10000)
-    || b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+    || importedAt(b) - importedAt(a) || a.id.localeCompare(b.id));
 }
 
 // Sort the view, never the persisted folder map or the bundle's source order.
 export function orderLibraryFolders(collection, documents) {
   const times = new Map();
   for (const doc of documents) {
-    const time = latestGeneration(doc);
+    const time = latestGeneration(doc) || importedAt(doc);
     const folder = collection.items[doc.id]?.folderId;
     if (!time || !folder || time <= (times.get(folder) || 0)) continue;
     for (const {id} of folderAncestors(collection, folder)) times.set(id, Math.max(times.get(id) || 0, time));

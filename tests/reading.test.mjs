@@ -4,6 +4,33 @@ import { sourceAt, locateReading } from '../shared/reading.mjs';
 import { createDemo } from '../src/demo.ts';
 import { paragraph, withIds } from '../shared/document.mjs';
 
+test('PDF auto-follow interpolates across columns, mixed citations, paragraph gaps and slips in either direction',()=>{
+  const blocks=[[1],[1],[1,2],[2],[1],[2]].map((sourcePages,i)=>paragraph('正文'.repeat(i+1),{sourcePages,sourceQuote:'quote'+i}));
+  const chapter={id:'c',sourcePages:[1,2],content:{content:blocks}};
+  const layout={id:'c',top:88,height:600,blocks:blocks.map((b,i)=>({id:b.attrs.id,top:88+100*i,height:80}))};
+  const at=y=>locateReading([chapter],[layout],y,600,1500,true).source;
+  const coords=y=>at(y).page-1+at(y).fraction;
+  assert.ok(Math.abs(coords(120)-0.5)<1e-8);
+  assert.equal(at(240).page,2);
+  assert.equal(at(410).page,2);
+  assert.equal(at(140).quote,'');
+  assert.equal(sourceAt(chapter,blocks[1].attrs.id,0).quote,'quote1');
+  const path=Array.from({length:601},(_,i)=>coords(i));
+  assert.deepEqual(path,path.toSorted((a,b)=>a-b));
+  assert.deepEqual(path.toReversed(),path.map((_,i)=>coords(600-i)));
+  assert.ok(Math.abs(coords(420)-1.5)<1e-8);
+});
+
+test('a physical page shared by two chapters never rewinds, including legacy layouts without offsets',()=>{
+  const chapters=['a','b'].map(id=>({id,sourcePages:[3],content:{content:[]}}));
+  const layouts=chapters.map(({id},i)=>({id,top:88+i*200,height:i?600:200,blocks:[]}));
+  const at=y=>locateReading(chapters,layouts,y,600,1600,true).source.fraction;
+  assert.deepEqual([at(0),at(100),at(200),at(400),at(800)],[0,.125,.25,.5,1]);
+  chapters[0].sourceSpan={start:0,end:40,firstLength:100,lastLength:100};
+  chapters[1].sourceSpan={start:40,end:100,firstLength:100,lastLength:100};
+  assert.deepEqual([at(0),at(100),at(200),at(800)],[0,.2,.4,1]);
+});
+
 test('continuous scroll follows the visible chapter, including scrolling backward', () => {
   const doc = createDemo();
   const layouts = doc.chapters.map((c, i) => ({ id: c.id, top: i * 1000, height: 1000, blocks: c.content.content.map((b, j) => ({ id: b.attrs.id, top: i * 1000 + 150 + j * 70, height: 70 })) }));

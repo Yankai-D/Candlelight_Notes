@@ -58,6 +58,10 @@ test('local server round trip: config, authenticated requests, mock upstream, or
     assert.equal(foreign.status, 403);
     const headers = { 'Content-Type': 'application/json', 'X-Reading-Tree-Token': initial.token };
     const originalTitle = 'Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift';
+    const resolveLink = workspaceToken => fetch(base + '/api/overview-link',{method:'POST',headers,
+      body:JSON.stringify({workspaceToken,title:originalTitle,header:'Private material without a matching title'})});
+    assert.equal((await resolveLink('stale')).status,409);
+    assert.deepEqual(await (await resolveLink(initial.workspaceToken)).json(),{url:''});
     const offlineName = await fetch(base + '/api/note-name', { method: 'POST', headers, body: JSON.stringify({
       workspaceToken: initial.workspaceToken, standalone: false, excerpts: '按小批量归一化输入。',
       header: originalTitle + '\nSergey Ioffe\nChristian Szegedy\nAbstract',

@@ -48,9 +48,64 @@ function blockPosition(chapter, blockId, withinBlock) {
   return { page: chapter.sourcePages[Math.floor(position)], fraction: clamp(position % 1), quote: '', approximate: true };
 }
 
+// A line at the top of the second column follows the bottom of the first.
+// During scrolling, use citations to locate *page boundaries* only. Interpolate
+// between them by rendered height, including paragraph gaps and inserted slips.
+// Explicit clicks still use sourceAt and can land on the exact PDF quotation.
+function pdfFlow(chapters, layouts, chapter, layout, line) {
+  const pages = chapter.sourcePages;
+  const span = chapter.sourceSpan;
+  const index = layouts.indexOf(layout);
+  const bottom = layouts[index+1]?.top ?? layout.top + layout.height;
+  const extent = Math.max(1, bottom - layout.top);
+  let start = span?.firstLength ? clamp(span.start / span.firstLength) : 0;
+  let end = span?.lastLength ? clamp(span.end / span.lastLength) : 1;
+  // Legacy chapters can share a page without having stored text offsets.
+  // Divide that page by the visible height of the adjoining sections.
+  if (!span) {
+    const current = chapters.indexOf(chapter);
+    const share = (page,step) => {
+      let height = 0;
+      for (let i = current+step; chapters[i]?.sourcePages.includes(page); i+=step) {
+        const box = layouts[index+i-current];
+        if (box?.id !== chapters[i].id || chapters[i].overview?.pages) break;
+        height += ((layouts[index+i-current+1]?.top ?? box.top+box.height) - box.top) / chapters[i].sourcePages.length;
+      }
+      return height;
+    };
+    const before = share(pages[0],-1), after = share(pages.at(-1),1);
+    const size = extent / pages.length;
+    start = before / (before+size+(pages.length===1 ? after : 0));
+    end = 1 - after / (after+size+(pages.length===1 ? before : 0));
+  }
+  let y = layout.top, position = start;
+  let limit = pages.length - 1 + end, nextY = bottom;
+  if (pages.length > 1) {
+    const blocks = new Map((chapter.content.content || []).map(b=>[b.attrs?.id,b]));
+    const order = new Map(pages.map((page,i)=>[page,i]));
+    // A later comparison can cite earlier work. It does not start that page
+    // a second time. Ignore backward references and repeated page ranges.
+    outer: for (const box of layout.blocks) {
+      const block = blocks.get(box.id);
+      if (!block || block.type === 'explanation') continue;
+      const refs = [...new Set((block.attrs?.sourcePages || []).filter(p=>order.has(p)))].sort((a,b)=>a-b);
+      for (const [i,ref] of refs.entries()) {
+        const boundary = order.get(ref);
+        const top = box.top + box.height * i / refs.length;
+        if (boundary <= position || top <= y || top >= bottom) continue;
+        if (top > line) { limit = boundary; nextY = top; break outer; }
+        y = top; position = boundary;
+      }
+    }
+  }
+  const value = position + (limit-position) * clamp((line-y)/Math.max(1,nextY-y));
+  const pageIndex = Math.min(pages.length-1,Math.floor(value));
+  return { page:pages[pageIndex], fraction:clamp(value-pageIndex), quote:'', approximate:true };
+}
+
 // Layouts are expressed in scroll-content coordinates, so the same calculation
 // works for wheel, touch, keyboard, and explicit chapter navigation.
-export function locateReading(chapters, layouts, scrollTop, viewportHeight, scrollHeight) {
+export function locateReading(chapters, layouts, scrollTop, viewportHeight, scrollHeight, pdf = false) {
   if (!layouts.length) return null;
   const line = scrollTop + Math.min(88, viewportHeight * 0.18);
   let layout = layouts[0];
@@ -64,7 +119,9 @@ export function locateReading(chapters, layouts, scrollTop, viewportHeight, scro
     chapterId: chapter.id, blockId: block?.id || '', withinBlock,
     chapterProgress: clamp((line - layout.top) / Math.max(1, layout.height)),
     progress: clamp(scrollTop / Math.max(1, scrollHeight - viewportHeight)),
-    source: sourceAt(chapter, block?.id, withinBlock),
+    source: pdf && !chapter.overview?.pages && chapter.sourcePages.length
+      ? pdfFlow(chapters, layouts, chapter, layout, line)
+      : sourceAt(chapter, block?.id, withinBlock),
   };
 }
 

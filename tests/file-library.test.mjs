@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { FileLibrary } from '../server/file-library.mjs';
 import { scanNoteFiles } from '../server/file-discovery.mjs';
 import { createDemo } from '../src/demo.ts';
-import { ensureNotebooks } from '../shared/notebooks.mjs';
+import { ensureNotebooks, commitNotebook } from '../shared/notebooks.mjs';
+import { applyResult, markdown } from '../shared/document.mjs';
+import { renderNoteHTML } from '../shared/note-html.mjs';
 import { storedDocumentSchema } from '../shared/backup.mjs';
 import { freshTemplateLibrary } from '../shared/writing-templates.mjs';
 
@@ -21,6 +23,36 @@ async function fixture(t) {
   const store = new FileLibrary(options); const command = input => store.command(input);
   return { root, options, store, command, index: async () => JSON.parse(await readFile(join(options.profile, 'library-index.json'), 'utf8')) };
 }
+test('record removal and explicit rediscovery keep the exact editable explanation, marks, math and following paragraph',async t=>{
+  const f=await fixture(t), doc=document('rich-slip'), chapter=doc.chapters[0];
+  const request={documentId:doc.id,notebookId:doc.activeNotebookId,chapterId:chapter.id,action:'explain',
+    anchorId:chapter.content.content[0].attrs.id,revision:doc.revision};
+  const result=commitNotebook(applyResult(doc,request,{title:'实验对照',sourcePages:[1],
+    paragraphs:['**结论：**这里比较的是**误差（MAE）**和`基线`。','公式为 \\(x^2\\)。','- 先读定义\n- 比较条件']}));
+  await f.command({action:'import',document:result,source:{name:'test.txt',data:Buffer.from('Original').toString('base64')}});
+  const entry=(await f.index()).entries[0], before=await readFile(entry.notePath);
+  assert.ok(entry.notePath.endsWith('note.candlelight.json'));
+  await f.command({action:'retire',id:doc.id,mode:'record'});
+  const restarted=new FileLibrary(f.options);
+  assert.deepEqual(await restarted.command({action:'list'}),[]);
+  const scan=await restarted.command({action:'scan',directory:f.options.defaultDirectory});
+  assert.equal(scan.items[0].ignored,true);
+  await restarted.command({action:'attach',scanId:scan.id,keys:[scan.items[0].key]});
+  assert.deepEqual(await restarted.command({action:'retired-list'}),[]);
+  const [restored]=await new FileLibrary(f.options).command({action:'list'});
+  assert.deepEqual(await readFile(entry.notePath),before);
+  const slip=restored.chapters[0].content.content[1];
+  assert.equal(slip.type,'explanation');
+  assert.equal(slip.attrs.title,'实验对照');
+  assert.equal(slip.attrs.origin,'ai');
+  assert.equal(slip.attrs.id,result.chapters[0].content.content[1].attrs.id);
+  assert.deepEqual(slip,restored.notebooks[doc.activeNotebookId].chapters[0].content.content[1]);
+  const html=renderNoteHTML(slip);
+  for(const fragment of ['paper-note','<strong>结论：</strong>','<strong>误差（MAE）</strong>','<code>基线</code>','math-render','<ul>'])
+    assert.ok(html.includes(fragment),fragment);
+  assert.match(markdown(restored),/小纸条 · 实验对照/);
+});
+
 test('file library remembers successful import paths across restarts and keeps index small', async t => {
   const f = await fixture(t); const first = await f.command({ action: 'status' });
   assert.equal(first.directory, f.options.defaultDirectory);

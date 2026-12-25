@@ -32,6 +32,91 @@ const response = { title, paragraphs:[
 ] };
 const answer = async () => JSON.stringify(response);
 
+test('a natural ten-paragraph overview opens with the question and copies its verified title once',async()=>{
+  const doc=await run(), sample=overviewSample(doc);
+  const paragraphs=['训练目标变了，过去有效的做法还值得沿用吗？','先看两种做法赖以生效的条件。','观察本身还不足以作出判断。',
+    '作者因此分别去掉两个组件。','对照实验考察了这种改变的后果。','成绩接近时，参数发生的变化却不同。',
+    '有两种可能的解释。','第二组实验把它们区分开来。','第一项发现解释了为何原有机制的收益减小。','后一项发现则限制了推论的适用范围。']
+    .map((text,i)=>({text,refs:[Math.min(i,4)]}));
+  const result=await paperOverview(sample.input,async messages=>{
+    assert.match(messages[0].content,/正文从研究背景直接起笔/);
+    assert.match(messages[0].content,/禁止公式/);
+    return JSON.stringify({title,paragraphs});
+  });
+  const updated=applyOverview(doc,sample,result);
+  const chapter=storedDocumentSchema.parse(updated).chapters[0];
+  assert.equal(textOf(chapter.content.content[0]),paragraphs[0].text);
+  assert.equal(overviewText(chapter),title+'\n\n'+paragraphs.map(p=>p.text).join('\n\n'));
+});
+
+test('a question-led finding keeps its paired observations even when many appendices mention experiments',async()=>{
+  const doc=await run();
+  const main=doc.chapters[2];
+  main.title='2. Which signal still matters?';
+  const original=main.content.content[0];
+  const passage=(text,i)=>({...original,attrs:{id:'p'+i,sourcePages:[3]},content:[{type:'text',text}]});
+  const lines=Array.from({length:24},(_,i)=>'相较于基线，作者指出假设成立的前提，因此观察到不同结果。'.repeat(5)+i);
+  lines.splice(12,0,'余弦相似度由 0.738 降至 -0.126，这一对照引出了新的假设。');
+  main.content.content=lines.map(passage);
+  for(let i=0;i<10;i++) doc.chapters.push({...main,id:'supp'+i,title:String.fromCharCode(65+i)+'. Experimental Details',
+    content:{type:'doc',content:lines.map((_,j)=>passage('复查参数设置。'.repeat(25)+j,j))}});
+  const {input}=overviewSample(doc);
+  const size=rows=>rows.reduce((n,row)=>n+row.text.length,0);
+  assert.ok(input.evidence.some(r=>r.section===main.title&&r.text.includes('0.738')&&r.text.includes('-0.126')));
+  assert.ok(size(input.evidence.filter(row=>row.order===2))>size(input.evidence.filter(row=>row.order===6))*2);
+  assert.ok(size(input.evidence)<=14000);
+});
+
+test('recover the neighboring control from a cited page only, never from a similar number or a different page',async()=>{
+  const doc=await run();
+  const block=doc.chapters[2].content.content[0];
+  block.content=[{type:'text',text:'观测值为 0.738，第二种设置则接近零。'}];
+  block.attrs.sourceQuote='';
+  doc.pages[2].text='The paired results are 0.738 and −0.012 in the control.';
+  const row=()=>overviewSample(doc).input.evidence.find(e=>e.order===2);
+  assert.match(row().quote,/−0.012/);
+  doc.pages[1].text=doc.pages[2].text;
+  doc.pages[2].text='10.738 and -0.738 are different numbers.';
+  assert.equal(row().quote,'');
+  doc.pages[2].text='0.738 '+'other text '.repeat(40)+'0.738';
+  assert.equal(row().quote,'');
+  doc.chapters[2].sourcePages=[3,4];
+  block.attrs.sourcePages=[3,4];
+  doc.pages[2].text='Definition and motivation.';
+  doc.pages[3].text='Comparison of 0.738 with −0.012.';
+  assert.match(row().quote,/−0.012/);
+  const {input,bindings}=overviewSample(doc);
+  assert.equal(bindings[input.evidence.findIndex(e=>e.order===2)].page,4);
+  doc.pages[2].text='Another 0.738 here.';
+  assert.equal(row().quote,'');
+});
+
+test('repair overview wire math and keep long comparison evidence without requesting a rewrite',async()=>{
+  const doc=await run(),sample=overviewSample(doc);
+  const key='模型的训练目标不同，因此更新方式也不同。';
+  sample.input.evidence[0].text=key;
+  sample.input.evidence.push({...sample.input.evidence[3],text:'实验报告有 3.2% 的差距。'});
+  sample.bindings.push(sample.bindings[3]);
+  const paragraphs=[
+    {text:'《原题》'+key+'初始参数 \\(\\theta_0\\) 代表起点。',refs:[1,2]},
+    {text:'实验测到 3.2% 的差距。'+('判断的条件取决于模型和数据。'.repeat(22)),refs:[1,2,3,4,5,5]},
+    {text:'训练中还要区分变量的尺度。'+('比较的是归一化的更新量，即 \\(\\frac{\\theta_1-\\theta_0}{\\theta_0}\\)。'.repeat(21)),refs:[3,4]},
+  ];
+  const wire=JSON.stringify({title,paragraphs}).replaceAll('\\\\','\\');
+  assert.ok(paragraphs.reduce((n,p)=>n+p.text.length,0)>1400);
+  let calls=0;
+  const result=await paperOverview(sample.input,async()=>{calls++;return wire});
+  assert.equal(calls,1);
+  assert.deepEqual(result.paragraphs[1].refs,[1,2,3,4,5]);
+  assert.deepEqual(result.paragraphs[0].refs,[1,2]);
+  const updated=applyOverview(doc,sample,result);
+  assert.equal(storedDocumentSchema.safeParse(updated).success,true);
+  assert.equal(updated.chapters[0].content.content.some(p=>p.content.some(n=>n.type==='math')),false);
+  assert.match(textOf(updated.chapters[0].content),/初始参数代表起点/);
+  await assert.rejects(paperOverview(sample.input,async()=>wire.replace('3.2%','31.2%')),/百分比/);
+  await assert.rejects(paperOverview(sample.input,async()=>wire.replace(key,'没有相同表述。')),/后续章节/);
+});
+
 test('withhold synthesis when a finished legacy notebook contains recoverable chapter gaps',()=>{
   const doc=legacy();
   doc.preparation.settings={mode:'adaptive'};
@@ -52,9 +137,28 @@ test('a theoretical argument needs no experiment, a cited sign and exponent must
   input.evidence[3].section='Proof';
   input.evidence[3].quote='An exponent 10^{-5} and a value of -0.007.';
   const synth=(n,e)=>paperOverview(input,async()=> (await answer()).replace('相同设置','模型误差为'+n+'，阈值为'+e+'，相同设置'));
-  await synth('−0.007','10⁻⁵');
+  const result = await synth('−0.007','10⁻⁵');
+  assert.match(result.paragraphs[2].text,/−0\.007，阈值为0\.00001/);
   await assert.rejects(synth('0.007','10⁻⁵'),/百分比/);
   await assert.rejects(synth('-0.007','10⁻⁶'),/百分比/);
+});
+
+test('essential math prompts a targeted prose revision and cannot be saved as a formula',async()=>{
+  const doc=await run(), sample=overviewSample(doc);
+  const bad=structuredClone(response);
+  bad.paragraphs[1].text='权重变化满足 \\(y=2x\\)。';
+  let attempts=0;
+  const result=await paperOverview(sample.input,async messages=>{
+    if (!attempts++) return JSON.stringify(bad);
+    assert.match(messages.at(-1).content,/第 2 段仍有公式/);
+    const good=structuredClone(bad);
+    good.paragraphs[1].text='输入翻倍时，输出也翻倍。';
+    return JSON.stringify(good);
+  });
+  assert.equal(attempts,2);
+  assert.equal(result.paragraphs[1].text,'输入翻倍时，输出也翻倍。');
+  assert.throws(()=>applyOverview(doc,sample,bad),/公式/);
+  await assert.rejects(paperOverview(sample.input,async()=>JSON.stringify(bad)),/公式/);
 });
 
 test('save immutable first pass before cross-chapter synthesis and keep the source outline intact', async () => {
@@ -78,7 +182,7 @@ test('save immutable first pass before cross-chapter synthesis and keep the sour
   const chapter = updated.chapters[0];
   assert.equal(canMakeOverview(updated),false);
   assert.equal(textOf(original.chapters[0].content),content[0]);
-  assert.equal(overviewText(chapter).startsWith('《'+title+'》这篇论文'),true);
+  assert.equal(overviewText(chapter).startsWith(title+'\n\n这篇论文'),true);
   assert.match(markdown(updated),/## 原文速览/);
   assert.deepEqual(updated.chapters.slice(1),original.chapters.slice(1));
   assert.equal(updated.preparation,original.preparation);
@@ -113,7 +217,15 @@ test('translation, bundles, non-paper templates and first-pass personal annotati
   doc.chapters[0].overview=undefined;
   assert.equal(canMakeOverview(doc,true),false);
   assert.equal(canMakeOverview(doc),true);
-  doc.chapters[0].content.content.push({type:'explanation',content:[]});
+  const slip={type:'explanation',content:[{type:'paragraph',content:[{type:'text',text:'私人的额外问题'}]}]};
+  const quote={type:'blockquote',content:[doc.chapters[1].content.content[0],slip]};
+  doc.chapters[1].content.content=[quote];
+  assert.doesNotMatch(JSON.stringify(overviewSample(doc).input),/私人的额外问题/);
+  doc.chapters[0].content.content.push(quote);
+  assert.doesNotMatch(overviewText(doc.chapters[0]),/私人的额外问题/);
+  assert.equal(canMakeOverview(doc),false);
+  doc.chapters[0].content.content.pop();
+  doc.chapters[0].content.content.push(slip);
   assert.equal(canMakeOverview(doc),false);
 });
 
@@ -154,6 +266,7 @@ test('a short catalogue name cannot displace the full title, and 95% is not evid
   input.evidence[3].quote='Accuracy was 95 %.';
   const answerWith = value => async () => (await answer()).replace('相同设置','准确率为'+value+'，相同设置');
   const good=await paperOverview(input,answerWith('95%'));
-  assert.ok(good.paragraphs[0].text.startsWith('《'+title+'》'));
+  assert.equal(good.title,title);
+  assert.doesNotMatch(good.paragraphs[0].text,/《/u);
   await assert.rejects(paperOverview(input,answerWith('5%')),/百分比/);
 });

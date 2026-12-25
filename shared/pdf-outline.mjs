@@ -1,5 +1,6 @@
 import limits from './source-limits.json' with { type: 'json' };
 import { z } from 'zod';
+import { chapterJumps, chapterOrdinal } from './chapter-numbers.mjs';
 
 const offset = z.number().int().nonnegative();
 export const sourceSpanSchema = z.object({ start:offset, end:offset, firstLength:offset, lastLength:offset });
@@ -133,8 +134,13 @@ function detect(pages, bookmarks, heights) {
       !/^[A-Z](?:\s+[A-Z](?:\+[A-Z])?){3,}$/u.test(title) &&
       /^[A-Z]\.?\s+[A-Z]/u.test(title) && !/[,;]|\b(?:19|20)\d\d\b|\.\s/.test(title.slice(2));
     if (!explicit && !row.numbered && !lettered) continue;
-    const resumes = number && lastNumber && number > lastNumber+1 && (dotted || spaced) &&
-      numberedStyle(row) === (dotted ? 'dot' : 'space') && following.has(numberedStyle(row) + (number+1));
+    const resumes = number && lastNumber && number > lastNumber+1 && (
+      (dotted || spaced) && numberedStyle(row) === (dotted ? 'dot' : 'space') &&
+        following.has(numberedStyle(row) + (number+1)) ||
+      // The last section has no following number to vouch for it. A matching
+      // display heading or an unmistakable closing title is enough to audit it.
+      (larger && hasHeadingSize && row.size === starts.find(s=>s.number===1)?.size ||
+        /^(?:conclusions?|discussion|results|结论|讨论|结果)$/u.test(key(plain(title))) && (!row.size || larger)));
     if (number !== undefined && (number <= lastNumber || number > lastNumber + 3 && !resumes)) continue;
     if (number && !explicit && !larger && (hasHeadingSize || (dotted && !/^\d+\./.test(title)) || (spaced && !row.spaced))) continue;
     if (!explicit && !lettered && !larger && !named.test(key(plain(title))) &&
@@ -175,9 +181,55 @@ function detect(pages, bookmarks, heights) {
     });
 }
 
+// Second pass: inspect the text *between* known headings, independently of
+// the first pass's typography and punctuation rules. Only a unique, ordered
+// sequence is safe to promote. Ambiguous gaps stay visible in the reader.
+/** @param {Array<{title:string,page:number,offset:number,size?:number}>} starts */
+function recoverNumberedStarts(starts, pages, heights) {
+  const found = [];
+  for (const {left,right,first,last,series} of chapterJumps(starts)) {
+    if (last-first+1 > limits.maxChapters) continue;
+    const candidates = new Map();
+    const headingSize = Math.min(left.size || 0,right.size || 0);
+    for (let page=left.page;page<=right.page;page++) {
+      const rows=linesOf(pages[page-1],heights[page-1]);
+      if (rows.slice(0,6).some(r=>contents.test(key(r.title)))) continue;
+      for (const [i,row] of rows.entries()) {
+        if ((page===left.page && row.offset<=left.offset) || (page===right.page && row.offset>=right.offset)) continue;
+        if (row.length>160 || (row.size && row.size<headingSize*0.78)) continue;
+        let title=row.title;
+        const next=rows[i+1];
+        if (/^(?:\d{1,3}|[IVX]{1,5})[.:：]?$/.test(title) && next && next.length<125 &&
+            (!row.size || row.size===next.size) && !(page===right.page && next.offset>=right.offset))
+          title+=' '+next.title;
+        const match=chapterOrdinal(title);
+        if (match?.series!==series || match.value<first || match.value>last) continue;
+        const body=title.replace(/^(?:\d{1,3}|[IVX]{1,5})\s*[.、．:：–—-]?\s*/u,'');
+        if (notHeading.test(body.replace(question,'')) || /(?:\.{2,}|…|\s{2,})\s*\d+$/.test(title) ||
+            /^(?:figure|table|eq(?:uation)?|page|图|表)\s*[.\d]/iu.test(body) ||
+            /\b\d+\.\d+\s+\d+/.test(title) || /^\d+\s+[a-z]/.test(title) && !(headingSize && row.size>=headingSize)) continue;
+        const entries=candidates.get(match.value) || [];
+        entries.push({title,page,offset:row.offset,size:row.size});
+        candidates.set(match.value,entries);
+      }
+    }
+    let expected=first;
+    const recovered=[];
+    for (const [value,entries] of candidates) {
+      if (value!==expected || entries.length!==1) break;
+      recovered.push(entries[0]); expected++;
+    }
+    if (expected===last+1 && starts.length+found.length+recovered.length<=limits.maxChapters)
+      found.push(...recovered);
+  }
+  if (!found.length) return starts;
+  return [...starts,...found].sort((a,b)=>a.page-b.page || a.offset-b.offset)
+    .filter((s,i,all)=>!i || s.page!==all[i-1].page || s.offset!==all[i-1].offset);
+}
+
 export function pdfSections(pages, bookmarks = [], heights = []) {
   if (!pages.length) return [];
-  const starts = detect(pages, bookmarks, heights).filter((start,i,all) => {
+  const starts = recoverNumberedStarts(detect(pages, bookmarks, heights),pages,heights).filter((start,i,all) => {
     // A bookmark can point to a blank divider or image-only page. Keep the
     // original pages without creating a writing task with no readable source.
     if (pages[start.page-1].text.trim()) return true;

@@ -29,8 +29,8 @@ test('atlas collaboration repairs invalid output, compiles formulas, respects se
   const runner=new AtlasRunner({directory,retryDelay:0}),job=fixtureAtlas();job.events=[];await runner.store.save(job);
   const note=atlasNote(job,'topic/T1');let calls=0;
   const req={action:'knowledge-atlas',command:'note-edit',id:job.id,key:'topic/T1',revision:0,mode:'question',anchorId:note.content.content[0].attrs.id,selection:'相似度',instruction:'用一个小公式解释'};
-  const complete=async messages=>{calls++;assert.match(messages[0].content,/统一内容格式/);const input=JSON.parse(messages[1].content);assert.equal(input.selection,'相似度');assert.equal(input.instruction,req.instruction);return calls===1?'invalid':JSON.stringify({title:'相似与任务',paragraphs:[String.raw`\(s=q^Td\) 比较表示，是否有用还取决于具体问题。`]})};
-  const result=await runner.command(req,complete);assert.ok(calls>=2);assert.ok(result.proposal.content.content[0].content.some(n=>n.type==='math'));
+  const complete=async messages=>{calls++;assert.match(messages[0].content,/统一内容格式/);const input=JSON.parse(messages[1].content);assert.equal(input.selection,'相似度');assert.equal(input.instruction,req.instruction);return calls===1?'invalid':JSON.stringify({title:'**相似与任务**',paragraphs:[String.raw`**结论：**本节的\(s=q^Td\) 比较表示，是否有用还取决于具体问题。`]})};
+  const result=await runner.command(req,complete);assert.ok(calls>=2);assert.equal(result.proposal.title,'相似与任务');assert.equal(result.proposal.content.content[0].content[0].marks[0].type,'bold');assert.ok(result.proposal.content.content[0].content.some(n=>n.type==='math'));
   assert.equal((await runner.store.read(job.id)).notes,undefined,'preview is not a save');
   await assert.rejects(runner.command({...req,selection:'不在原文的内容'},complete),/选中文字/);
   await assert.rejects(runner.command({...req,revision:2},complete),/新修改/);
