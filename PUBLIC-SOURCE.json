@@ -1,25 +1,26 @@
 {
   "schema": "candlelight-public-source-v1",
-  "version": "0.1.62",
-  "sourceRevision": "08cfc180216951b91f500aa72c1b66165fbedf85",
-  "applicationRevision": "08cfc180216951b91f500aa72c1b66165fbedf85",
-  "sourceFingerprint": "84e24388ae1e5db631183212e98254c84d8c26e31fb5c1419a5a16d8d4cf54b6",
+  "version": "0.1.64",
+  "sourceRevision": "1527a0f6ff08275463647134dbe905fd07199eea",
+  "applicationRevision": "1527a0f6ff08275463647134dbe905fd07199eea",
+  "sourceFingerprint": "7d002b0974b3243db1ff853406d9ba02cd6bbb0a1c6707b51fe4847a4236311d",
   "applicationSourceComparison": "The installer was built directly from this public source revision. Only PUBLIC-SOURCE.json is updated after packaging. File digests exclude this manifest.",
   "evaluationAndTestDifferences": [],
   "installer": {
-    "file": "Candlelight-Notes-0.1.62-Setup-x64.exe",
-    "bytes": 141207919,
-    "sha256": "c8616a50a67a2d3e32b37f37628520791d3b90f77205d739a080152944261454"
+    "file": "Candlelight-Notes-0.1.64-Setup-x64.exe",
+    "bytes": 141225241,
+    "sha256": "bb405f06a4e4d3803e5f9d1438023af02ab3101ddab1cba08ea1f555f5401612"
   },
   "gitHistoryIncluded": false,
   "personalDataIncluded": false,
   "credentialsIncluded": false,
   "publicMaterialCount": 3,
   "checks": {
-    "desktop": 11,
-    "targetedUnitAndIntegration": 353,
-    "publicSourceUnitAndIntegration": 886,
-    "packagedRuntimeFiles": 13225
+    "desktop": 9,
+    "upgrade": 10,
+    "engineeringStages": 16,
+    "publicSourceUnitAndIntegration": 906,
+    "packagedRuntimeFiles": 13229
   },
   "installerFilesVerified": 36,
   "files": [
@@ -49,11 +50,11 @@
     },
     {
       "path": "PUBLICATION.md",
-      "sha256": "a78102f346acae799096712f77d26d2037d1c3df3fa01c880cd7ccff69af2605"
+      "sha256": "2be1e3467308e49366aeb3013cf9900b6bc07bc78efe35cf8f0bb42ba11c9e01"
     },
     {
       "path": "README.md",
-      "sha256": "9c96933d759f0477596127ba12e94e0b54463cd7f5b45c025a36f93ee14a6eba"
+      "sha256": "dc65d2764fb7390fdec4a51a5490fd653a80a30beaba716cf2968754d77eaa74"
     },
     {
       "path": "desktop/README.md",
@@ -338,6 +339,10 @@
     {
       "path": "docs/releases/v0.1.62.md",
       "sha256": "a78102f346acae799096712f77d26d2037d1c3df3fa01c880cd7ccff69af2605"
+    },
+    {
+      "path": "docs/releases/v0.1.64.md",
+      "sha256": "2be1e3467308e49366aeb3013cf9900b6bc07bc78efe35cf8f0bb42ba11c9e01"
     },
     {
       "path": "docs/releases/v0.1.7-desktop.json",
@@ -860,6 +865,10 @@
       "sha256": "d474732e155068ae401fa0bc86d2d3427b340785f5d50bed62574d819a5b7c1a"
     },
     {
+      "path": "evals/notes/overview-case.mjs",
+      "sha256": "6fbfb07796b246557d6d5893d2284b6714c7e0acc6ad60a1c572f2576cc7e903"
+    },
+    {
       "path": "evals/notes/print.mjs",
       "sha256": "134af917c7aca89660e00b7a6ce9f842475486fb16cba0c7499dd2537ff79bdb"
     },
@@ -1037,11 +1046,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "ca66693be8d83f95be97bb1e13f9973d24c4e3adb8510945736a8a775f5501a6"
+      "sha256": "0a0bc77094bce210478a28701613a9e16c4ad45e1c752abc6c6d03bfc6f0b4eb"
     },
     {
       "path": "package.json",
-      "sha256": "7bed832c22a172bcdbf5de1904aa7464690f234588df8b916a567abae1b2767b"
+      "sha256": "1cc28986e42f884eca9cda1cdd6ce8440f084f6eff6f7ec8182c0392c5ff25d3"
     },
     {
       "path": "packaging/desktop/app-running.nsh",
@@ -1236,6 +1245,10 @@
       "sha256": "e7de473f4c7d9edf2ed3cb71337603efb873a90e25d126ad40760a8e9763342b"
     },
     {
+      "path": "scripts/evaluate-overview.mjs",
+      "sha256": "2411fa1b12041c1a002c090a8f0908f8086ba71936efad533dda44ed3786877d"
+    },
+    {
       "path": "scripts/evaluate-recovery-agent.mjs",
       "sha256": "57add0ae8205ab54ae362fc1910e0562af844ac69ba021e4751bb7f604bf330a"
     },
@@ -1329,7 +1342,7 @@
     },
     {
       "path": "scripts/test-browser.mjs",
-      "sha256": "8a75576f3f3f43a92deab0aaf68b1399317ea0073ef2ccf84f6de1dd3dbb0856"
+      "sha256": "0d5c69882511687bffb4d756d9157e707feba605d59b27f18a0795fb9f6ee0f3"
     },
     {
       "path": "scripts/test-capability-preview.mjs",
@@ -1437,11 +1450,11 @@
     },
     {
       "path": "server/generation-records.mjs",
-      "sha256": "107c6b03103e806e00df39201906960c84274f1735736dbce1d9a6fc6e5b5500"
+      "sha256": "33d9e0e26b942c62178a9173dda4d1a5a01e54553e4e3f1c6aee5c1afe28541b"
     },
     {
       "path": "server/harness.mjs",
-      "sha256": "0fb625cdece3958826245325336f69c1fed020392dfc15ebe1e6eb2158b1168e"
+      "sha256": "2cf8437114c48616700d1913e5bee4d62ec2a2d883a952f494d7e62a3c4c683a"
     },
     {
       "path": "server/ideal-tree/README.md",
@@ -1497,7 +1510,7 @@
     },
     {
       "path": "server/index.mjs",
-      "sha256": "feb1904ae0b12b780f98781632adc8ec0d5211894137b95ba42e8801b7e59866"
+      "sha256": "3c28bcfb52acccd84f86dd0b7b407285575e69de465861d3b502eb244edc2e4a"
     },
     {
       "path": "server/json-escape-patch.mjs",
@@ -1565,7 +1578,7 @@
     },
     {
       "path": "server/note-naming.mjs",
-      "sha256": "69b2f0c8366821d69d5446033fd17feeb11e9a8740a832e1d6a8a27417ddc133"
+      "sha256": "36efadf8c0a7a80690e42e8ac90f6809d6a130530eb337dc65c71de5623391e5"
     },
     {
       "path": "server/note-review-audit.mjs",
@@ -1593,11 +1606,15 @@
     },
     {
       "path": "server/paper-boundaries.mjs",
-      "sha256": "2bd64d8a1fec5fc32a5b61472a3c4c077a4aa4d0f4144898c3671580adb6010e"
+      "sha256": "c51f39665670a9d399aa0d9aaea22b33af133a7406a90e66d949f7fdaed35a5b"
     },
     {
       "path": "server/paper-header.mjs",
       "sha256": "678803445007797c5cd97dee71ee7a1884872bdc0f264f3201e12ccbc379d138"
+    },
+    {
+      "path": "server/paper-overview.mjs",
+      "sha256": "44bda17e81f0b2fd445f4b8585266799f54f0e25acea435a06f3f6eae05319bd"
     },
     {
       "path": "server/paper-thread.mjs",
@@ -1705,7 +1722,7 @@
     },
     {
       "path": "shared/backup.mjs",
-      "sha256": "7c65c694468e39aa9d4d9b5c2f26766a7a8c75dcf11cbcc9234e50823807dd52"
+      "sha256": "83dc2844bdf6a8d06eb8936579b5a4522ceb20563425ddf8044f0b133f6c16b0"
     },
     {
       "path": "shared/brand-mark.mjs",
@@ -1745,7 +1762,7 @@
     },
     {
       "path": "shared/document.mjs",
-      "sha256": "596f878df41122628d7dc2dfb42c40dbd4da049585f7bf25c1845c3dbd1b720f"
+      "sha256": "5a2cf9908ae9a3cb3d57f7dc5a2e44cff22e7f9fa35e8fc20b838b0e3b0d8979"
     },
     {
       "path": "shared/editorial-policy.mjs",
@@ -1829,7 +1846,7 @@
     },
     {
       "path": "shared/library.mjs",
-      "sha256": "9c3df5b0c0602ce384bbec70a36c334f27480434540559649ee336f52f483091"
+      "sha256": "e98491266e80820eff0b125b32e8de7ad740248fdecfcf9eb15466d87d9fde26"
     },
     {
       "path": "shared/local-api.mjs",
@@ -1869,7 +1886,7 @@
     },
     {
       "path": "shared/note-naming.mjs",
-      "sha256": "89d949f22ee3eb2c48187feaa35359482e3713c8cd47c3de4edd810adb1dd8f8"
+      "sha256": "25035eda92df31ba1442d1e3a80aea9bc1d63d7c1716ccd32f312d5b25b99b55"
     },
     {
       "path": "shared/note-recovery.mjs",
@@ -1877,7 +1894,19 @@
     },
     {
       "path": "shared/notebooks.mjs",
-      "sha256": "a4f6bf6a4b74a2652ad25401f222ac0c4a1c713c5f6a4b6cf62e5a1f458afee5"
+      "sha256": "df625715455527f8bcb60f049b533a37a421f7dc0c5c3f23fc4d0402cfb72147"
+    },
+    {
+      "path": "shared/paper-gaps.mjs",
+      "sha256": "efe8b02b8aebd87d5e28d609795e885d2182660b69f05b93c2ea15b96b714aec"
+    },
+    {
+      "path": "shared/paper-names.mjs",
+      "sha256": "a2ca22487a2cdd9535c81fe536eb06a1961d5bc2e644bcf3bc9a3f4c6640d1ab"
+    },
+    {
+      "path": "shared/paper-overview.mjs",
+      "sha256": "1047a853b6677e121be51e9905d0645956f489ba4ede2dbae7be2e49a0835874"
     },
     {
       "path": "shared/paper-route.mjs",
@@ -1889,7 +1918,7 @@
     },
     {
       "path": "shared/pdf-outline.mjs",
-      "sha256": "8ff0b72fc9dd69d80ec59c2b29d3309d3552944f4a798aaa259e1f1f8b4614a7"
+      "sha256": "5256a4a18c5530c6811bfe15887201cd0c91c988cda50a1e850db2a265315e5e"
     },
     {
       "path": "shared/pdf-sample.mjs",
@@ -1897,7 +1926,7 @@
     },
     {
       "path": "shared/preparation.mjs",
-      "sha256": "c14a83e52f21f1960afad34dd918dda3dceb4f0f459bf723774e7ba282aeeae5"
+      "sha256": "c6ab654218e35f18a09a7990259aee0a50897052eb345cbdb8d64a9c5b5cb93a"
     },
     {
       "path": "shared/print-layout.mjs",
@@ -1909,7 +1938,7 @@
     },
     {
       "path": "shared/reading.mjs",
-      "sha256": "6f5e5de4b34d8e194a52bf70892dd6a31a17e5159493e9ec961c6a34d684ec55"
+      "sha256": "f7c178a1b8725729942253e85f9474773af9f31f55052c482971e6e0aec75581"
     },
     {
       "path": "shared/source-figures.mjs",
@@ -1953,7 +1982,7 @@
     },
     {
       "path": "src/App.tsx",
-      "sha256": "c366a92d445c0a7abde6feacd9d8ecca6278611b7ef2e9a63314b1bc1fb4432e"
+      "sha256": "ff7a7bf042700866c75e1a5c5831515a993b149f9ba2d99806b22c314404a21d"
     },
     {
       "path": "src/collection.css",
@@ -1981,7 +2010,7 @@
     },
     {
       "path": "src/components/ContinuousNotes.tsx",
-      "sha256": "3ac518cd71dad36d84b1a4bd400d151c72ae5e40b7a35babf0abd9798971bc7e"
+      "sha256": "62395825f8dab26ebc4b9f0a1f9a7a65fe49a90ad10881d89d29d76dde11174e"
     },
     {
       "path": "src/components/CourseSamplePreview.tsx",
@@ -2001,11 +2030,11 @@
     },
     {
       "path": "src/components/GenerationRecordsModal.tsx",
-      "sha256": "e08282416982e42275e54ef3f72a31176f31dcaa5c8263e6eb20c90189def961"
+      "sha256": "bef9ec4d711d90280ae459d2207fb63d18a1cb76fa06729549d88c221bfd56bd"
     },
     {
       "path": "src/components/HelpModal.tsx",
-      "sha256": "fb55406a12b0605ec2ec3dee7e216f8fe1cb9ea5090890baae6a1d687b4733f3"
+      "sha256": "154938409a94de1b2293e446127e59da012d75b235c98b35b57f97c28007beb6"
     },
     {
       "path": "src/components/IdealKnowledge.tsx",
@@ -2033,11 +2062,11 @@
     },
     {
       "path": "src/components/LearningControls.tsx",
-      "sha256": "d34ad44b037e717d9f2737a4bbd232a3f7904b67ef70aab61ee160f2fa19f427"
+      "sha256": "a2cdbd7cc508ea3bde848342fd023625eddfe0d798bc65856e055e32d6f381f7"
     },
     {
       "path": "src/components/LibraryHome.tsx",
-      "sha256": "22c1fe23d0f86d849879964f1f8c44f7b2bf125484b088c7c97e9767812d574f"
+      "sha256": "e6f7051ed5d61c7b1ffa29425f96c2218725567a18eeacd4cf115d19536668b6"
     },
     {
       "path": "src/components/LibraryModal.tsx",
@@ -2065,7 +2094,7 @@
     },
     {
       "path": "src/components/NoteNamingPanel.tsx",
-      "sha256": "237755d3242e0e21169f205cf6317ef156ebbb7ec1e206ce23d5449bd2006567"
+      "sha256": "cd383a7112a53f210daebbfbe1331e45b8ffc1d19bc68f1a7d57b25916b3dd0c"
     },
     {
       "path": "src/components/NotePreview.tsx",
@@ -2153,7 +2182,7 @@
     },
     {
       "path": "src/learning.css",
-      "sha256": "ec71e9896ba3bdbc504b042a29942e8f965137e86c8fe48c184287e1c84ba2ea"
+      "sha256": "562a85afb51bf71e09b7158f827669779bf90b934ef4a95a5f61dd3723196d0c"
     },
     {
       "path": "src/main.tsx",
@@ -2177,7 +2206,7 @@
     },
     {
       "path": "src/shell.css",
-      "sha256": "e983e5a6bfcea201448629d1528251cd80ca737e710c9ed9a204120fc9608873"
+      "sha256": "2e39c9e5d16fb556572d12bad3e2ff3891ebc4b45c9d25f1c49ff67e1e5ecb5b"
     },
     {
       "path": "src/sourceFigures.ts",
@@ -2193,7 +2222,7 @@
     },
     {
       "path": "src/styles.css",
-      "sha256": "0422a0af5d7e6ddb404d0cae53d4d6794a30cb9f6a424f6f248b298a41fb18b7"
+      "sha256": "39b35d8be726de3aa4c031af00cddd172ae683d46c564e0d67365a5300efa16d"
     },
     {
       "path": "src/theme.ts",
@@ -2201,7 +2230,7 @@
     },
     {
       "path": "src/themes.css",
-      "sha256": "d78db8847fa93cc333d0cd92265e581c8f36ec434350bb4b15a1a7c5793a5f76"
+      "sha256": "60bc8edd83c53b1ee21e820a1d7bc282c5bcb764607b545f99f8040d51f023e9"
     },
     {
       "path": "src/tree-layout.ts",
@@ -2209,7 +2238,7 @@
     },
     {
       "path": "src/types.ts",
-      "sha256": "8cc449385b6c71618f690bfc9cc86f3e940172ce10925b3471aeb9ebfe8afc09"
+      "sha256": "d15322a9b5ad0bb12f309ca336d32acd53f3ab9e8ef2b264dbcc3fab0095d6a4"
     },
     {
       "path": "src/vite-env.d.ts",
@@ -2225,7 +2254,7 @@
     },
     {
       "path": "tests/api.test.mjs",
-      "sha256": "2fe9f50420c4cfd2b60fe6b549288a0e7a4770d19298aba4aafde2a0e5e9af9a"
+      "sha256": "acafb6d90fe63e657b93ec7d4c480a2ec52a89511507a0a3a74637871593ef4c"
     },
     {
       "path": "tests/atlas-benchmark.test.mjs",
@@ -2309,15 +2338,23 @@
     },
     {
       "path": "tests/browser/nested-bundles.mjs",
-      "sha256": "cd3751dacd2b70f10464c8c28743c3ac0713960141a6506036ade84cd170d179"
+      "sha256": "63706097ab5414161bcb3553ab9526d03eb1410f9fb3e9a4caeadd59e3f4ef33"
     },
     {
       "path": "tests/browser/note-naming.mjs",
-      "sha256": "bbbf7293d9f844213ac7a15bd21df3a62e2c5a184f3c2bad6f1572fccd4eb250"
+      "sha256": "5bbc3b5c4e56f0fdcd9bbbeb0a6825e4aa5fd12fb6b8e9b541d45030723018f6"
     },
     {
       "path": "tests/browser/onboarding.mjs",
       "sha256": "fd2fc9b1533d794fbc4c70bbc4999977e1e639ae4a850aae6f4ac6af2caf5b84"
+    },
+    {
+      "path": "tests/browser/paper-overview.mjs",
+      "sha256": "02370d798e2901a013bdc5f52adb637e580290d4706dba61cee9faa4d122f741"
+    },
+    {
+      "path": "tests/browser/paper-repair.mjs",
+      "sha256": "06188e94ec744ba80a39ed6803c10234e490ab2c481267bfe44a2610a1704e1f"
     },
     {
       "path": "tests/browser/reader-position.mjs",
@@ -2333,7 +2370,7 @@
     },
     {
       "path": "tests/browser/settings.mjs",
-      "sha256": "db8c35d35d16977dff08e0df72a9f5e6a8dec6ee77aa78e254b92e7e79c5e7e6"
+      "sha256": "98f19312aa712d1bb6f820152f3d7955c3ee08653a8c891189eae6c8ba239a83"
     },
     {
       "path": "tests/browser/study-tree-fit.mjs",
@@ -2469,7 +2506,7 @@
     },
     {
       "path": "tests/editor.test.mjs",
-      "sha256": "46dd5dc4e6815a35cc66ea1e4b21a165bceb753541aa852029f29b0b39dfefb5"
+      "sha256": "d6537fe8915429c103338c5fba101e67093d5c9f96a9ddd57e830c04ac76bd3f"
     },
     {
       "path": "tests/editorial.test.mjs",
@@ -2580,12 +2617,20 @@
       "sha256": "c9285f282104d03aa3bf7dfaa5ed5f859b781bfd65f0bf8ead2079f82182bebd"
     },
     {
+      "path": "tests/fixtures/merged-paper.mjs",
+      "sha256": "07ea007a7d09627fc284a34fdf964a192ada09cb10cca09abb428b5e7ca0fd49"
+    },
+    {
       "path": "tests/fixtures/note-output-contract-v1.json",
       "sha256": "00d606e1e55c6f0c47769f0ecdc1c420d07412151574fc3ea3e1ef378f9fdc5a"
     },
     {
       "path": "tests/formula-layout.test.mjs",
       "sha256": "01564e38bc05d11363ba68e199f9d75d6e341ef9c90f70f1f4bb67da134543bd"
+    },
+    {
+      "path": "tests/generated-at.test.mjs",
+      "sha256": "6cba6e1732d3861211454462d33057c5851123922c54214e7f0e1aa6803eeab6"
     },
     {
       "path": "tests/generation-progress.test.mjs",
@@ -2709,7 +2754,7 @@
     },
     {
       "path": "tests/note-naming.test.mjs",
-      "sha256": "79d014cfb88c93784fd7528c7061e867420a6fed1d80f46fb51ec1ec18be99a1"
+      "sha256": "91ac99c68c216d031e43244e6aa9dcbd422dca1628e316a74d0fbfc763981394"
     },
     {
       "path": "tests/note-reference-recovery.test.mjs",
@@ -2746,6 +2791,14 @@
     {
       "path": "tests/paper-boundaries.test.mjs",
       "sha256": "8cc0980c363a508c81bb1a33a159c534059dfbffa08f2b38c9ded15828d65c58"
+    },
+    {
+      "path": "tests/paper-gap-repair.test.mjs",
+      "sha256": "76d82b2daaaeff3149eca1eacd77fd2865ba8ef2db93409029505510920de891"
+    },
+    {
+      "path": "tests/paper-overview.test.mjs",
+      "sha256": "15ec6c832721293edee27eae8a0eeeb1e2e84856bf7dd54ebfbe7c84ffe063af"
     },
     {
       "path": "tests/paper-structure.test.mjs",
