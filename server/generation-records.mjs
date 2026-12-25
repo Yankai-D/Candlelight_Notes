@@ -13,6 +13,7 @@ import { bundlePlanInputSchema } from '../shared/bundle-context.mjs';
 import { generationSummary } from '../shared/generation-usage.mjs';
 import { templateOperationSchema } from './template-harness.mjs';
 import { nameRequestSchema } from '../shared/note-naming.mjs';
+import { overviewRequestSchema } from '../shared/paper-overview.mjs';
 const compress = promisify(gzip), decompress = promisify(gunzip);
 const traceSchema = z.object({ documentId: z.string(), notebookId: z.string().max(100).optional(), runId: z.string().uuid() }).strict();
 const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -73,11 +74,12 @@ export async function generationRecordFiles(system, id) {
   return files;
 }
 export async function createGenerationRecord(system, input, model, fetcher = fetch, trace) {
-  const auxiliary = input.action === 'select-template' || input.action === 'note-name';
+  const auxiliary = ['select-template', 'note-name', 'paper-overview'].includes(input.action);
   let request;
   if (auxiliary) {
     const { action, ...sample } = input;
-    const parsed = action === 'select-template' ? templateOperationSchema.parse(input) : nameRequestSchema.parse(sample);
+    const parsed = action === 'select-template' ? templateOperationSchema.parse(input) :
+      action === 'paper-overview' ? overviewRequestSchema.parse(sample) : nameRequestSchema.parse(sample);
     request = { ...parsed, action, ...traceSchema.parse(trace) };
   } else request = input.action === 'bundle-plan' ? bundlePlanInputSchema.parse(input) : requestSchema.parse(input);
   const path = await directory(system, request.documentId, true);

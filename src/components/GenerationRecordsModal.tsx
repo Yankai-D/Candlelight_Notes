@@ -5,7 +5,7 @@ import { maintainWorkspace } from '../storage'
 import { generationRunExport, groupGenerationRuns } from '../../shared/generation-usage.mjs'
 import { generationStageLabels } from '../../shared/generation-progress.mjs'
 
-const actions: Record<string, string> = { generate: '章节整理', explain: '讲解纸条', rewrite: '局部改写', style: '风格调整', 'bundle-plan': '整理规划', 'select-template': '选择模板', 'note-name': '笔记命名' }
+const actions: Record<string, string> = { generate: '章节整理', explain: '讲解纸条', rewrite: '局部改写', style: '风格调整', 'bundle-plan': '整理规划', 'select-template': '选择模板', 'note-name': '笔记命名', 'paper-overview': '原文速览' }
 const stages: Record<string, string> = { ...actions, ...generationStageLabels, 'unclassified-legacy': '未分类' }
 const states: Record<string, string> = { accepted: '校验通过', success: '成功', failed: '失败', cancelled: '已取消', running: '未记录结束' }
 const count = (n: number) => n.toLocaleString('zh-CN')

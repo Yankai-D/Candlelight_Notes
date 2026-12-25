@@ -3,7 +3,7 @@ import { textOf } from './document.mjs';
 import { hasPageTitles, pageTitle, pdfSections } from './pdf-outline.mjs';
 import { paperGaps, splitPaperChapters } from './paper-gaps.mjs';
 
-const fields = ['chapters','revision','updatedAt','currentChapter','currentPage','readingAnchor','versions','preparation','formulaLayoutVersion','mathTypesetVersion','noteFormatVersion'];
+const fields = ['chapters','revision','updatedAt','generatedAt','currentChapter','currentPage','readingAnchor','versions','preparation','formulaLayoutVersion','mathTypesetVersion','noteFormatVersion'];
 function stateOf(document) { return Object.fromEntries(fields.map(field => [field, document[field]])); }
 export function notebookSettings(document) {
   if (document.preparation?.settings?.writingTemplate) return document.preparation.settings;
@@ -58,7 +58,7 @@ export function ensureNotebooks(document, now = Date.now()) {
   return { ...document, notebookDefaultsVersion: 1, activeNotebookId: id, notebooks: { [id]: notebook } };
 }
 function emptyState(document, now) {
-  const chapters = splitPaperChapters(document.chapters, paperGaps(document)).map(chapter => ({ ...chapter, status: 'empty', content: { type: 'doc', content: [] } }));
+  const chapters = splitPaperChapters(document.chapters, paperGaps(document)).map(({overview: _overview, ...chapter}) => ({ ...chapter, status: 'empty', content: { type: 'doc', content: [] } }));
   return { chapters, revision: 0, updatedAt: now, currentChapter: chapters[0].id, currentPage: chapters[0].sourcePages[0],
     readingAnchor: undefined, versions: [], preparation: undefined, formulaLayoutVersion: undefined, mathTypesetVersion: undefined, noteFormatVersion: undefined };
 }
@@ -86,7 +86,8 @@ export function repairPaperNotebook(document, now = Date.now()) {
   const preparation = {startedAt:now, status:'partial', settings, knowledge:document.preparation?.knowledge,
     sourceContext:document.preparation?.sourceContext, completedIds:chapters.filter(c=>c.status==='ready').map(c=>c.id),
     errors:{}, currentErrorIds:[]};
-  return commitNotebook({...document, chapters, preparation, currentChapter:first.id, currentPage:first.sourcePages[0],
+  return commitNotebook({...document, chapters, preparation, generatedAt:document.generatedAt ?? document.preparation?.completedAt,
+    currentChapter:first.id, currentPage:first.sourcePages[0],
     readingAnchor:undefined, revision:document.revision+1, updatedAt:now, versions:[previous,...document.versions].slice(0,20)});
 }
 export function regenerateNotebook(document, now = Date.now()) {
@@ -94,7 +95,8 @@ export function regenerateNotebook(document, now = Date.now()) {
   if (!noteTemplates[current.activeNotebookId]) throw new Error('旧版笔记作为存档保留，请选择新的适应学习模板。');
   const previous = { id: crypto.randomUUID(), time: now, label: `${notebookLabel(current)} · 重新生成之前`, chapters: structuredClone(current.chapters) };
   const notebook = { ...current.notebooks[current.activeNotebookId], settings: templateSettings(current.activeNotebookId) };
-  return commitNotebook({ ...current, notebooks: { ...current.notebooks, [notebook.id]: notebook }, ...emptyState(current, now), revision: current.revision + 1,
+  return commitNotebook({ ...current, notebooks: { ...current.notebooks, [notebook.id]: notebook }, ...emptyState(current, now),
+    generatedAt: current.generatedAt ?? current.preparation?.completedAt, revision: current.revision + 1,
     versions: [previous, ...current.versions].slice(0,20) });
 }
 export function reviseNotebook(document, { intent, feedback = '' }, now = Date.now()) {
@@ -110,15 +112,16 @@ export function restoreNotebookVersion(document, chapters, now = Date.now()) {
   const complete = completedIds.length === chapters.length;
   const current = chapters.find(chapter => chapter.id === document.currentChapter);
   const chapter = current || chapters[0];
-  const { completedAt: _completedAt, ...preparation } = document.preparation || {};
+  const { completedAt, ...preparation } = document.preparation || {};
   if (preparation.workflow?.history.some(report => !chapters.some(c=>c.id===report.chapterId))) delete preparation.workflow;
   delete preparation.interruption;
-  return commitNotebook({ ...document, chapters: structuredClone(chapters), revision: document.revision + 1, updatedAt: now,
+  return commitNotebook({ ...document, generatedAt: document.generatedAt ?? completedAt,
+    chapters: structuredClone(chapters), revision: document.revision + 1, updatedAt: now,
     currentChapter: chapter.id, currentPage: current?.sourcePages.includes(document.currentPage) ? document.currentPage : chapter.sourcePages[0],
     readingAnchor: undefined,
     ...(document.entryType === 'note' ? { composition: { version: 1, planned: true } } : {}),
     preparation: { ...preparation, startedAt: document.preparation?.startedAt || now, settings: notebookSettings(document),
-      completedIds, errors: {}, currentErrorIds: [], status: complete ? 'complete' : 'partial', ...(complete ? { completedAt: now } : {}) } });
+      completedIds, errors: {}, currentErrorIds: [], status: complete ? 'complete' : 'partial', ...(complete && completedAt ? { completedAt } : {}) } });
 }
 export function notebookStatus(notebook) {
   if (!notebook) return '选择后生成';

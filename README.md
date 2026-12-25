@@ -18,9 +18,25 @@ Author: [Yankai-D](https://github.com/Yankai-D) · [Repository](https://github.c
 
 ## 下载与使用 / Download and use
 
-[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.62)。0.1.62 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
+[下载 Windows x64 安装包和对外源码](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.64)。0.1.64 为预发布版本。安装后从桌面或开始菜单打开「烛光笔记 Candlelight」，无需安装 Node 或浏览器。
 
-[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.62). Version 0.1.62 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
+[Download the Windows x64 installer and public source](https://github.com/Yankai-D/Candlelight_Notes/releases/tag/v0.1.64). Version 0.1.64 is a prerelease. Launch Candlelight from the desktop or Start menu. Node and an external browser are not required.
+
+改进编号问句、跨行标题和同页章节的识别。旧笔记存在跳号且能从原文确认边界时，打开笔记可选择「修复章节并生成」。程序先保存历史版本，再重新生成拆分涉及的章节，并继续尚未完成的章节。修复需要模型连接。
+
+The reader recognizes numbered questions, wrapped headings and sections sharing a page. When the source confirms a gap in an older outline, choose Repair chapters and generate. The app saves a snapshot, regenerates the affected sections and continues any unfinished work. Repair requires a model connection.
+
+资料库显示笔记最近一次成功生成的本地时间。资料和同级文件夹按最近生成时间排序，父文件夹计入下属资料。手动编辑、添加小纸条、恢复历史和切换版本都不刷新时间。阅读侧栏简化为阅读方式选择，模板仍在设置中。
+
+The library shows local completion times. Documents and sibling folders are ordered by the latest successful generation across editions and nested folders. Edits, annotations, restores and switching editions preserve that time. Reading controls now focus on mode selection. Templates remain in Settings.
+
+适用的适应学习笔记在全文保存后，结合论文原题、摘要、首版笔记和各章证据生成一篇可独立复制的短文。通常额外请求一次模型，校验未通过时至多再修订一次。失败时保留已保存的正文，首版可从修改记录找回。纯翻译和独立讲义不执行这一步。
+
+After an eligible adaptive paper is saved, the app combines the original title, abstract, initial draft and evidence from across the notes into a short article you can copy. This normally uses one extra model request and at most one correction. A failed overview leaves the saved notes intact. The first draft remains in history. Translation and standalone study guides skip synthesis.
+
+经典论文匹配原题和作者时可使用 BatchNorm 等通用名称。其他自动题名保留可核对的论文原题和发表信息。
+
+Recognized titles and authors allow established names such as BatchNorm. Other automatic titles retain verifiable original titles and publication details.
 
 在资料库打开「批量管理」，勾选项目后选择「移动到」。选择文件夹可以批量归类，选择「未分类」可以移出原文件夹。此操作只更新资料库归属，原文件在磁盘上的位置保持不变。
 
@@ -149,9 +165,9 @@ npm run package:desktop
 
 `check` uses isolated data and mock providers without reading personal keys. Tests, authored calibration cases, public selections, and versioned development experiments are retained for replay. Historical local revision IDs identify evidence sources; those private commits are not included in public Git history.
 
-[0.1.62 版本说明](docs/releases/v0.1.62.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
+[0.1.64 版本说明](docs/releases/v0.1.64.md)与[发布验证](PUBLICATION.md)列出了本版改动和验证范围。安装包未签名。请在安装前核对 SHA-256 校验值。远程检查结果见 [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions)。
 
-See the [0.1.62 release notes](docs/releases/v0.1.62.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
+See the [0.1.64 release notes](docs/releases/v0.1.64.md) and [publication notes](PUBLICATION.md) for changes and verification scope. The installer is unsigned. Verify its SHA-256 checksum before installation. See [GitHub Actions](https://github.com/Yankai-D/Candlelight_Notes/actions) for remote checks.
 
 安装包放在 Releases，不进入 Git 历史；源码快照附来源清单，发行资产附 SHA-256。自用开发历史、运行数据与临时产物不属于公开仓库。
 

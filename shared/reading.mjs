@@ -19,15 +19,16 @@ function blockPosition(chapter, blockId, withinBlock) {
   const index = blocks.findIndex(b => b.attrs?.id === blockId);
   if (index < 0) return { page: chapter.sourcePages[0], fraction: 0, quote: '', approximate: false };
   const block = blocks[index];
+  const inScope = page => chapter.sourcePages.includes(page) || chapter.overview?.pages?.includes(page);
   if (block.type === 'explanation') {
     const previous = blocks.slice(0, index).findLast(b => b.type !== 'explanation');
     if (previous) {
       const nearby = blockPosition(chapter, previous.attrs?.id, 1);
-      const page = block.attrs?.sourcePages?.find(p => chapter.sourcePages.includes(p));
+      const page = block.attrs?.sourcePages?.find(inScope);
       return !page || nearby.page === page ? nearby : { page, fraction: 0.12, quote: '', approximate: true };
     }
   }
-  const pages = [...new Set((block.attrs?.sourcePages || []).filter(p => chapter.sourcePages.includes(p)))].sort((a, b) => a - b);
+  const pages = [...new Set((block.attrs?.sourcePages || []).filter(inScope))].sort((a, b) => a - b);
   const progress = clamp(withinBlock);
   if (pages.length) {
     const position = Math.min(pages.length - 0.001, progress * pages.length);

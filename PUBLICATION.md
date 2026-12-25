@@ -1,33 +1,33 @@
-# 烛光笔记 Candlelight Notes 0.1.62
+# 烛光笔记 Candlelight Notes 0.1.64
 
-Windows x64 预发布版，包含 0.1.61 和 0.1.62 的改动。升级前请保存笔记并退出应用。安装包未签名，请核对随附的 SHA-256 校验值。
+Windows x64 预发布版，包含 0.1.63 的章节识别修复。升级前请保存笔记并退出应用。安装包未签名，请核对随附的 SHA-256 校验值。
 
-This Windows x64 prerelease includes changes from 0.1.61 and 0.1.62. Save your notes and quit the app before upgrading. The installer is unsigned. Verify the download against the accompanying SHA-256 checksum.
+This Windows x64 prerelease includes the chapter recognition fix from 0.1.63. Save your notes and exit the app before upgrading. The installer is unsigned. Check the supplied SHA-256 digest.
 
-## 自动修复与逐章保存 / Automatic recovery and chapter saves
+## 章节修复 / Chapter repair
 
-审查发现依据不足时，程序会回到当前段的原文，按审查意见重新整理，再独立复核。诊断模型要求补充材料时，程序会先尝试仍可用的内部修复方法。审查回复被截断时，会在原有输出长度限制内请求一次精简复核。
+改进编号问句、跨行标题和同页章节的识别。旧笔记存在跳号且能从原文确认边界时，打开笔记可选择「修复章节并生成」。程序先保存历史版本，再重新生成拆分涉及的章节，并继续尚未完成的章节。修复需要模型连接。
 
-When a review finds insufficient evidence, the app returns to the relevant source passage, rewrites the affected segment and checks it independently. If the diagnostic model asks for more information, the app tries available recovery methods. A truncated review gets one concise retry within the same output limit.
+The reader recognizes numbered questions, wrapped headings and sections sharing a page. When the source confirms a gap in an older outline, choose Repair chapters and generate. The app saves a snapshot, regenerates the affected sections and continues any unfinished work. Repair requires a model connection.
 
-如果仍无法核实某一章，原有内容会保留，程序继续处理后续章节。整理结束后可查看未写入的章节。已完成的章节无需重跑。账户余额不足、调用达到明确上限或连接中断等情况仍会暂停任务。
+## 生成时间与阅读界面 / Generation time and reading controls
 
-If a chapter still cannot be verified, the app preserves its previous content and moves on. You can see which chapters were withheld after processing. Completed chapters stay saved. An exhausted account balance, an explicit usage limit or a lost connection can still pause the run.
+资料库显示笔记最近一次成功生成的本地时间。资料和同级文件夹按最近生成时间排序，父文件夹计入下属资料。手动编辑、添加小纸条、恢复历史和切换版本都不刷新时间。阅读侧栏简化为阅读方式选择，模板仍在设置中。
 
-## 参考文献和附录目录 / References and appendix contents
+The library shows local completion times. Documents and sibling folders are ordered by the latest successful generation across editions and nested folders. Edits, annotations, restores and switching editions preserve that time. Reading controls now focus on mode selection. Templates remain in Settings.
 
-使用适应学习的长文模板时，程序会识别仅含参考文献、目录和页眉的章节，在本地生成原文页码索引，避免为这些页面调用模型。与目录相邻的附录正文仍会正常处理。明确要求整理书目或目录、以及纯翻译时，程序保留相应原文。
+## 原文速览 / Paper overview
 
-In adaptive narrative notes, the app can recognize sections containing only references, contents entries and page headers. It creates links to the source pages locally, with no model call. Adjacent appendix text is still processed. Translation and explicit requests to cover the bibliography or contents retain the relevant source text.
+适用的适应学习笔记在全文保存后，结合论文原题、摘要、首版笔记和各章证据生成一篇可独立复制的短文。通常额外请求一次模型，校验未通过时至多再修订一次。失败时保留已保存的正文，首版可从修改记录找回。纯翻译和独立讲义不执行这一步。
 
-## 资料库批量移动 / Moving multiple items
+After an eligible adaptive paper is saved, the app combines the original title, abstract, initial draft and evidence from across the notes into a short article you can copy. This normally uses one extra model request and at most one correction. A failed overview leaves the saved notes intact. The first draft remains in history. Translation and standalone study guides skip synthesis.
 
-在资料库打开「批量管理」，勾选项目后选择「移动到」。选择文件夹可以批量归类，选择「未分类」可以移出原文件夹。此操作只更新资料库归属，原文件在磁盘上的位置保持不变。
+经典论文匹配原题和作者时可使用 BatchNorm 等通用名称。其他自动题名保留可核对的论文原题和发表信息。
 
-Open bulk management in the library, select items and choose Move to. Choose a folder to group items or Uncategorized to remove their folder assignment. This changes the library organization and leaves files in place on disk.
+Recognized titles and authors allow established names such as BatchNorm. Other automatic titles retain verifiable original titles and publication details.
 
-## 随附资料与致谢 / Included materials and credits
+## 验证与致谢 / Verification and credits
 
-公开版本仅附带三份已署名的 OpenIntro 描述性统计选编，不含个人资料、笔记或 API Key。详见[致谢与许可](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.62/ACKNOWLEDGEMENTS.md)。
+公开版仅附带三份已署名的 OpenIntro 描述性统计选编，不含个人笔记、原始论文和 API Key。速览测试样稿根据[公开论文](https://arxiv.org/abs/2602.07729)自行编写。项目的[致谢与许可](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.64/ACKNOWLEDGEMENTS.md)列出资料和第三方组件。
 
-The public build includes three credited OpenIntro descriptive statistics selections. It excludes personal materials, notes and API keys. See [Acknowledgements and licenses](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.62/ACKNOWLEDGEMENTS.md).
+The public build includes three credited OpenIntro selections on descriptive statistics. It excludes personal notes, original research PDFs and API keys. The overview test uses an independently written example based on a [public paper](https://arxiv.org/abs/2602.07729). See the [credits and licenses](https://github.com/Yankai-D/Candlelight_Notes/blob/v0.1.64/ACKNOWLEDGEMENTS.md) for sources and third-party components.

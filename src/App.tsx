@@ -17,6 +17,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Library, Check, ChevronDown, ChevronRight, CircleHelp, Clock3, FilePlus2, FileText, Focus, History, Leaf, LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Sparkles, Sprout, StickyNote, Trash2, Upload, X } from 'lucide-react'
 import { SourceReader } from './components/SourceContext'
 import { ContinuousNotes } from './components/ContinuousNotes'
+import { applyOverview, canMakeOverview, overviewSample } from '../shared/paper-overview.mjs'
 import { ReadingToolbar } from './components/ReadingToolbar'
 import { applyVisualTheme, readVisualTheme, saveVisualTheme, type VisualTheme } from './theme'
 import { ReadingRoute } from './components/ReadingRoute'
@@ -68,6 +69,23 @@ const initialContext: SelectionContext = { from: 1, to: 1, text: '', anchorId: '
 function download(name: string, content: string, mime = 'text/markdown;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+async function copyOverview(text: string) {
+  try { await navigator.clipboard.writeText(text); return true } catch {
+    // Some desktop sessions deny asynchronous clipboard permission.
+    const previous = document.activeElement
+    const field = document.createElement('textarea')
+    field.readOnly = true
+    field.value = text
+    field.style.cssText = 'position:fixed;top:0;left:-9999px'
+    document.body.append(field)
+    try { field.select(); return document.execCommand('copy') }
+    catch { return false }
+    finally {
+      field.remove()
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll:true })
+    }
+  }
 }
 function snapshot(doc: LearningDocument, label: string): LearningDocument {
   return { ...doc, versions: [{ id: uid(), time: Date.now(), label, chapters: structuredClone(doc.chapters) }, ...doc.versions].slice(0, 20) }
@@ -309,7 +327,8 @@ export default function App() {
   }
   function changeContent(chapterId: string, content: JSONContent, identity: string) {
     if (!docRef.current || notebookKey(docRef.current) !== identity) return
-    mutate(d => ({ ...d, revision: d.revision + 1, updatedAt: Date.now(), chapters: d.chapters.map(c => c.id === chapterId ? { ...c, content, status: textOf(content).trim() ? 'ready' : c.status } : c) }))
+    mutate(d => ({ ...d, revision: d.revision + 1, updatedAt: Date.now(), chapters: d.chapters.map(c => c.id === chapterId ?
+      { ...c, content, overview: c.overview === 'draft' ? undefined : c.overview, status: textOf(content).trim() ? 'ready' : c.status } : c) }))
   }
   function followReading() {
     const root = article.current, current = docRef.current
@@ -496,6 +515,39 @@ export default function App() {
     const data = await api('/api/note-name', { ...sample, generationTrace, workspaceToken: configRef.current.workspaceToken }, signal)
     return saveTitle(current, nameResultSchema.parse(data.result), signal)
   }
+  async function writeOverview(current: LearningDocument, signal: AbortSignal, runId: string = crypto.randomUUID()) {
+    const sample = overviewSample(current)
+    if (!sample) return false
+    setBusy('全文已保存，正在结合各章证据重写原文速览…')
+    const generationTrace = { documentId: current.id, notebookId: current.activeNotebookId, runId }
+    const data = await api('/api/paper-overview', { ...sample.input, generationTrace, workspaceToken: configRef.current.workspaceToken }, signal)
+    signal.throwIfAborted()
+    const latest = docRef.current
+    if (!latest || readerWrites.hasConflict(current.id)) return false
+    const updated = applyOverview(latest, sample, data.result) as LearningDocument
+    const { versions } = snapshot(latest, '生成原文速览之前')
+    clearSelection()
+    mutate(() => ({ ...updated, versions }))
+    await readerWrites.flush({ id: latest.id })
+    return true
+  }
+  async function makeOverview() {
+    const current = docRef.current
+    if (!current || busy || pending || preparationJob.current || !canMakeOverview(current)) return
+    if (!configRef.current.configured) { setModal('settings'); return }
+    preparationJob.current = true
+    setPreparing(true); setBusy('正在整理原文速览…')
+    abort.current = new AbortController()
+    const signal = abort.current.signal
+    try {
+      await readerWrites.flush({ id: current.id })
+      signal.throwIfAborted()
+      if (await writeOverview(current, signal)) notify('原文速览已保存，首版摘要可在修改记录中找回。')
+      else notify('未找到足够的章节正文，已保留原摘要。')
+    } catch {
+      if (!signal.aborted) notify('速览未能保存，原笔记仍可阅读。')
+    } finally { setBusy(''); setPreparing(false); preparationJob.current = false; abort.current = null }
+  }
   async function nameExisting(items: LearningDocument[], controller: AbortController,
     report: (id: string, title: string, error?: string) => void) {
     if (desktopBusy.current || abort.current) throw new Error('请先完成或暂停当前任务。')
@@ -678,6 +730,10 @@ export default function App() {
   }
   function makeRequest(current: LearningDocument, requestedAction: EditRequest['action'], requestedScope: EditRequest['scope'], prompt: string, targetChapter?: string, settings = notebookSettings(current), background: LearnerProfile = knowledge): EditRequest {
     const target = current.chapters.find(c => c.id === (targetChapter || current.currentChapter))!
+    const sources = target.overview && target.overview !== 'draft' ? target.overview.pages : undefined
+    const chapters = sources && requestedAction !== 'generate' && requestedScope !== 'document'
+      ? current.chapters.map(c => c !== target ? c : { ...c, sourceSpan: undefined, sourcePages: [...new Set([...c.sourcePages, ...sources])].sort((a,b) => a-b) })
+      : current.chapters
     const selection = contextChapter.current === target.id ? context : initialContext
     const readingBlock = current.readingAnchor?.chapterId === target.id ? current.readingAnchor.blockId : ''
     return { action: requestedAction, scope: requestedScope, instruction: prompt, revision: current.revision, notebookId: current.activeNotebookId, chapterId: target.id, anchorId: selection.anchorId || readingBlock || target.content.content?.[0]?.attrs?.id, selection: selection.text,
@@ -685,7 +741,7 @@ export default function App() {
       bundleContext: current.entryType === 'note' ? undefined : current.preparation?.sourceContext,
       composition: current.entryType === 'note',
       taskPlan: current.composition?.plan,
-      document: { title: current.naming?.originalTitle || current.title, intent: current.intent, chapters: current.chapters, pages: current.pages } }
+      document: { title: current.naming?.originalTitle || current.title, intent: current.intent, chapters, pages: current.pages } }
   }
   async function requestEdit(override?: EditRequest['action'], prompt?: string, targetChapter?: string) {
     if (!doc || busy) return
@@ -825,16 +881,23 @@ export default function App() {
       outcome = result.preparation.status === 'complete' ? 'complete' : held ? 'partial' : 'failed'
       session.chapter({ title: result.title, done: result.preparation.completedIds.length, total: result.chapters.length })
       if (result.preparation.status === 'complete') {
+        let saved = result, message = '全文笔记已就绪。之后的追问与修改会留在这份笔记里。'
         // Naming is optional and begins only after the final notebook write.
         if (automaticNaming && configRef.current.noteNamingVersion === 1 && !signal.aborted && namingStatus(result) === 'new') {
           setBusy('笔记已保存，正在提炼标题并核对出处…')
           try {
-            const named = await suggestName(result, signal, result.preparation.workflow?.id)
-            notify(`笔记已保存 · ${named.title}`)
+            saved = await suggestName(result, signal, result.preparation.workflow?.id)
+            message = `笔记已保存 · ${saved.title}`
           } catch {
-            if (!signal.aborted) notify('笔记已保存，名称保持不变。可在设置的「笔记命名」中重试。')
+            message = '笔记已保存，名称保持不变。可在设置的「笔记命名」中重试。'
           }
-        } else notify('全文笔记已就绪。之后的追问与修改会留在这份笔记里。')
+        }
+        if (!signal.aborted && canMakeOverview(saved, true)) {
+          try {
+            if (await writeOverview(saved, signal, result.preparation.workflow?.id)) message = '全文与原文速览已保存。'
+          } catch { message = '全文已保存。可在摘要处单独生成速览。' }
+        }
+        if (!signal.aborted) notify(message)
       }
       else if (!signal.aborted) notify(held || result.preparation.interruption?.message || (result.preparation.completedIds.length ? '已保存完成章节，未完成部分可继续生成。' : '尚未生成完成章节，请查看本次停止原因。'))
     } catch (e) { if ((e as Error).name !== 'AbortError') setError(`${(e as Error).message} 已完成章节已保留。`) }
@@ -925,10 +988,9 @@ export default function App() {
     {view === 'reader' && doc && chapter && <div className={`workspace ${focused ? 'focus-mode' : ''} ${showSidebar ? 'sidebar-open' : ''}`}>
     <aside className="study-sidebar">
       <WorkspaceBrand onHome={() => showLibrary()} />
-      <div className="document-meta"><span className="eyebrow">正在阅读</span><h1 title={doc.title}>{doc.title}</h1><p title={doc.subtitle}>{doc.subtitle}</p><button className="intent-pill" title={doc.intent} disabled={!!busy || preparing} onClick={() => setModal(canRegenerate ? 'regenerate' : 'intent')}><Leaf size={13} />{canRegenerate ? '调整并重新生成' : '我的学习目标'}<ChevronRight size={12} /></button><div className="reader-template-hint">长期表达偏好可在<button onClick={() => setModal('course-style')}>设置 → 模板风格</button>调整</div>{(doc.sourceContext || doc.preparation?.sourceContext) && <button className="intent-pill" onClick={() => setModal('references')}><FileText size={13} />参考资料 · {(doc.sourceContext || doc.preparation?.sourceContext)!.sources.length} 份<ChevronRight size={12} /></button>}<LearningControls document={doc} locked={!!busy || preparing} onKnowledge={() => setModal('knowledge')} onChange={id => { void switchNotebook(id).catch(e => setError(e.message)) }} /></div>
+      <div className="document-meta"><span className="eyebrow">正在阅读</span><h1 title={doc.title}>{doc.title}</h1><p title={doc.subtitle}>{doc.subtitle}</p><button className="intent-pill" title={doc.intent} disabled={!!busy || preparing} onClick={() => setModal(canRegenerate ? 'regenerate' : 'intent')}><Leaf size={13} />{canRegenerate ? '调整并重新生成' : '我的学习目标'}<ChevronRight size={12} /></button>{(doc.sourceContext || doc.preparation?.sourceContext) && <button className="intent-pill" onClick={() => setModal('references')}><FileText size={13} />参考资料 · {(doc.sourceContext || doc.preparation?.sourceContext)!.sources.length} 份<ChevronRight size={12} /></button>}<LearningControls document={doc} locked={!!busy || preparing} onChange={id => { void switchNotebook(id).catch(e => setError(e.message)) }} /></div>
       <ReadingRoute document={projection ? { ...doc, chapters: projection.route } : doc} currentIndex={positionInRoute.index} progress={positionInRoute.progress} onNavigate={switchChapter} />
       <div className="sidebar-source"><SourceReader documents={documents} document={doc} position={sourcePosition} chapterTitle={chapter.title} onExpand={() => { setSourceOverride(null); setModal('source') }} /></div>
-      <div className="sidebar-footer"><span className="small-seed">✧</span> 理解，在每一次追问中生长。</div>
     </aside>
     <main className="main-workspace">
       <WorkspaceHeader className="workspace-header" theme={theme} onTheme={next => { setTheme(next); saveVisualTheme(next); void storage.setPreference('visual-theme', next) }} actions={<>
@@ -959,6 +1021,8 @@ export default function App() {
         </div>}
         {!!doc.sourceWarnings?.length && <details className="source-import-notice"><summary>资料读取说明</summary>{doc.sourceWarnings.map(message=><p key={message}>{message}</p>)}</details>}
         <ContinuousNotes document={projection ? { ...doc, chapters: projection.chapters } : doc} fontSize={fontSize} readOnly={readOnly || preparing || !!doc.storageIssue}
+          onMakeOverview={!busy && !pending && !readOnly && canMakeOverview(doc) ? () => void makeOverview() : undefined}
+          onCopyOverview={async text => notify(await copyOverview(text) ? '已复制原文速览' : '无法访问剪贴板，请选中速览正文复制。')}
           highlight={context.text && !busy && !pending ? { chapterId: contextChapter.current, from: context.from, to: context.to } : undefined}
           onChange={(id, content) => changeContent(id, content, notebookKey(doc))} onSelection={(id, selection) => { if (docRef.current && notebookKey(docRef.current) === notebookKey(doc)) selectInChapter(id, selection) }}
           onReady={(id, editor) => { editors.current.set(notebookKey(doc, id), editor); setEditorEpoch(n => n + 1) }}

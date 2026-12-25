@@ -9,6 +9,7 @@ import { preparationSchema, learningSettingsSchema } from './learning.mjs';
 import { commitNotebook } from './notebooks.mjs';
 import { libraryPlacementSchema } from './library.mjs';
 import { namingSchema } from './note-naming.mjs';
+import { overviewStateSchema } from './paper-overview.mjs';
 import { bundleContextSchema, sourcePageSchema, compositionSchema, flattenedSources } from './bundle-context.mjs';
 
 const node = z.lazy(() => z.object({
@@ -18,9 +19,9 @@ const node = z.lazy(() => z.object({
   marks: z.array(z.object({ type: z.enum(['bold', 'italic', 'strike', 'code', 'underline', 'link']), attrs: z.object({ href: z.string().refine(s => /^(https?:|mailto:)/i.test(s)).optional(), target: z.string().optional(), rel: z.string().optional(), class: z.string().optional() }).optional() })).optional(),
   content: z.array(node).max(3000).optional(),
 }));
-const chapter = z.object({ id: z.string(), title: z.string().max(400), subtitle: z.string().optional(), sourcePages: z.array(z.number().int().positive()).min(1), sourceSpan: sourceSpanSchema.optional(), content: node, status: z.enum(['empty', 'ready']), teachingRecord: teachingRecordSchema.optional() });
+const chapter = z.object({ id: z.string(), title: z.string().max(400), subtitle: z.string().optional(), sourcePages: z.array(z.number().int().positive()).min(1), sourceSpan: sourceSpanSchema.optional(), content: node, status: z.enum(['empty', 'ready']), teachingRecord: teachingRecordSchema.optional(), overview: overviewStateSchema.optional() });
 const notebookState = {
-  updatedAt: z.number(), revision: z.number().int().nonnegative(),
+  updatedAt: z.number(), generatedAt: z.number().int().positive().max(8640000000000000).optional(), revision: z.number().int().nonnegative(),
   chapters: z.array(chapter).min(1).max(300), currentChapter: z.string(), currentPage: z.number().int().positive(),
   readingAnchor: z.object({ chapterId: z.string(), blockId: z.string(), fraction: z.number().min(0).max(1) }).optional(),
   versions: z.array(z.object({ id: z.string(), time: z.number(), label: z.string(), chapters: z.array(chapter).max(300) })).max(20),
@@ -61,7 +62,7 @@ export function restoreBackup(raw) {
   function restoreState(state) {
     const ids = state.chapters.map(c => c.id);
     const validChapters = chapters => new Set(chapters.map(c => c.id)).size === chapters.length && chapters.every(c =>
-      c.sourcePages.every(p => p <= result.pages.length));
+      [...c.sourcePages, ...(c.overview?.pages || [])].every(p => p <= result.pages.length));
     if (!validChapters(state.chapters) || state.versions.some(v => !validChapters(v.chapters) || result.entryType !== 'note' &&
         !(v.chapters.length === ids.length && v.chapters.every(c => ids.includes(c.id))) &&
         !compatiblePaperChapters(result,state.chapters,v.chapters))) throw new Error('备份中的章节或原文页码不完整。');

@@ -116,7 +116,6 @@
 :root .application-shell .resume-reading strong { display: block; font: 500 16px/1.6 var(--serif); margin-top: 12px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 :root .application-shell .resume-reading small { display: block; font-size: 10px; margin-top: 5px; color: var(--shell-muted); }
 :root .application-shell .resume-reading:hover { border-color: var(--shell-muted); }
-:root .application-shell .sidebar-footer { padding: 14px 0; font-size: 9px; color: var(--shell-muted); white-space: nowrap; }
 :root .application-shell .study-sidebar .sidebar-source { border-color: var(--line); }
 :root .application-shell :is(.intent-pill, .learning-controls select) { border-radius: 6px; }
 :root .application-shell .source-context-viewport { border-color: var(--line); border-radius: 6px; }
@@ -168,7 +167,6 @@
 @media (max-height: 750px) {
   .application-shell { --header-height: 56px; }
   :root .application-shell :is(.collection-context, .document-meta) { padding-top: 12px; }
-  :root .application-shell .sidebar-footer { padding: 8px 0; }
   :root .application-shell .rail-button { height: 44px; gap: 4px; }
   :root .application-shell .rail-main { margin-top: 10px; }
   :root .application-shell .rail-bottom { gap: 4px; padding: 8px 0; }
@@ -212,7 +210,6 @@
   :root .application-shell .rail-button>span { display: none; }
   :root .application-shell .rail-secondary { padding-top: 8px; margin-top: 8px; }
   :root .application-shell .document-meta { padding-top: 5px; }
-  :root .application-shell .sidebar-footer { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root .application-shell :is(.collection-sidebar, .study-sidebar) { transition: none; }

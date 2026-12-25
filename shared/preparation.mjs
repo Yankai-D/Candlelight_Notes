@@ -3,6 +3,7 @@ import { defaultSettings, defaultKnowledge, learnerProfile, learningSettingsSche
 import { deferredChapterMessage, preparationInterruption } from './note-recovery.mjs';
 import { startWorkflow, workflowRequest, acceptWorkflowReport, workflowFailure } from './workflow-review.mjs';
 import { verifiedIndexTitle } from './navigation-index.mjs';
+import { overviewChapter } from './paper-overview.mjs';
 
 export function remainingChapters(document) {
   const completed = new Set(document.preparation?.completedIds || []);
@@ -78,6 +79,8 @@ export async function prepareDocument({ document, settings = defaultSettings, kn
       if (reply.workflow?.localIndex && !indexTitle) throw workflowFailure();
       if (audit) preparation.workflow = acceptWorkflowReport(preparation.workflow, audit, reply.workflow, 'accepted');
       current = applyResult(latest, { action: 'generate', chapterId: chapter.id, revision: before.revision }, result);
+      const abstract = overviewChapter(current);
+      if (abstract?.id === chapter.id) abstract.overview = 'draft';
       if (indexTitle) current.chapters.find(c => c.id === chapter.id).title = indexTitle;
       completed.add(chapter.id);
       consecutiveFailures = 0;
@@ -108,8 +111,10 @@ export async function prepareDocument({ document, settings = defaultSettings, kn
   if (latest && !sameNotebook(latest)) return current;
   if (latest) current = latest;
   const complete = completed.size === current.chapters.length;
-  current = { ...current, preparation: { ...preparation, completedIds: [...completed], errors: { ...preparation.errors },
-    status: complete ? 'complete' : signal?.aborted ? 'paused' : 'partial', ...(complete ? { completedAt: Date.now() } : {}) } };
+  const finished = complete && (queue.length > 0 || document.preparation?.status === 'running') ? Date.now() : undefined;
+  current = { ...current, ...(finished ? { generatedAt: finished } : {}),
+    preparation: { ...preparation, completedIds: [...completed], errors: { ...preparation.errors },
+      status: complete ? 'complete' : signal?.aborted ? 'paused' : 'partial', ...(finished ? { completedAt: finished } : {}) } };
   await save(current);
   return current;
 }

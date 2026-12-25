@@ -47,6 +47,7 @@ function openingHeading(chapter) {
 // Prefer an editable heading that already exists. Never remove a block from
 // the editor, renumber source anchors, or rewrite saved notebooks to do this.
 export function chapterHeading(document, chapter, index) {
+  if (chapter.overview?.pages) return { fromBody: false, title: '原文速览', subtitle: '' };
   const leading = openingHeading(chapter);
   const fromBody = sameNoteTitle(chapter.title,leading);
   const fromCover = index===0 && sameNoteTitle(document.title,chapter.title);
@@ -122,6 +123,7 @@ export function applyResult(document, request, result) {
       if (edits.has(node.attrs?.id)) node.content = structuredClone(edits.get(node.attrs.id));
       else node.content?.forEach(walk);
     };
+    for (const item of copy.chapters) if (item.overview === 'draft' && editableBlocks([item]).some(b => edits.has(b.id))) delete item.overview;
     copy.chapters.forEach(c => walk(c.content));
   } else throw new Error('未知修改类型。');
   copy.revision++;

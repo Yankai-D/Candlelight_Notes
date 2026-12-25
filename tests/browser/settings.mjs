@@ -158,7 +158,9 @@ try {
   await replace('[aria-label="重新生成的调整要求"]','只给提示，不要答案');
   await clickText('保存目标并重新生成');await page.waitForSelector('dialog',{hidden:true});
   await page.waitForSelector('.preparation-banner',{hidden:true});
-  await page.waitForFunction(()=>document.querySelector('.notebook-status')?.textContent.includes('已保存'));
+  await page.waitForFunction(()=>document.querySelector('.learning-controls select:enabled') && !document.querySelector('.preparation-banner'));
+  assert.equal(await page.$('.notebook-status,.reader-template-hint,.sidebar-footer,.learning-controls button'),null);
+  assert.equal(await page.$eval('.learning-control-heading',el=>el.textContent),'阅读方式');
   const newCalls=generationCalls().slice(callCount);
   assert.deepEqual(newCalls.map(c=>c.body.action),['select-template','generate']);
   assert.equal(newCalls[0].body.document.feedback,'只给提示，不要答案');
@@ -167,7 +169,7 @@ try {
   const revised=(await readDocs()).find(d=>d.id==='新资料');
   assert.deepEqual(revised.notebooks.translation.chapters,firstTranslation);
   assert.ok(revised.versions.length);
-  await page.click('.reader-template-hint button');await page.waitForSelector('.template-list');
+  await page.click('[aria-label="模型设置"]');await clickText('模板风格');await page.waitForSelector('.template-list');
   assert.equal(await page.$$eval('.template-list [role="tab"]',tabs=>tabs.length),3);
   await page.click('.template-list [role="tab"]:nth-child(3)');await page.waitForFunction(()=>document.querySelector('.course-style-preview h3')?.textContent.includes('原创小题'));
   await page.screenshot({path:`${output}/exercise-template.png`});

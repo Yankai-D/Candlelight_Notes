@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { textOf } from './document.mjs';
+import { landmarkHeading } from './paper-names.mjs';
 
 export const namingCategories = { method: '方法论文', survey: '综述', research: '研究论文', lecture: '课程讲义', exercises: '练习题', notes: '学习笔记', article: '文章' };
 const kind = z.enum(Object.keys(namingCategories));
 const line = z.string().trim().min(1).max(400);
+const provider = z.enum(['OpenReview', 'Crossref', 'PMLR', '原文']);
 export const namingSchema = z.object({
   mode: z.enum(['auto', 'manual']),
   base: z.object({ title: line, subtitle: z.string(), label: line.optional() }),
-  kind: kind.optional(), provider: z.enum(['OpenReview', 'Crossref', '原文']).optional(),
+  kind: kind.optional(), provider: provider.optional(),
   originalTitle: line.optional(),
 });
 export const nameRequestSchema = z.object({
@@ -15,7 +17,7 @@ export const nameRequestSchema = z.object({
 }).strict();
 export const nameResultSchema = z.object({
   title: line.max(72), subtitle: z.string().max(650), kind, originalTitle: line.optional(),
-  provider: z.enum(['OpenReview', 'Crossref', '原文']),
+  provider,
 }).strict();
 
 // A library item can have a completed translation and an empty adaptive
@@ -39,11 +41,19 @@ export function namingStatus(document) {
   return 'new';
 }
 
+function firstPage(document) {
+  return document.entryType === 'note' ? '' : (document.pages?.find(page => page.text?.trim())?.text || '').slice(0, 2000);
+}
+
+export function canNameWithoutModel(document) {
+  return !!landmarkHeading(firstPage(document))?.confirmed;
+}
+
 export function namingSample(document) {
   const book = completedForNaming(document);
   if (!book) return;
   const standalone = document.entryType === 'note';
-  const header = standalone ? '' : (document.pages.find(page => page.text?.trim())?.text || '').slice(0, 2000);
+  const header = firstPage(document);
   const chapters = book.chapters, picks = [...new Set([0, Math.floor(chapters.length / 2), chapters.length - 1])];
   const perChapter = Math.floor(2040 / picks.length);
   const excerpts = picks.map(i => {

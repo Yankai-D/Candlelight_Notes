@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, BookOpen, Check, ChevronRight, FileText, Folder, FolderInput, Layers3, Library, ListChecks, MoreHorizontal, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2 } from 'lucide-react'
 import type { BulkRemovalResult, Collection, CollectionFolder, Knowledge, LearningDocument, RemovalMode, StudyStatus } from '../types'
-import { namingCategories, namingStatus } from '../../shared/note-naming.mjs'
-import { orderLibraryDocuments } from '../../shared/library.mjs'
+import { canNameWithoutModel, namingCategories, namingStatus } from '../../shared/note-naming.mjs'
+import { latestGeneration, orderLibraryDocuments, orderLibraryFolders } from '../../shared/library.mjs'
 import { createFolder, deleteFolder, moveCollectionItems, studyStatuses, updateCollectionItem, updateFolder } from '../../shared/collection.mjs'
 import { bundleForDocument, bundleForFolder, folderAncestors, folderOutline, folderPath, descendantFolderIds } from '../../shared/folders.mjs'
 import { bundleMaterials, defaultBundleIntent } from '../../shared/bundle-context.mjs'
@@ -33,6 +33,15 @@ type Props = {
   onOrganize: () => void; onCancel: () => void;
   configured: boolean; onSettings: () => void; idealApi: (body: Record<string, unknown>) => Promise<any>;
   onIdealImport: (resource: { filename: string; data: string; url: string; title: string; sourceId: string; intent: string }) => Promise<string>;
+}
+
+function GenerationTime({ document }: { document: LearningDocument }) {
+  const time = latestGeneration(document)
+  if (!time) return null
+  const date = new Date(time)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const local = `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return <><time dateTime={date.toISOString()} title={`最近生成于 ${local}:${pad(date.getSeconds())}`}>生成于 {local}</time> · </>
 }
 
 export function LibraryHome(props: Props) {
@@ -78,6 +87,7 @@ export function LibraryHome(props: Props) {
     if (view !== 'library') setSelecting(false)
   }, [folder, status, query, view])
   const managed = documents.find(document => document.id === managedId)
+  const knownPaper = managed && canNameWithoutModel(managed)
   const managedBundle = managed && bundleForDocument(collection, managed.id)
   const inFolder = (document: LearningDocument) => folder === 'all' || (collection.items[document.id]?.folderId || '') === folder
   const folderDocuments = documents.filter(inFolder)
@@ -104,7 +114,8 @@ export function LibraryHome(props: Props) {
   }
   const selectedFolder = collection.folders.find(item => item.id === folder)
   const path = folderAncestors(collection, folder).reverse() as CollectionFolder[]
-  const outline = folderOutline(collection) as (CollectionFolder & { depth: number })[]
+  const folders = useMemo(() => orderLibraryFolders(collection,documents) as CollectionFolder[],[collection,documents])
+  const outline = folderOutline({ ...collection, folders }) as (CollectionFolder & { depth: number })[]
   const folderParents = new Set(collection.folders.map(item => item.parentId).filter(Boolean))
   const visibleFolders = outline.filter(item => folderAncestors(collection, item.id).slice(1).every((parent: CollectionFolder) => expandedFolders.has(parent.id)))
   const folderCounts = new Map<string, number>()
@@ -114,7 +125,7 @@ export function LibraryHome(props: Props) {
     else for (const ancestor of folderAncestors(collection, id)) folderCounts.set(ancestor.id, (folderCounts.get(ancestor.id) || 0) + 1)
   }
   const excludedParents = folderForm?.id ? descendantFolderIds(collection, folderForm.id) : new Set<string>()
-  const childFolders = collection.folders.filter(item => (item.parentId || null) === (selectedFolder?.id || null))
+  const childFolders = folders.filter(item => (item.parentId || null) === (selectedFolder?.id || null))
   const packageScope = selectedFolder && bundleForFolder(collection, selectedFolder.id)
   const sources = selectedFolder ? bundleMaterials(documents, collection, selectedFolder.id) as LearningDocument[] : []
   const newFolder = () => { setError(''); setFolderForm({ name: '', kind: packageScope ? 'bundle' : 'folder', inTree: false, parentId: selectedFolder?.id || null }) }
@@ -157,7 +168,6 @@ export function LibraryHome(props: Props) {
       </nav>
       <div className="collection-sidebar-bottom">
         {currentDocument && <button className="resume-reading" onClick={() => onOpen(currentDocument.id)}><span><BookOpen size={14} />继续阅读<ArrowUpRight size={14} /></span><strong>{currentDocument.library?.label || currentDocument.title}</strong><small>回到当前笔记</small></button>}
-        <div className="sidebar-footer"><span className="small-seed">✧</span> 理解，在每一次追问中生长。</div>
       </div>
     </aside>
     <main className="collection-main">
@@ -183,7 +193,7 @@ export function LibraryHome(props: Props) {
         <div className="collection-table-heading"><span>资料与笔记</span><span>文件夹</span><span>学习状态</span><span /></div>
         <div className="collection-list paper-library" role="list" aria-label="已添加的资料">
           {visible.map(document => <div className={`collection-row ${selecting && selectedIds.has(document.id) ? 'is-selected' : ''}`} role="listitem" key={document.id}>
-            <div className="collection-entry">{selecting && <label className="collection-row-select"><input type="checkbox" aria-label={`选择 ${document.library?.label || document.title}`} checked={selectedIds.has(document.id)} onChange={() => toggleSelected(document.id)} /></label>}<button className="collection-document" aria-label={`${selecting ? '切换选择' : '打开'} ${document.library?.label || document.title}`} onClick={() => selecting ? toggleSelected(document.id) : onOpen(document.id)}><span className={`collection-file-icon ${document.entryType === 'note' ? 'standalone-note-icon' : ''}`}>{document.entryType === 'note' ? <NotebookPen size={22} strokeWidth={1.4} /> : <FileText size={22} strokeWidth={1.4} />}</span><span><strong>{document.library?.label || document.title}</strong><small title={document.filename}>{document.naming?.kind ? document.subtitle : document.entryType === 'note' ? document.intent : document.library ? (document.naming?.base.title || document.title) : document.filename}</small><span>{document.entryType === 'note' ? `独立笔记 · ${document.sourceContext?.sources.length || 0} 份参考资料` : [document.naming?.kind && namingCategories[document.naming.kind as keyof typeof namingCategories], document.library?.authors, document.library?.year, document.kind === 'pdf' ? 'PDF' : '文本', document.sourceState === 'deferred' ? '原件已保存' : `${document.pages.length} 页`].filter(Boolean).join(' · ')}</span></span></button></div>
+            <div className="collection-entry">{selecting && <label className="collection-row-select"><input type="checkbox" aria-label={`选择 ${document.library?.label || document.title}`} checked={selectedIds.has(document.id)} onChange={() => toggleSelected(document.id)} /></label>}<button className="collection-document" aria-label={`${selecting ? '切换选择' : '打开'} ${document.library?.label || document.title}`} onClick={() => selecting ? toggleSelected(document.id) : onOpen(document.id)}><span className={`collection-file-icon ${document.entryType === 'note' ? 'standalone-note-icon' : ''}`}>{document.entryType === 'note' ? <NotebookPen size={22} strokeWidth={1.4} /> : <FileText size={22} strokeWidth={1.4} />}</span><span><strong>{document.library?.label || document.title}</strong><small title={document.filename}>{document.naming?.kind ? document.subtitle : document.entryType === 'note' ? document.intent : document.library ? (document.naming?.base.title || document.title) : document.filename}</small><span><GenerationTime document={document} />{document.entryType === 'note' ? `独立笔记 · ${document.sourceContext?.sources.length || 0} 份参考资料` : [document.naming?.kind && namingCategories[document.naming.kind as keyof typeof namingCategories], document.library?.authors, document.library?.year, document.kind === 'pdf' ? 'PDF' : '文本', document.sourceState === 'deferred' ? '原件已保存' : `${document.pages.length} 页`].filter(Boolean).join(' · ')}</span></span></button></div>
             <span className="collection-folder-label" title={folderPath(collection, collection.items[document.id]?.folderId)}><Folder size={13} />{collection.folders.find(folder => folder.id === collection.items[document.id]?.folderId)?.name || '未分类'}</span>
             <span className={`study-status status-${collection.items[document.id]?.status || 'imported'}`}><i />{studyStatuses[collection.items[document.id]?.status || 'imported']}</span>
             <button className="collection-row-menu" disabled={selecting} aria-label={`整理 ${document.library?.label || document.title}`} onClick={() => { setManagedId(document.id); setRename(document.library?.label || document.title); setConfirmDelete(false); setError('') }}><MoreHorizontal size={18} /></button>
@@ -241,8 +251,8 @@ export function LibraryHome(props: Props) {
       <div className="collection-form"><label>{managed.entryType === 'note' ? '笔记名称' : '资料名称'}<div className="library-rename"><input aria-label="修改名称" value={rename} maxLength={managed.library ? 200 : 400} onChange={event => setRename(event.target.value)} /><button className="secondary" disabled={saving || !rename.trim() || rename.trim() === (managed.library?.label || managed.title)} onClick={() => void perform(() => props.onRename(managed.id, rename.trim()))}>保存名称</button></div></label>
       {managed.naming && <div className="naming-origin"><span>{managed.naming.provider ? `题名依据 · ${managed.naming.provider}` : '自定名称'}<br/>{managed.filename}</span>
         {namingStatus(managed)==='auto' && <button type="button" className="secondary"
-          title={props.configured ? '仅为这份笔记调用一次模型，核对标题和发表信息' : '请先连接模型'}
-          disabled={saving || !props.configured || rename !== (managed.library?.label || managed.title)}
+          title={knownPaper ? '已识别经典论文，核对题名无需调用模型' : props.configured ? '仅为这份笔记调用一次模型，核对标题和发表信息' : '请先连接模型'}
+          disabled={saving || (!props.configured && !knownPaper) || rename !== (managed.library?.label || managed.title)}
           onClick={() => void perform(async () => { setRename(await props.onRecheckName(managed)) })}>重新核对题名</button>}
         {(managed.title !== managed.naming.base.title || managed.subtitle !== managed.naming.base.subtitle || (managed.library && managed.library.label !== managed.naming.base.label)) &&
           <button type="button" className="secondary" disabled={saving} onClick={() => void perform(() => props.onRename(managed.id, null), () => setRename(managed.naming!.base.label || managed.naming!.base.title))}>恢复原名</button>}</div>}

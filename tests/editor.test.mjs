@@ -301,7 +301,8 @@ test('rich editor and independent notebooks preserve edits, selection, history a
       await waitUntil(() => dom.window.document.querySelector('.reading-finished').disabled);
       assert.equal((await storage.getPreference('collection')).items[saved.id].status, 'completed');
       assert.equal((await storage.getPreference('knowledge'))?.materials?.length || 0, 0, 'Completing a document does not alter the learner profile');
-      await React.act(async () => { dom.window.document.querySelector('[aria-label="学习画像"]').click(); });
+      await React.act(async () => { assert.equal(dom.window.document.querySelector('.learning-controls button'),null);
+        dom.window.document.querySelector('[aria-label="根系 · 学习画像"]').click(); });
       assert.match(dom.window.document.querySelector('.knowledge-profile textarea').value, /用于测试的学习者/);
       assert.equal(dom.window.document.querySelectorAll('.knowledge-record').length, 0);
       assert.equal(dom.window.document.querySelector('.reading-tree-map'), null);

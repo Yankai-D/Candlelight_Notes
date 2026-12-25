@@ -26,6 +26,7 @@ export type CollectionFolder = { id: string; name: string; kind?: 'folder' | 'bu
 export type Collection = { version: 1; folders: CollectionFolder[]; items: Record<string, { folderId: string | null; status: StudyStatus; inTree: boolean }>; tree?: StudyTreeData }
 export type Chapter = {
   id: string; title: string; subtitle?: string; sourcePages: number[];
+  overview?: 'draft' | { pages: number[] };
   sourceSpan?: { start: number; end: number; firstLength: number; lastLength: number };
   content: JSONContent; status: 'empty' | 'ready';
   teachingRecord?: import('zod').infer<typeof import('../shared/teaching-plan.mjs').teachingRecordSchema>;
@@ -37,7 +38,7 @@ export type LearningDocument = {
   id: string; title: string; subtitle: string; filename: string; kind: 'pdf' | 'text'; sourceWarnings?: string[];
   sourceState?: 'deferred' | 'ready'; readingPolicy?: 'manual' | 'automatic';
   entryType?: 'note'; sourceContext?: BundleContext; composition?: { version: 1; planned: boolean; plan?: BundleBlueprint };
-  intent: string; createdAt: number; updatedAt: number; revision: number;
+  intent: string; createdAt: number; updatedAt: number; generatedAt?: number; revision: number;
   intentSource?: 'default' | 'user';
   pages: SourcePage[]; chapters: Chapter[]; currentChapter: string; currentPage: number;
   readingAnchor?: { chapterId: string; blockId: string; fraction: number };
@@ -52,7 +53,7 @@ export type LearningDocument = {
   notebookDefaultsVersion?: number;
   notebooks?: Record<string, Notebook>;
 }
-export type Notebook = Pick<LearningDocument, 'chapters' | 'revision' | 'updatedAt' | 'currentChapter' | 'currentPage' | 'readingAnchor' | 'versions' | 'preparation' | 'formulaLayoutVersion' | 'mathTypesetVersion' | 'noteFormatVersion'> & { id: string; label: string; createdAt: number; settings: LearningSettings }
+export type Notebook = Pick<LearningDocument, 'chapters' | 'revision' | 'updatedAt' | 'generatedAt' | 'currentChapter' | 'currentPage' | 'readingAnchor' | 'versions' | 'preparation' | 'formulaLayoutVersion' | 'mathTypesetVersion' | 'noteFormatVersion'> & { id: string; label: string; createdAt: number; settings: LearningSettings }
 export type StudyTreeEntry = Pick<LearningDocument, 'id' | 'title' | 'subtitle' | 'library' | 'pages' | 'chapters'> & {
   kind: 'pdf' | 'text' | 'bundle'; bundleFolderId?: string; members?: { id: string; title: string; pageCount: number }[];
 }

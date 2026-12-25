@@ -603,7 +603,8 @@ async function runCompletion(config, messages, signal, fetcher = fetch, options 
   };
   const action = options.action?.startsWith('bundle-materials-') ? 'bundle-materials' : options.action;
   if (action?.startsWith('ideal-capability-') || action?.startsWith('capability-')) limits[action] = [8192, 16384];
-  const budgets = action === 'note-name' ? [512] : deepseek ? limits[action] || limits.generate : [action === 'test' ? 256 : 8192];
+  const budgets = action === 'note-name' ? [512] : action === 'paper-overview' ? [3072] :
+    deepseek ? limits[action] || limits.generate : [action === 'test' ? 256 : 8192];
   const compactRetry = (action === 'note-review' || action === 'note-review-audit') && budgets.length === 1;
   if (compactRetry) budgets.push(budgets[0]);
   for (const [attempt, maxTokens] of budgets.entries()) {

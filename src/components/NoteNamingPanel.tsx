@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, LoaderCircle, Sparkles } from 'lucide-react'
 import type { LearningDocument } from '../types'
-import { namingStatus } from '../../shared/note-naming.mjs'
+import { canNameWithoutModel, namingStatus } from '../../shared/note-naming.mjs'
 
 export type NamingOptions = {
   documents: LearningDocument[]
@@ -26,8 +26,9 @@ export function NoteNamingPanel({ options, configured, lock }: {
   const indexed = options.documents.map(doc => ({ doc, status: namingStatus(doc) }))
   const manual = indexed.filter(i => i.status === 'manual').length
   const auto = indexed.filter(i => i.status === 'auto').length
-  const targets = indexed.filter(i => i.status === 'new' || (includeManual && i.status === 'manual') ||
+  const selected = indexed.filter(i => i.status === 'new' || (includeManual && i.status === 'manual') ||
     (refresh && i.status === 'auto')).map(i => i.doc)
+  const targets = configured ? selected : selected.filter(canNameWithoutModel)
 
   async function toggle() {
     lock(true); setSaving(true); setError('')
@@ -58,8 +59,8 @@ export function NoteNamingPanel({ options, configured, lock }: {
       <input type="checkbox" checked={options.automatic} disabled={!!total || saving} onChange={() => void toggle()} />
       <span><strong>生成笔记后自动命名</strong><span>有专名的论文用简称配一句中文论点，经典工作可只留简称。没有专名时，标题会说明研究对象与方法。</span></span>
     </label>
-    <div className="naming-example"><b>基于协方差匹配的合成数据选择分析</b><span>ICLR 2026 Oral：High-dimensional Analysis of Synthetic Data Selection</span></div>
-    <p className="field-help">每份只调用一次模型，读取原文开头和笔记摘录。副标题保留原题与首页发表信息，并用原题查询 OpenReview 和 Crossref。仅在有依据时标明 Oral、Poster 或 Spotlight。原文件保持不变。</p>
+    <div className="naming-example"><b>BatchNorm</b><span>ICML 2015：Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift</span></div>
+    <p className="field-help">原题和作者匹配内置经典论文时，直接采用通用简称。其他资料最多调用一次模型，读取原文开头和笔记摘录。论文可用原题查询 OpenReview 和 Crossref，核对专名与发表信息。</p>
     <div className="naming-batch">
       <strong>整理已有笔记</strong>
       <p className="field-help">只处理已完整生成的笔记。不同阅读方式共用一个名称，可在资料的「···」中恢复原名。</p>
@@ -67,8 +68,8 @@ export function NoteNamingPanel({ options, configured, lock }: {
       {!!auto && <label><input type="checkbox" checked={refresh} disabled={!!total} onChange={e => setRefresh(e.target.checked)} />重新核对已自动命名的资料（{auto}）</label>}
       <div className="modal-actions">
         {total ? <><span role="status"><LoaderCircle size={14} className="spin" /> 正在命名 {results.length + 1 > total ? total : results.length + 1} / {total}</span><button className="secondary" onClick={() => controller.current?.abort()}>停止</button></> :
-          <><span>{configured ? `待命名 ${targets.length} 份` : '请先连接模型'}</span>
-          <button className="primary" disabled={!configured || !targets.length || saving} onClick={() => void run()}><Sparkles size={14}/>对已生成笔记一键重命名</button></>}
+          <><span>{configured ? `待命名 ${targets.length} 份` : targets.length ? `可免模型命名 ${targets.length} 份` : '请先连接模型'}</span>
+          <button className="primary" disabled={!targets.length || saving} onClick={() => void run()}><Sparkles size={14}/>对已生成笔记一键重命名</button></>}
       </div>
     </div>
     {!!summary && <p role="status">{summary}</p>}

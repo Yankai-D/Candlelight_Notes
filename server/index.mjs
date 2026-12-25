@@ -150,23 +150,24 @@ const server = http.createServer(async (req, res) => {
         if (input.workspaceToken && input.workspaceToken !== workspaceToken) return send(res, 409, { error: '学习空间已切换，请刷新窗口。' });
         return send(res, 200, generationProgress.get(input.id, workspaceToken));
       }
-      if (path === '/api/note-name' && req.method === 'POST') {
-        if (!config.apiKey) return send(res, 400, { error: '请先连接模型，再为笔记命名。' });
-        const { workspaceToken: scope, generationTrace, ...input } = await body(req, 32 * 1024);
+      if (['/api/note-name', '/api/paper-overview'].includes(path) && req.method === 'POST') {
+        const overview = path === '/api/paper-overview';
+        const action = overview ? 'paper-overview' : 'note-name';
+        const { workspaceToken: scope, generationTrace, ...input } = await body(req, (overview ? 512 : 32) * 1024);
         if (scope !== workspaceToken) return send(res, 409, { error: '学习空间已切换，请刷新窗口。' });
         const controller = new AbortController(), active = { ...config };
         controllers.add(controller);
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(overview ? 120000 : 35000)]);
         res.on('close', () => { if (!res.writableEnded) controller.abort(); });
         let record;
         try {
-          const { nameNote } = await import('./note-naming.mjs');
+          const execute = overview ? (await import('./paper-overview.mjs')).paperOverview : (await import('./note-naming.mjs')).nameNote;
           if (generationTrace && process.env.READING_TREE_FILE_STORAGE !== '0') record = await optionalRecord(async () => {
             await fileCommand({ action: 'status' });
-            return createGenerationRecord(files.index.systemDirectory, { ...input, action: 'note-name' }, active.model, fetch, generationTrace);
+            return createGenerationRecord(files.index.systemDirectory, { ...input, action }, active.model, fetch, generationTrace);
           }, 'generation-record-create');
-          const result = await nameNote(input, messages => runModel(active, messages, signal, record?.fetch || fetch,
-            { action: 'note-name', retryDelays: [], onRequest: record?.request, onCompletion: record?.event, onResponse: record?.response }), signal);
+          const result = await execute(input, active.apiKey ? messages => runModel(active, messages, signal, record?.fetch || fetch,
+            { action, retryDelays: [], onRequest: record?.request, onCompletion: record?.event, onResponse: record?.response }) : undefined, signal);
           await record?.finish('accepted', result);
           return send(res, 200, { result });
         } catch (error) {

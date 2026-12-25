@@ -9,6 +9,7 @@ import { FileLibrary } from '../../server/file-library.mjs';
 import { createDemo } from '../../src/demo.ts';
 import { paragraph } from '../../shared/document.mjs';
 import { ensureNotebooks } from '../../shared/notebooks.mjs';
+import { setNoteName } from '../../shared/note-naming.mjs';
 import { validateResult } from '../../server/harness.mjs';
 import { mockWorkflowReceipt } from '../support/workflow-receipt.mjs';
 
@@ -34,12 +35,15 @@ try {
   app = await startTestServer({ READING_TREE_FILE_STORAGE: '1', DEEPSEEK_API_KEY: 'test-only',
     DEEPSEEK_BASE_URL: 'http://127.0.0.1:' + model.address().port });
   const store = new FileLibrary({ profile: join(app.directory, 'profile'), defaultDirectory: join(app.directory, 'documents') });
-  for (const [id, ready, source] of [['old', true, 'Finding the Median'], ['new', false, 'The Sample Mean'], ['off', false, 'The Range']]) {
+  const paper = 'Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift';
+  const paperPage = paper + '\nSergey Ioffe\nChristian Szegedy\nAbstract\nNormalization.';
+  for (const [id, ready, source] of [['old', true, 'Finding the Median'], ['new', false, 'The Sample Mean'], ['off', false, 'The Range'], ['classic', true, paperPage]]) {
     const demo = createDemo(), chapter = { ...demo.chapters[0], status: ready ? 'ready' : 'empty',
       content: { type: 'doc', content: [paragraph(ready ? '把数据从小到大排好，找中间位置。' : '')] }, sourcePages: [1] };
     const document = ensureNotebooks({ ...demo, id, title: id, filename: id + '.txt', demo: false,
       kind: 'text', pages: [{number:1, text:source}], chapters: [chapter], currentChapter: chapter.id, currentPage: 1 });
-    await store.command({ action: 'import', document, source: { name: document.filename, data: Buffer.from(source).toString('base64') } });
+    const stored = id === 'classic' ? setNoteName(document, {title:'按小批量统计量归一化输入以加速训练',subtitle:paper,originalTitle:paper,kind:'method',provider:'原文'}) : document;
+    await store.command({ action: 'import', document:stored, source: { name: document.filename, data: Buffer.from(source).toString('base64') } });
   }
   await store.command({action:'learner-save',value:{background:'',foundations:[],materials:[]},step:'complete'});
   const savedFile = store.index.entries.find(e => e.id === 'old').sourcePath;
@@ -73,6 +77,16 @@ try {
   await page.goto(app.base,{waitUntil:'networkidle0'});
   await page.waitForSelector('[aria-label="打开 old"]');
   assert.equal(calls.length,0);
+  await page.click('[aria-label="整理 按小批量统计量归一化输入以加速训练"]');
+  await page.waitForSelector('.naming-origin');
+  await click('重新核对题名');
+  await page.waitForFunction(()=>document.querySelector('dialog [aria-label="修改名称"]')?.value==='BatchNorm');
+  await close();
+  await page.reload({waitUntil:'networkidle0'});
+  await page.waitForSelector('[aria-label="打开 BatchNorm"]');
+  assert.ok((await page.$eval('[aria-label="打开 BatchNorm"]',el=>el.textContent)).includes('ICML 2015：'+paper));
+  assert.equal(calls.length,0);
+  assert.equal(await readFile(store.index.entries.find(e=>e.id==='classic').sourcePath,'utf8'),paperPage);
   await settings();
   assert.match(await page.$eval('.note-naming',el=>el.textContent),/待命名 1 份/);
   await click('对已生成笔记一键重命名');

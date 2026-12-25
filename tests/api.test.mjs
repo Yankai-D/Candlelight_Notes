@@ -57,6 +57,15 @@ test('local server round trip: config, authenticated requests, mock upstream, or
     const foreign = await fetch(base + '/api/config', { headers: { Origin: 'https://untrusted.example' } });
     assert.equal(foreign.status, 403);
     const headers = { 'Content-Type': 'application/json', 'X-Reading-Tree-Token': initial.token };
+    const originalTitle = 'Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift';
+    const offlineName = await fetch(base + '/api/note-name', { method: 'POST', headers, body: JSON.stringify({
+      workspaceToken: initial.workspaceToken, standalone: false, excerpts: '按小批量归一化输入。',
+      header: originalTitle + '\nSergey Ioffe\nChristian Szegedy\nAbstract',
+    }) });
+    assert.equal(offlineName.status, 200);
+    const { result: offlineResult } = await offlineName.json();
+    assert.equal(offlineResult.title, 'BatchNorm');
+    assert.equal(offlineResult.subtitle, 'ICML 2015：' + originalTitle);
     const idealList = await fetch(base + '/api/edit', { method: 'POST', headers, body: JSON.stringify({ action: 'ideal-tree', command: 'list', workspaceToken: initial.workspaceToken }) });
     assert.equal(idealList.status, 200); assert.deepEqual((await idealList.json()).result.trees, []);
     assert.equal((await fetch(base + '/api/edit', { method: 'POST', body: JSON.stringify({ action: 'ideal-tree', command: 'list' }) })).status, 403);

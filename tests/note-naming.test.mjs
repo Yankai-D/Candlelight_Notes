@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nameNote } from '../server/note-naming.mjs';
-import { namingSample, namingStatus, setNoteName } from '../shared/note-naming.mjs';
+import { canNameWithoutModel, namingSample, namingStatus, setNoteName } from '../shared/note-naming.mjs';
 import { storedDocumentSchema } from '../shared/backup.mjs';
 import { createDemo } from '../src/demo.ts';
 import { ensureNotebooks, selectNotebook } from '../shared/notebooks.mjs';
@@ -16,6 +16,101 @@ const paper = (venue, titleText = title, author = 'Maria Lin') => ({content:{ ti
   venueid:{value:'dblp.org/conf/ICLR/2021'}, authors:{value:[author]} }});
 const offline = async () => { throw new Error('offline'); };
 const annotated='LayerCut · 减少网络层数';
+const batchTitle='Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift';
+const batchHeader=batchTitle.replace('Internal','\nInternal')+'\nSergey Ioffe\nChristian Szegedy\nAbstract\nTraining data.';
+
+test('BatchNorm uses a verified title and byline without a model or network, even for a legacy automatic name',async()=>{
+  const doc=ensureNotebooks({...createDemo(),demo:false,pages:[{number:1,text:batchHeader}],title:'imported',filename:'imported.pdf'});
+  const old=setNoteName(doc,{kind:'method',title:'按小批量统计量归一化输入以加速训练',subtitle:batchTitle,originalTitle:batchTitle,provider:'原文'});
+  assert.equal(canNameWithoutModel(old),true);
+  const sample=namingSample(old), unexpected=async()=>assert.fail('unexpected call');
+  const result=await nameNote(sample,unexpected,undefined,unexpected);
+  assert.deepEqual(result,{kind:'method',title:'BatchNorm',subtitle:'ICML 2015：'+batchTitle,originalTitle:batchTitle,provider:'PMLR'});
+  assert.deepEqual(await nameNote(sample),result);
+  const updated=setNoteName(old,result);
+  assert.equal(namingStatus(updated),'auto');
+  assert.equal(storedDocumentSchema.parse(updated).naming.provider,'PMLR');
+  assert.equal(setNoteName(updated,null).title,'imported');
+  for(const field of ['filename','revision','pages','chapters','notebooks','id'])assert.equal(updated[field],doc[field]);
+});
+
+test('recognize split titles, publisher lines and classic community names without guessing from the notes',async()=>{
+  for(const [header,name] of [
+    ['Journal of Machine Learning Research 15 (2014) 1929-1958   Submitted 11/13; Published 6/14\nDropout: A Simple Way to Prevent Neural Networks from\nOverfitting\nNitish Srivastava','Dropout'],
+    ['ImageNet Classification with Deep Convolutional Neural Networks Alex Krizhevsky','AlexNet'],
+    ['Efficient Estimation of Word Representations in Vector Space\nTomáš Mikolov','word2vec'],
+    ['arXiv:1502.03167v3 [cs.LG] 2 Mar 2015\n'+batchHeader,'BatchNorm'],
+    ['Published as a conference paper at ICLR 2019\nD ECOUPLED W EIGHT D ECAY R EGULARIZATION\nIlya Loshchilov','AdamW'],
+    ['Layer Normalization\nJimmy Lei Ba','LayerNorm'],
+  ])assert.equal((await nameNote({...sample,header},undefined)).title,name);
+  const conf=await nameNote({...sample,header:'Published in ICML 2015 (Oral)\n'+batchHeader},undefined);
+  assert.equal(conf.subtitle,'ICML 2015 Oral：'+batchTitle);
+  for(const header of [
+    'Lecture on '+batchHeader, 'A Comparative Study\nMaria Lin\nAbstract\n'+batchHeader,
+    'A Comparative Study\nReferences\n'+batchHeader, batchHeader.replace('Shift','Shift Revisited'),
+    'Layer Normalization for Deep Networks\nJimmy Lei Ba', 'Layer Normalization\nOther Authors',
+  ])await assert.rejects(nameNote({...sample,header},undefined),/连接模型/);
+  await assert.rejects(nameNote({...sample,header:batchHeader,standalone:true},undefined),/连接模型/);
+});
+
+test('verified abstracts can supply missing aliases without a second model call or a note in the query',async()=>{
+  const claim='动态路由减少重复计算';
+  for(const index of ['OpenReview','Crossref']){
+    let calls=0;
+    const result=await nameNote({...sample,header:title+'\nMaria Lin\nAbstract\nRouting depends on the input.'},async()=>{
+      calls++;
+      return JSON.stringify({originalTitle:title,kind:'method',title:'动态路由',methodName:'',descriptor:claim});
+    },undefined,async url=>{
+      const lookup=new URL(url);
+      assert.doesNotMatch(decodeURIComponent(url),/Lin|LayerCut|减少|路由/);
+      if(index==='OpenReview'){
+        const note=paper('ICLR 2021');
+        note.content.abstract={value:'We propose Dynamic Routing Networks (DRN) to save computation.'};
+        return response({notes:[note]});
+      }
+      if(!lookup.hostname.includes('crossref'))return response({notes:[]});
+      return response({message:{items:[{type:'proceedings-article',title:[title],author:[{family:'Lin'}],
+        'container-title':['Conference on Routing'],abstract:'<jats:p>We introduce <b>DRN</b> to save computation.</jats:p>'}]}});
+    });
+    assert.equal(result.title,'DRN · '+claim);
+    assert.equal(result.provider,index);
+    assert.equal(calls,1);
+    assert.doesNotMatch(JSON.stringify(result),/jats|We introduce|We propose/);
+  }
+});
+
+test('trust the newly introduced method, not a baseline or mismatched index result',async()=>{
+  const claim='保留少量关键特征';
+  for(const [original,abstract,methodName,name] of [
+    ['FastGate: Learning Sparse Gates','We compare with BatchNorm.','','FastGate'],
+    ['Sparse Feature Routing','We introduce Adaptive Feature Selection (AFS).','','AFS'],
+    ['Sparse Feature Routing','We propose a new method called RouteNet.','','RouteNet'],
+    ['Sparse Feature Routing','We call this model RouteNet.','','RouteNet'],
+    ['Gradient Projection: Sparse Features','Projected features.','Gradient Projection','Gradient Projection'],
+    ['Training Small Networks','We introduce an approach based on Batch Normalization (BN).','',''],
+    ['Training Small Networks','We compare against ResNet and BatchNorm.','BatchNorm',''],
+    ['Training Small Networks','We compare against a baseline called BatchNorm.','BatchNorm',''],
+    ['Training Small Networks','Other Author showed a speedup with BatchNorm.','',''],
+  ]){
+    const item=paper('ICLR 2021',original,'Other Author');
+    item.content.abstract={value:'We propose FalseName.'};
+    const result=await nameNote({...sample,header:original+'\nMaria Lin\nAbstract\n'+abstract},
+      answer({originalTitle:original,methodName,descriptor:claim}),undefined,async()=>response({notes:[item]}));
+    assert.equal(result.title,name ? name+' · '+claim : claim);
+    assert.equal(result.provider,'原文');
+  }
+  const plain=await nameNote(sample,answer({kind:'research',methodName:'',title:'神经网络的缩放规律',
+    descriptor:'很长的描述'.repeat(9),framing:'analysis'}),undefined,offline);
+  assert.equal(plain.title,'神经网络的缩放规律');
+});
+
+test('a full landmark citation in an abstract does not give the citing paper its name',async()=>{
+  const cited={...sample,header:title+'\nMaria Lin\nAbstract\nWe compare to the method in '+batchHeader};
+  const result=await nameNote(cited,answer({kind:'research',originalTitle:batchTitle,methodName:'BatchNorm',descriptor:'网络宽度影响归一化效果'}),
+    undefined,async()=>assert.fail('do not send a cited title'));
+  assert.equal(result.title,'网络宽度影响归一化效果');
+  assert.equal(result.subtitle,'');
+});
 
 test('a split small-caps PDF title and its publication line survive missing model metadata and a failed index',async()=>{
   const original='High-dimensional Analysis of Synthetic Data Selection';
